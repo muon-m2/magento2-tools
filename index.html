@@ -3,246 +3,431 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>magento2-tools — Magento 2 engineering for Claude Code</title>
-<meta name="description" content="End-to-end Magento 2 engineering as Claude Code skills: scaffold, review, test, fix, deploy, and audit.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f46f25'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='32' font-weight='700' text-anchor='middle' fill='white'%3Em2%3C/text%3E%3C/svg%3E">
+<title>magento2-tools: Magento 2 engineering for Claude Code</title>
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="description" content="A free Claude Code plugin with 36 skills to scaffold, review, test, fix, upgrade and deploy Magento 2 code. Fixes, features and deploys stop for your approval.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#17130f">
+<link rel="canonical" href="https://muon-m2.github.io/magento2-tools/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="magento2-tools: Magento 2 engineering for Claude Code">
+<meta property="og:description" content="36 skills to scaffold, review, test, fix, upgrade and deploy Magento 2 code. Free and open source.">
+<meta property="og:url" content="https://muon-m2.github.io/magento2-tools/">
+<meta property="og:image" content="https://muon-m2.github.io/magento2-tools/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="magento2-tools. Magento 2 engineering, as Claude Code skills.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f46f25'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='32' font-weight='700' text-anchor='middle' fill='%2317130f'%3Em2%3C/text%3E%3C/svg%3E">
 <style>
+@font-face{font-family:Archivo;font-weight:400 700;font-display:swap;src:url("fonts/archivo-latin.woff2") format("woff2")}
 *,*::before,*::after{box-sizing:border-box}
 :root{
-  --brand:#f46f25; --brand-600:#e25f18;
-  /* warm-biased neutrals (hue nudged toward the accent) */
-  --bg:#ffffff; --surface:#f8f6f3; --text:#1b1815; --muted:#6c645c; --border:#ece7e1;
-  --hero-bg:#16130e; --hero-text:#f5f2ee; --hero-muted:#b4a99c;
+  color-scheme:light dark;
+  --brand:#f46f25;            /* fills, and text on the dark hero */
+  --accent:#b3420b;           /* brand as text on light surfaces */
+  --bg:#fff; --surface:#f8f5f1; --line:#e6dfd7; --text:#1c1814; --muted:#665d54;
+  --ink:#17130f; --ink-2:#211b16; --ink-line:#3b322a; --on-ink:#f6f2ed; --on-ink-muted:#bdb1a4;
+  --sans:Archivo,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 }
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#121013; --surface:#1b1816; --text:#f3f1ee; --muted:#a7a099; --border:#2a2521; }
+@media (prefers-color-scheme:dark){
+  :root{--accent:#f78a4b; --bg:#1b1713; --surface:#241e19; --line:#3a3129; --text:#f4f0eb; --muted:#b3a89c}
 }
-:root[data-theme="light"]{ --bg:#ffffff; --surface:#f8f6f3; --text:#1b1815; --muted:#6c645c; --border:#ece7e1; }
-:root[data-theme="dark"]{ --bg:#121013; --surface:#1b1816; --text:#f3f1ee; --muted:#a7a099; --border:#2a2521; }
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  line-height:1.6;-webkit-font-smoothing:antialiased}
-h1,h2,h3{text-wrap:balance}
-a{color:var(--brand);text-decoration:none}
-a:hover{color:var(--brand-600)}
-code,pre,.mono{font-family:var(--mono)}
-a:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:6px}
-.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-.nav{position:sticky;top:0;z-index:10;backdrop-filter:saturate(1.6) blur(8px);
-  background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom:1px solid var(--border)}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
-.brand{font-family:var(--mono);font-weight:600;font-size:16px;letter-spacing:-.01em;color:var(--text)}
-.brand b{color:var(--brand);font-weight:700}
-.nav-links{display:flex;gap:22px;align-items:center}
-.nav-links a{color:var(--muted);font-weight:500;font-size:15px}
-.nav-links a:hover{color:var(--brand)}
-.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:600;font-size:15px;
-  border:1px solid var(--border);color:var(--text);background:var(--surface);transition:transform .06s ease,background .15s ease}
-.btn:hover{transform:translateY(-1px)}
-.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
-.btn-primary:hover{background:var(--brand-600);color:#fff}
-.section{padding:76px 0}
-.eyebrow{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);margin:0 0 10px}
-.section h2{font-size:27px;letter-spacing:-.015em;margin:0 0 6px}
-.section .lead{color:var(--muted);margin:0 0 36px;max-width:60ch}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-@media (max-width:820px){.grid{grid-template-columns:1fr}}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;transition:border-color .15s ease,transform .06s ease}
-.card:hover{border-color:var(--brand);transform:translateY(-2px)}
-.card .ico{margin-bottom:15px;height:26px}
-.card .ico svg{width:26px;height:26px;fill:none;stroke:var(--brand);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.card h3{margin:0 0 6px;font-size:17px}
-.card p{margin:0;color:var(--muted);font-size:14.5px}
-a.card h3{color:var(--text)}
-.card.wide{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:start}
-.card.wide .ico{grid-row:1/3;margin:2px 0 0}
-@media (max-width:820px){.card.wide{display:block}.card.wide .ico{margin:0 0 15px}}
-a.card:hover h3{color:var(--brand)}
-img{max-width:100%}
-@media (prefers-reduced-motion: reduce){
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+::selection{background:var(--brand);color:var(--ink)}
+h1,h2,h3,p,ol,ul,dl,dd,pre,figure{margin:0}
+ol,ul{padding:0;list-style:none}
+h1,h2,h3{text-wrap:balance;line-height:1.15;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:700;max-width:22ch}
+h3{font-size:19px;font-weight:700;letter-spacing:-.01em}
+p{text-wrap:pretty}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.22em}
+a:hover{text-decoration-thickness:2px}
+code,pre{font-family:var(--mono);font-size:.88em}
+code{overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.ink :focus-visible{outline-color:var(--brand)}
+.wrap{max-width:1168px;margin:0 auto;padding:0 24px}
+.muted{color:var(--muted)}
+.lead{color:var(--muted);font-size:19px;max-width:58ch;margin-top:16px}
+.skip{position:absolute;left:-999px;top:8px;z-index:20;background:var(--brand);color:var(--ink);padding:12px 18px;border-radius:8px;font-weight:600}
+.skip:focus{left:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* header */
+.ink{background:var(--ink);color:var(--on-ink)}
+.nav{position:sticky;top:0;z-index:10;border-bottom:1px solid var(--ink-line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;min-height:64px;gap:16px}
+.brand{font:600 16px/44px var(--mono);color:var(--on-ink);text-decoration:none;white-space:nowrap}
+.brand b{color:var(--brand)}
+.nav ul{display:flex;align-items:center;gap:4px;margin-right:-12px}
+.nav li a{display:block;padding:0 12px;font-size:15px;line-height:44px;color:var(--on-ink-muted);text-decoration:none}
+.nav li a:hover{color:var(--on-ink);text-decoration:underline}
+
+/* hero */
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:56px;align-items:center;padding-top:72px;padding-bottom:88px}
+h1{font-size:clamp(36px,4.6vw,58px);font-weight:700;letter-spacing:-.03em;line-height:1.04}
+.hero .sub{margin-top:22px;font-size:19px;color:var(--on-ink-muted);max-width:46ch}
+.install{margin-top:34px}
+.install h2,.install h3{font:600 15px/1.4 var(--sans);letter-spacing:0;color:inherit;margin-bottom:10px;max-width:none}
+.cmd{display:flex;align-items:stretch;gap:0;background:#0f0c09;color:#f1ece6;border:1px solid var(--ink-line);border-radius:10px;overflow:hidden}
+.cmd + .cmd{margin-top:8px}
+.cmd code{flex:1;min-width:0;padding:13px 8px 13px 30px;text-indent:-14px;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.copy{flex:none;min-width:78px;min-height:48px;border:0;background:var(--brand);color:var(--ink);font:700 15px/1 var(--sans);cursor:pointer}
+.copy:hover{background:#ff8a47}
+.copy:active{background:#de5f18}
+.cmd .copy:focus-visible{outline:2px solid var(--ink);outline-offset:-5px;border-radius:6px}
+.needs{margin-top:18px;font-size:15px;line-height:1.55;color:var(--on-ink-muted);max-width:56ch}
+.needs a{color:var(--on-ink)}
+
+/* example run */
+.run{min-width:0;background:var(--ink-2);border:1px solid var(--ink-line);border-radius:14px;overflow:hidden;box-shadow:0 24px 48px -20px rgba(0,0,0,.6)}
+.run figcaption{padding:12px 20px;font-size:14px;color:var(--on-ink-muted);border-bottom:1px solid var(--ink-line)}
+.run .body{padding:20px}
+.run .typed{font:600 14px/1.55 var(--mono);color:var(--on-ink);padding-left:18px;text-indent:-18px;overflow-wrap:anywhere}
+.run .typed::before{content:">";display:inline-block;width:18px;text-indent:0;color:var(--brand)}
+.run dl{margin-top:18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 18px;font-size:15px;line-height:1.5}
+.run dt{color:var(--on-ink-muted)}
+.run dd{color:var(--on-ink)}
+.run .stop{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center;padding:18px 20px;background:#3a2013;border-top:1px solid #7b3b18}
+.stop svg{grid-row:1/3;width:30px;height:30px}
+.stop strong{font-size:16px;line-height:1.35;color:#ffd9c2}
+.stop span{font-size:15px;line-height:1.45;color:#e8c5b0}
+.run .after{padding:14px 20px;font-size:14px;line-height:1.5;color:var(--on-ink-muted);border-top:1px solid #7b3b18}
+
+/* sections */
+section{padding:96px 0}
+.tint{background:var(--surface);border-block:1px solid var(--line)}
+
+/* gates */
+.gates{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:64px;margin-top:44px;align-items:start}
+table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.5}
+th{text-align:left;font-weight:600}
+thead th{font-size:14px;color:var(--muted);padding:0 16px 10px 0}
+tbody th,td{vertical-align:top;padding:15px 16px 15px 0;border-top:1px solid var(--line)}
+tbody tr:last-child>*{border-bottom:1px solid var(--line)}
+tbody th{white-space:nowrap}
+.note{margin-top:16px;font-size:15px;color:var(--muted);max-width:64ch}
+.rules li + li{margin-top:22px}
+.rules h3{font-size:17px}
+.rules p{margin-top:4px;font-size:16px;color:var(--muted)}
+
+/* loop */
+.loop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:52px}
+.loop li{position:relative;padding:30px 28px 0 0}
+.loop li::before{content:"";position:absolute;top:7px;left:0;right:0;height:2px;background:var(--line)}
+.loop li::after{content:"";position:absolute;top:0;left:0;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--accent)}
+.loop li:last-child::before{right:auto;width:100%;background:linear-gradient(90deg,var(--line) 70%,transparent)}
+.loop .tool{display:block;margin-top:6px;font-size:14px;color:var(--accent);white-space:nowrap}
+.loop p{margin-top:12px;font-size:16px;line-height:1.55}
+.loop .out{color:var(--muted);font-size:15px}
+
+/* skills */
+.skills{margin-top:44px}
+.skills>li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:12px 56px;padding:26px 0;border-top:1px solid var(--line)}
+.skills>li:last-child{border-bottom:1px solid var(--line)}
+.ask{margin-top:6px;font-size:16px;color:var(--muted);max-width:38ch}
+.names{display:flex;flex-wrap:wrap;gap:2px 22px;align-content:start}
+.names a{display:inline-block;font:500 15px/32px var(--mono);color:var(--text);text-decoration-color:transparent}
+.names a:hover{color:var(--accent);text-decoration-color:currentColor}
+
+/* team + CI */
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px}
+.pair h2{font-size:clamp(24px,2.4vw,29px);max-width:none}
+.pair p{margin-top:12px;max-width:52ch}
+.code{position:relative;margin-top:22px;background:var(--ink);color:#f1ece6;border:1px solid var(--ink-line);border-radius:12px;overflow:hidden}
+.code pre{padding:18px 20px;font-size:13.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.code .copy{display:block;width:100%;background:var(--ink-2);color:var(--on-ink);border-top:1px solid var(--ink-line);font-weight:600}
+.code .copy:hover{background:var(--ink-line)}
+.code .copy:focus-visible{outline:2px solid var(--brand);outline-offset:-5px}
+
+/* start */
+.start{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:64px;align-items:start}
+.start .sub{margin-top:14px;color:var(--on-ink-muted);max-width:48ch}
+.start .needs{margin-top:14px}
+.tries li{padding:18px 0;border-top:1px solid var(--ink-line)}
+.tries li:last-child{border-bottom:1px solid var(--ink-line)}
+.tries code{display:block;font-size:15px;line-height:1.5;color:var(--on-ink)}
+.tries span{display:block;margin-top:4px;font-size:15px;color:var(--on-ink-muted)}
+.tries h3{margin-bottom:16px}
+
+/* docs */
+.docs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:24px 56px;align-items:start}
+.docs li{border-top:1px solid var(--line)}
+.docs li:last-child{border-bottom:1px solid var(--line)}
+.docs li a{display:grid;grid-template-columns:minmax(0,12rem) minmax(0,1fr);gap:4px 24px;padding:16px 0;text-decoration:none;color:var(--text)}
+.docs li b{font-weight:600;color:var(--accent)}
+.docs li a:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.22em}
+.docs li span{font-size:16px;color:var(--muted)}
+
+footer{border-top:1px solid var(--line);font-size:15px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 32px;padding-top:24px;padding-bottom:32px;line-height:44px}
+footer ul{display:flex;flex-wrap:wrap;gap:0 24px}
+footer li a{display:block}
+
+@media (max-width:980px){
+  .hero .wrap,.gates,.start{grid-template-columns:minmax(0,1fr);gap:48px}
+  .hero .wrap{padding-top:56px;padding-bottom:64px}
+  section{padding:72px 0}
+  .loop{grid-template-columns:minmax(0,1fr);margin-top:40px}
+  .loop li,.loop li:last-child{padding:0 0 36px 36px}
+  .loop li:last-child{padding-bottom:0}
+  .loop li::before,.loop li:last-child::before{top:4px;bottom:-4px;left:7px;right:auto;width:2px;height:auto;background:var(--line)}
+  .loop li:last-child::before{display:none}
+  .loop li::after{top:4px}
+}
+@media (max-width:720px){
+  .wrap{padding:0 20px}
+  .pair,.docs,.skills>li{grid-template-columns:minmax(0,1fr)}
+  .names a{line-height:44px}
+  section{padding:56px 0}
+  .code pre{font-size:12.5px}
+  .names{gap:0 22px}
+  .docs li a{grid-template-columns:minmax(0,1fr)}
+  .nav li.opt{display:none}
+  .nav li a{padding:0 10px}
+  .nav ul{margin-right:-10px}
+  .run dl{grid-template-columns:minmax(0,1fr);gap:2px}
+  .run dd + dt{margin-top:10px}
+  table,tbody,tr,td,tbody th{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tbody tr{border-top:1px solid var(--line);padding:14px 0}
+  tbody tr:last-child{border-bottom:1px solid var(--line)}
+  tbody th,td,tbody tr:last-child>*{border:0;padding:0}
+  td:last-child{color:var(--muted)}
+}
+@media (max-width:360px){
+  .wrap{padding:0 16px}
+  .brand{font-size:14px}
+  .nav .wrap{gap:4px}
+  .nav li a{padding:0 7px;font-size:14px}
+  .nav ul{margin-right:-7px}
+}
+@media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none !important;animation:none !important}
 }
 </style>
 </head>
 <body>
-<header class="nav">
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav ink">
   <div class="wrap">
-    <span class="brand">magento2<b>-</b>tools</span>
-    <nav class="nav-links">
-      <a href="#docs">Docs</a>
-      <a href="https://github.com/muon-m2/magento2-tools">GitHub</a>
+    <a class="brand" href="#top">magento2<b>-</b>tools</a>
+    <nav aria-label="Main">
+      <ul>
+        <li class="opt"><a href="#approval">Approval</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li class="opt"><a href="#team">Teams</a></li>
+        <li><a href="#docs">Docs</a></li>
+        <li><a href="https://github.com/muon-m2/magento2-tools">GitHub</a></li>
+      </ul>
     </nav>
   </div>
 </header>
 
-<section class="hero" style="background:var(--hero-bg);color:var(--hero-text);padding:100px 0 92px;
-  background-image:radial-gradient(58% 120% at 50% -12%, rgba(244,111,37,.30), transparent 62%)">
-  <div class="wrap" style="text-align:center;max-width:760px">
-    <div style="display:inline-block;font:600 13px/1 var(--mono);color:var(--brand);
-      border:1px solid rgba(244,111,37,.4);border-radius:999px;padding:7px 14px;margin-bottom:24px">
-      Claude Code plugin · v2.4.2
-    </div>
-    <h1 style="font-size:clamp(34px,6vw,52px);line-height:1.08;letter-spacing:-.02em;margin:0 0 18px">
-      Magento 2 engineering,<br>as Claude Code skills.
-    </h1>
-    <p style="font-size:19px;color:var(--hero-muted);margin:0 auto;max-width:60ch">
-      Scaffold, review, test, fix, deploy, and audit — 36 skills built around a shared
-      context resolver that adapts to any project and environment.
-    </p>
-    <div style="margin:34px 0 30px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
-      <a class="btn btn-primary" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/getting-started.md">Get Started</a>
-      <a class="btn" href="https://github.com/muon-m2/magento2-tools" style="background:transparent;color:var(--hero-text);border-color:rgba(255,255,255,.28)">View on GitHub</a>
-    </div>
-    <div id="install" style="text-align:left;max-width:620px;margin:0 auto;background:rgba(0,0,0,.32);
-      border:1px solid rgba(255,255,255,.12);border-radius:12px;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;
-        border-bottom:1px solid rgba(255,255,255,.1)">
-        <span style="font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--hero-muted)">Install</span>
-        <button onclick="copyInstall(this)" style="cursor:pointer;font:600 12px/1 var(--mono);
-          color:var(--brand);background:transparent;border:1px solid rgba(244,111,37,.5);border-radius:7px;padding:6px 10px">Copy</button>
-      </div>
-      <pre id="install-cmd" style="margin:0;padding:14px 16px;overflow-x:auto;color:#e8e9ec;font-size:13.5px;line-height:1.7">/plugin marketplace add muon-m2/magento2-tools
-/plugin install magento2-tools@muon-m2 --scope user</pre>
-    </div>
-  </div>
-</section>
-<script>
-function copyInstall(btn){
-  var txt = document.getElementById('install-cmd').innerText;
-  navigator.clipboard.writeText(txt).then(function(){
-    var old = btn.textContent; btn.textContent = 'Copied'; btn.style.color = '#7bd88f';
-    setTimeout(function(){ btn.textContent = old; btn.style.color = ''; }, 1400);
-  });
-}
-</script>
-
-<section class="section">
+<main id="main">
+<div class="hero ink" id="top">
   <div class="wrap">
-    <p class="eyebrow">Capabilities</p>
-    <h2>What it does</h2>
-    <p class="lead">One toolkit for the full Magento 2 lifecycle — read-only until you approve a change.</p>
-    <div class="grid">
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><path d="M17 14.5v5M14.5 17h5"/></svg></div>
-        <h3>Scaffold</h3>
-        <p>New modules, EAV attributes, GraphQL/REST APIs, admin forms &amp; grids, CMS widgets, CLI commands, and message queues.</p>
+    <div>
+      <h1>Magento 2 engineering, as Claude Code skills.</h1>
+      <p class="sub">36 skills that scaffold, review, test, fix, upgrade and deploy Magento 2 code. Each one
+        starts from your real setup: Magento version, PHP runner, vendor prefix and theme.</p>
+      <div class="install">
+        <h2>Run these in Claude Code, one at a time</h2>
+        <div class="cmd"><code id="c1">/plugin marketplace add muon-m2/magento2-tools</code><button class="copy" type="button" data-copy="c1" aria-label="Copy the marketplace command">Copy</button></div>
+        <div class="cmd"><code id="c2">/plugin install magento2-tools@muon-m2 --scope user</code><button class="copy" type="button" data-copy="c2" aria-label="Copy the install command">Copy</button></div>
       </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
-        <h3>Audit &amp; Triage</h3>
-        <p>Severity-ranked findings with <span class="mono">file:line</span> evidence and a merged SARIF — then triage routes each one to the skill that owns the fix.</p>
+      <p class="needs">Free, MIT licensed. For Magento Open Source, Adobe Commerce, Commerce Cloud and Mage-OS,
+        on Docker or bare PHP. Reviews, audits and scaffolding work without a running Magento.</p>
+    </div>
+
+    <figure class="run">
+      <figcaption>Example: a bug fix, shortened</figcaption>
+      <div class="body">
+        <p class="typed">/magento2-tools:fix "checkout 500, TypeError in the Acme_GiftWrap plugin"</p>
+        <dl>
+          <dt>Reproduced</dt><dd>Every time, with a saved REST recipe</dd>
+          <dt>Defect</dt><dd><code>Plugin/Quote/AddGiftWrap.php:42</code></dd>
+          <dt>Cause</dt><dd>Carts without gift wrap pass <code>null</code> to a method that needs an integer.</dd>
+          <dt>Proposed fix</dt><dd>Skip the plugin when the cart has no gift wrap. One file.</dd>
+          <dt>Test first</dt><dd>An order without gift wrap. It fails today.</dd>
+        </dl>
       </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M7.5 12.5l3 3 6-7"/></svg></div>
-        <h3>Test</h3>
-        <p>Generate unit, integration, REST/GraphQL API, JavaScript, and MFTF tests with real assertions.</p>
+      <div class="stop">
+        <svg viewBox="0 0 30 30" aria-hidden="true"><rect x="1" y="1" width="28" height="28" rx="8" fill="#f46f25"/><path d="M11.5 9.5v11M18.5 9.5v11" stroke="#17130f" stroke-width="3.2" stroke-linecap="round"/></svg>
+        <strong>Waiting for your approval</strong>
+        <span>No production code has changed. Reply <code>proceed</code>.</span>
       </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><rect x="7" y="9" width="10" height="10" rx="5"/><path d="M12 9v10M9.2 8.8a3 3 0 0 1 5.6 0M10 4.5l1.4 2M14 4.5l-1.4 2M7 12H3.5M17 12h3.5M7 16H3.5M17 16h3.5"/></svg></div>
-        <h3>Fix &amp; Remediate</h3>
-        <p>Reproduce → root-cause → minimal TDD fix → regression test for one bug; or work a whole audit report batch by batch, one approval each.</p>
+      <p class="after">Then: failing test, smallest patch, passing test, review. It deploys only if you say so.</p>
+    </figure>
+  </div>
+</div>
+
+<section id="approval">
+  <div class="wrap">
+    <h2>It stops before the steps you’d want to check</h2>
+    <p class="lead">Audits and reviews only read. The workflows that change your store show you the plan and wait.</p>
+    <div class="gates">
+      <div>
+        <table>
+          <thead><tr><th scope="col">Skill</th><th scope="col">Stops to show you</th><th scope="col">You unlock it with</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>fix</code></th><td>The root cause, before any production code changes</td><td><code>proceed</code></td></tr>
+            <tr><th scope="row"><code>feature</code></th><td>The blueprint, then the task plan</td><td><code>proceed</code>, twice</td></tr>
+            <tr><th scope="row"><code>upgrade</code></th><td>The compatibility scan, before applying changes</td><td><code>proceed</code></td></tr>
+            <tr><th scope="row"><code>remediate</code></th><td>Each batch of fixes from an audit</td><td><code>proceed</code>, per batch</td></tr>
+            <tr><th scope="row"><code>deploy</code></th><td>The deploy plan, then production separately</td><td><code>proceed</code>, plus a second confirmation for production</td></tr>
+            <tr><th scope="row"><code>release</code></th><td>The exact push and tag</td><td>Typing <code>release</code></td></tr>
+          </tbody>
+        </table>
+        <p class="note">Some stops can be switched off with a flag, such as <code>--auto</code> or
+          <code>--auto-fix</code>, and small generators may not stop at all. The
+          <a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/flows-and-scenarios.md#approval-gate-map">approval-gate map</a>
+          lists every case.</p>
       </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></div>
-        <h3>Deploy &amp; Release</h3>
-        <p>Pre-flight validation, ordered deploy with rollback, and versioned releases with generated notes.</p>
-      </div>
-      <div class="card">
-        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
-        <h3>Context-aware</h3>
-        <p>Hub-and-spoke around <span class="mono">context</span> — adapts to Docker or bare PHP, Luma, Hyvä, or Breeze, any vendor.</p>
-      </div>
-      <div class="card wide">
-        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 0 1 16 0"/><path d="M12 17l4.5-5"/><circle cx="12" cy="17" r="1.2"/></svg></div>
-        <h3>Token-frugal runs</h3>
-        <p>Warns before a run starts in an oversized conversation, keeps test and log output out of the context, and keeps every skill intact through compaction.</p>
-      </div>
+      <ul class="rules">
+        <li><h3>Core and <code>vendor/</code> stay untouched</h3><p>Fixes for core or third-party bugs become plugins, observers or preferences in your own modules.</p></li>
+        <li><h3>Gaps are reported</h3><p>If phpstan or the Magento CLI isn’t available, the report says the check was skipped. It never counts as clean.</p></li>
+        <li><h3>You keep the paperwork</h3><p>Root causes, plans, findings and deploy reports are saved in your project’s <code>.docs/</code> folder.</p></li>
+        <li><h3>Long chats get a warning</h3><p>Starting a command in an oversized conversation costs more tokens, so you’re told to clear it first.</p></li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section class="section">
+<section class="tint" id="loop">
   <div class="wrap">
-    <p class="eyebrow">The remediation loop</p>
-    <h2>From findings to fixes, deterministically</h2>
-    <p class="lead">An audit tells you what is wrong. The loop decides who fixes each finding,
-      executes it through the right skill, and proves it closed.</p>
-
-    <ol style="list-style:none;margin:34px 0 0;padding:0;display:grid;gap:14px">
-      <li style="display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:start;
-                 background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px">
-        <span style="font:600 12px/32px var(--mono);color:var(--brand);text-align:center;
-                     border:1px solid rgba(244,111,37,.35);border-radius:9px;height:32px">01</span>
-        <div>
-          <h3 style="margin:0 0 6px"><span class="mono">audit</span> — find</h3>
-          <p style="margin:0">Every read-only dimension in parallel, consolidated into one
-            severity-ranked report with <span class="mono">file:line</span> evidence and a merged
-            SARIF for CI.</p>
-        </div>
-      </li>
-      <li style="display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:start;
-                 background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px">
-        <span style="font:600 12px/32px var(--mono);color:var(--brand);text-align:center;
-                     border:1px solid rgba(244,111,37,.35);border-radius:9px;height:32px">02</span>
-        <div>
-          <h3 style="margin:0 0 6px"><span class="mono">triage</span> — decide</h3>
-          <p style="margin:0">Routes every finding to the skill that owns it — a queue finding to
-            <span class="mono">message-queue</span>, an indexer finding to
-            <span class="mono">indexer</span>, a Breeze finding to
-            <span class="mono">breeze-adapt</span> — then batches them in dependency order.
-            Waived findings stay waived; low-confidence ones never drive an automated patch.</p>
-        </div>
-      </li>
-      <li style="display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:start;
-                 background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px">
-        <span style="font:600 12px/32px var(--mono);color:var(--brand);text-align:center;
-                     border:1px solid rgba(244,111,37,.35);border-radius:9px;height:32px">03</span>
-        <div>
-          <h3 style="margin:0 0 6px"><span class="mono">remediate</span> — fix</h3>
-          <p style="margin:0">One approval per batch, not per finding. Each fix lands as its own
-            commit, still test-first. Anything needing a human — rotating a leaked credential, a
-            compliance sign-off — is listed, never executed.</p>
-        </div>
-      </li>
-      <li style="display:grid;grid-template-columns:52px 1fr;gap:18px;align-items:start;
-                 background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px">
-        <span style="font:600 12px/32px var(--mono);color:var(--brand);text-align:center;
-                     border:1px solid rgba(244,111,37,.35);border-radius:9px;height:32px">04</span>
-        <div>
-          <h3 style="margin:0 0 6px"><span class="mono">audit --compare</span> — prove</h3>
-          <p style="margin:0">Re-runs and diffs against the baseline: what closed, what is still
-            open, and what the remediation itself introduced. A check that could not run is
-            reported as skipped — never as clean.</p>
-        </div>
-      </li>
+    <h2>Every finding gets an owner, and a check that it closed</h2>
+    <p class="lead">An audit usually ends as a list. Here it carries on until a second run confirms what was fixed.</p>
+    <ol class="loop">
+      <li><h3>Find</h3><code class="tool">audit</code><p>Up to seven read-only checks become one ranked report, with the file and line for each finding.</p><p class="out">Also writes SARIF for GitHub Code Scanning.</p></li>
+      <li><h3>Decide</h3><code class="tool">triage</code><p>Each finding goes to the skill that owns that kind of fix, in an order that avoids rework.</p><p class="out">Low-confidence findings are set aside for you to verify.</p></li>
+      <li><h3>Fix</h3><code class="tool">remediate</code><p>You approve a batch, and every fix lands as its own commit, so you can revert just one.</p><p class="out">A leaked key is listed for you to rotate. It’s never just deleted.</p></li>
+      <li><h3>Prove</h3><code class="tool">audit --compare</code><p>A re-run shows what closed, what is still open, and anything the fixes broke.</p><p class="out">Checks that couldn’t run are marked as skipped.</p></li>
     </ol>
   </div>
 </section>
 
-<section class="section" id="docs" style="background:var(--surface);border-top:1px solid var(--border)">
+<section id="skills">
   <div class="wrap">
-    <p class="eyebrow">Documentation</p>
-    <h2>Read the guides</h2>
-    <p class="lead">Full documentation lives in the repository, rendered on GitHub.</p>
-    <div class="grid">
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/getting-started.md">
-        <h3>Getting started →</h3><p>Install, first run, the safety model, and your first commands.</p></a>
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/daily-workflows.md">
-        <h3>Daily workflows →</h3><p>Day-to-day recipes: bug fixes, features, reviews, tests, deploys, audits.</p></a>
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/new-project-guide.md">
-        <h3>New project guide →</h3><p>Bootstrap a new Magento 2 project from <span class="mono">CLAUDE.md</span> to first release.</p></a>
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/flows-and-scenarios.md">
-        <h3>Flows &amp; scenarios →</h3><p>Architecture, per-skill phase flows, the approval-gate map, and end-to-end scenarios.</p></a>
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md">
-        <h3>Skills reference →</h3><p>Per-skill quick reference: invocation, flags, phases, and outputs.</p></a>
-      <a class="card" href="https://github.com/muon-m2/magento2-tools/blob/main/docs/configuration.md">
-        <h3>Configuration →</h3><p>Context resolver, overrides, <span class="mono">CLAUDE.md</span> hints, and CI integration.</p></a>
+    <h2>36 skills, and you don’t have to learn them</h2>
+    <p class="lead">Describe the work in plain language and Claude Code picks the skill. Or call one by name, like
+      <code>/magento2-tools:fix</code>.</p>
+    <ul class="skills">
+      <li><div><h3>Build</h3><p class="ask">“Scaffold a module for order export with a REST API”</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#feature">feature</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#module-create">module-create</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#webapi">webapi</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#graphql">graphql</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#admin-form">admin-form</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#admin-listing">admin-listing</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#system-config">system-config</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#eav-attribute">eav-attribute</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#extension-point">extension-point</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#cli-command">cli-command</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#message-queue">message-queue</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#indexer">indexer</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#widget">widget</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#frontend">frontend</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#data-migration">data-migration</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#i18n">i18n</a></li></ul></li>
+      <li><div><h3>Inspect</h3><p class="ask">“Review my changes in Acme_Checkout”</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#audit">audit</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#review">review</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#security">security</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#perf-audit">perf-audit</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#lint">lint</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#a11y-audit">a11y-audit</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#marketplace">marketplace</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#debug">debug</a></li></ul></li>
+      <li><div><h3>Fix and test</h3><p class="ask">“This module throws a 500 on checkout, fix it”</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#fix">fix</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#triage">triage</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#remediate">remediate</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#test-generate">test-generate</a></li></ul></li>
+      <li><div><h3>Ship</h3><p class="ask">“Deploy these modules to staging”</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#upgrade">upgrade</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#deploy">deploy</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#release">release</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#docs">docs</a></li></ul></li>
+      <li><div><h3>Breeze storefronts</h3><p class="ask">“Is this module compatible with Breeze?”</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#breeze-compat">breeze-compat</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#breeze-adapt">breeze-adapt</a></li><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#breeze-theme">breeze-theme</a></li></ul></li>
+      <li><div><h3>Know your project</h3><p class="ask">Every other skill starts here. It detects your setup, so you don’t have to explain it.</p></div>
+        <ul class="names"><li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md#context">context</a></li></ul></li>
+    </ul>
+  </div>
+</section>
+
+<section class="tint" id="team">
+  <div class="wrap pair">
+    <div>
+      <h2>Set it up once for the team</h2>
+      <p class="muted">Commit this to <code>.claude/settings.json</code>. When a teammate trusts the folder, Claude Code offers to install the plugin.</p>
+      <div class="code"><pre id="c3">{
+  "extraKnownMarketplaces": {
+    "muon-m2": {
+      "source": {
+        "source": "github",
+        "repo": "muon-m2/magento2-tools"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "magento2-tools@muon-m2": true
+  }
+}</pre><button class="copy" type="button" data-copy="c3" aria-label="Copy the team settings">Copy settings</button></div>
+    </div>
+    <div>
+      <h2>Check a deploy without deploying</h2>
+      <p class="muted">Run the pre-flight checks on their own, in CI or before a release. Exit code 0 means every required check passed.</p>
+      <div class="code"><pre id="c4">/magento2-tools:deploy --validate-only --strict --env=local Acme_OrderExport</pre><button class="copy" type="button" data-copy="c4" aria-label="Copy the validate-only deploy command">Copy command</button></div>
+      <p class="muted">Findings can also appear as pull request annotations.
+        <a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/configuration.md#ci-integration">Set up CI</a></p>
     </div>
   </div>
 </section>
 
+<section id="docs">
+  <div class="wrap docs">
+    <div>
+      <h2>Read the guides</h2>
+      <p class="lead">New here? Begin with Getting started.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/getting-started.md"><b>Getting started</b><span>Install, first run and the safety model</span></a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/daily-workflows.md"><b>Daily workflows</b><span>Recipes for bugs, features, reviews, deploys and audits</span></a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/new-project-guide.md"><b>New project guide</b><span>From an empty <code>CLAUDE.md</code> to the first release</span></a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/skills-reference.md"><b>Skills reference</b><span>Flags, phases and outputs for every skill</span></a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/flows-and-scenarios.md"><b>Flows and scenarios</b><span>How each workflow runs, with worked examples</span></a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/configuration.md"><b>Configuration</b><span>Project overrides, environment variables and CI</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="ink" id="install">
+  <div class="wrap start">
+    <div>
+      <h2>Try it without changing a line</h2>
+      <p class="sub">Install it, open a Magento 2 project and ask for one of these. All three are read-only.</p>
+      <div class="install">
+        <h3>In Claude Code, one at a time</h3>
+        <div class="cmd"><code id="c5">/plugin marketplace add muon-m2/magento2-tools</code><button class="copy" type="button" data-copy="c5" aria-label="Copy the marketplace command">Copy</button></div>
+        <div class="cmd"><code id="c6">/plugin install magento2-tools@muon-m2 --scope user</code><button class="copy" type="button" data-copy="c6" aria-label="Copy the install command">Copy</button></div>
+      </div>
+      <p class="needs">Use <code>--scope project</code> to keep it to one repository.</p>
+    </div>
+    <ul class="tries">
+      <li><code>Resolve the Magento 2 project context</code><span>See what it detects about your setup</span></li>
+      <li><code>Quick review of the module app/code/Acme/Checkout</code><span>Findings ranked by severity, with the file and line</span></li>
+      <li><code>/magento2-tools:snapshot</code><span>A one-page health check of indexers, caches, queues and cron</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>magento2-tools v2.4.2, MIT licensed</span>
+    <ul>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/issues">Report an issue</a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/LICENSE">License</a></li>
+    </ul>
+  </div>
+</footer>
+<div class="sr" role="status" aria-live="polite" id="status"></div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function(btn){
+  var idle = btn.textContent, timer, status = document.getElementById('status');
+  function show(label, message){
+    btn.textContent = label; status.textContent = message;
+    clearTimeout(timer);
+    timer = setTimeout(function(){ btn.textContent = idle; status.textContent = ''; }, 2500);
+  }
+  btn.addEventListener('click', function(){
+    var source = document.getElementById(btn.dataset.copy);
+    function fallback(){
+      getSelection().selectAllChildren(source);
+      show('Selected', 'Copying was blocked. The text is selected, press Control or Command C.');
+    }
+    if (!navigator.clipboard) { fallback(); return; }
+    navigator.clipboard.writeText(source.textContent).then(function(){ show('Copied', 'Copied to clipboard'); }, fallback);
+  });
+});
+</script>
 </body>
 </html>
