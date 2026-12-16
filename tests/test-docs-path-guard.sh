@@ -62,6 +62,24 @@ if command -v python3 >/dev/null 2>&1; then
     e "Write relative src/.docs blocked" 2 Write "src/.docs/r.md"
     e "non-Write/Edit tool ignored"      0 Read  "$tmp/src/.docs/r.md"
 
+    # A Write carries the whole file. Linux caps one argv/env string at 128 KiB, so the payload must
+    # reach python3 on stdin or the guard silently fails open on large artifacts.
+    rcb=0
+    python3 -c 'import json,sys; print(json.dumps({"tool_name":"Write","tool_input":{"file_path":sys.argv[1],"content":"x"*300000},"cwd":sys.argv[2]}))' \
+        "$tmp/src/.docs/r.md" "$tmp" > "$tmp/big.json"
+    CLAUDE_PROJECT_DIR="$tmp" bash hooks/guard-docs-path.sh < "$tmp/big.json" >/dev/null 2>&1 || rcb=$?
+    if [ "$rcb" = 2 ]; then printf '  ok   entry: 300 KB misplaced Write blocked (exit 2)\n'
+    else printf '  FAIL entry: 300 KB misplaced Write — expected exit 2 got %s\n' "$rcb"; FAIL=1; fi
+
+    e "Write misplaced path with spaces blocked"    2 Write "$tmp/src/my dir/.docs/r 1.md"
+    e "Write misplaced non-ASCII path blocked"      2 Write "$tmp/src/модуль/.docs/é.md"
+    for bad in 'not json' '[]' '"x"' '{"tool_name":"Write","tool_input":[]}' ''; do
+        rcj=0
+        CLAUDE_PROJECT_DIR="$tmp" bash hooks/guard-docs-path.sh <<<"$bad" >/dev/null 2>&1 || rcj=$?
+        if [ "$rcj" = 0 ]; then printf '  ok   entry: fail-open on payload %s\n' "${bad:-<empty>}"
+        else printf '  FAIL entry: payload %s expected 0 got %s\n' "${bad:-<empty>}" "$rcj"; FAIL=1; fi
+    done
+
     # Non-Magento project: the same misplaced path must be allowed.
     tmp2="$(mktemp -d)"; rc2=0
     CLAUDE_PROJECT_DIR="$tmp2" bash hooks/guard-docs-path.sh \

@@ -29,7 +29,9 @@ esac
 
 command -v python3 >/dev/null 2>&1 || exit 0
 
-HOOK_INPUT="$input" python3 - <<'PY' 2>/dev/null || true
+# The payload goes to python3 on stdin: Linux caps a single argv/env string at 128 KiB, and a prompt
+# with a pasted log exceeds that.
+IFS= read -r -d '' program <<'PY' || true
 import json, os, re, sys
 
 DEFAULT_THRESHOLD = 200000
@@ -87,7 +89,7 @@ def context_tokens(path):
 
 
 try:
-    payload = json.loads(os.environ.get("HOOK_INPUT", ""))
+    payload = json.loads(sys.stdin.buffer.read())
 except ValueError:
     sys.exit(0)
 if not isinstance(payload, dict):
@@ -149,4 +151,6 @@ else:
     }
 print(json.dumps(out))
 PY
+
+printf '%s' "$input" | python3 -c "$program" 2>/dev/null || true
 exit 0

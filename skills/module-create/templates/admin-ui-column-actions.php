@@ -54,11 +54,11 @@ class {EntityName}Actions extends Column
             }
             $item[$name] = [
                 'edit' => [
-                    'href' => $this->urlBuilder->getUrl(self::URL_EDIT, ['id' => $id]),
+                    'href' => $this->urlBuilder->getUrl(self::URL_EDIT, ['entity_id' => $id]),
                     'label' => __('Edit'),
                 ],
                 'delete' => [
-                    'href' => $this->urlBuilder->getUrl(self::URL_DELETE, ['id' => $id]),
+                    'href' => $this->urlBuilder->getUrl(self::URL_DELETE, ['entity_id' => $id]),
                     'label' => __('Delete'),
                     'confirm' => [
                         'title' => __('Delete'),

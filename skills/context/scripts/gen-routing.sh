@@ -36,15 +36,16 @@ for fname in sorted(os.listdir('commands')):
     if not dm:
         sys.exit(f"FAIL: commands/{fname} has no description")
     desc = dm.group(1).strip()
-    # Drop the trailing "(<skill>)" attribution and any follow-on sentences.
-    desc = re.sub(r'\s*\((?:magento2-tools:)?[a-z][a-z0-9-]*\)\s*\.?', '.', desc)
-    desc = desc.split('. ')[0].rstrip('.')
     sm = re.search(r'magento2-tools:([a-z][a-z0-9-]+)', body)
     if not sm:
         sys.exit(f"FAIL: commands/{fname} body names no magento2-tools:* skill")
     skill = sm.group(1)
     if not os.path.isdir(os.path.join('skills', skill)):
         sys.exit(f"FAIL: commands/{fname} routes to non-existent skill {skill}")
+    # Drop the "(<skill>)" attribution and any follow-on sentences. Match the routed skill by
+    # name: any other parenthetical, such as "module(s)", is part of the description.
+    desc = re.sub(rf'\s*\((?:magento2-tools:)?{re.escape(skill)}\)\s*\.?', '.', desc)
+    desc = desc.split('. ')[0].rstrip('.')
     rows.append((name, skill, desc))
 
 lines = ['| Command | Routes to | Use |', '|---------|-----------|-----|']

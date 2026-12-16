@@ -126,7 +126,7 @@ Write to `{output_root}/tests/{Vendor}_{Module}-coverage-{date}.md`:
 ## Inputs
 
 ```
-/test-generate [--types=unit,integration,api,js,mftf] [--target-coverage=80] [--docs-root=<path>] <Vendor>_<Module>
+/test-generate [--types=unit,integration,api,js,mftf] [--target-coverage=80] [--overwrite] [--docs-root=<path>] <Vendor>_<Module>
 ```
 
 | Flag                | Default        | Meaning                                     |

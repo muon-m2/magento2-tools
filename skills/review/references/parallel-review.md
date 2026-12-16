@@ -52,7 +52,7 @@ When two subagents reach contradictory conclusions about the same code location,
 Spawn subagents with the `Agent` tool. Prefer the plugin's first-party `subagent_type: 'reviewer'`
 (a read-only Magento reviewer that loads this checklist + the shared severity scale, defined in
 `agents/reviewer.md`) for the Security, Architecture, Frontend, Testing, and Performance
-dimensions — dispatch one per subtask scope. Use `subagent_type: 'Explore'` for bounded evidence
+dimensions — dispatch one per subtask scope. Use `subagent_type: 'explorer'` for bounded evidence
 collection / file inventory when you only need files located, not judged. If `reviewer` is
 unavailable in the session, fall back to `subagent_type: 'claude'`. Pass the module path and subtask
 scope in the prompt. Each subagent must receive a self-contained brief — it has no access to the
@@ -61,8 +61,8 @@ parent conversation.
 For the **inventory / comprehension step** (understanding the module's execution paths, extension
 points, and cross-module dependencies before judging them), prefer
 `subagent_type: 'explorer'` (defined in `agents/explorer.md`) — it produces a
-structured comprehension map and Mermaid call-chain diagram. Fall back to `subagent_type: 'Explore'`
-if `explorer` is unavailable, then to `subagent_type: 'claude'` — still passing `model: "haiku"`,
+structured comprehension map and Mermaid call-chain diagram. If
+`explorer` is unavailable, fall back to `subagent_type: 'claude'` — still passing `model: "haiku"`,
 because a built-in agent dispatched without a `model` inherits the session model. Run the explorer step
 first; pass its comprehension map to the per-dimension `reviewer` subagents so they start
 with a shared understanding of the module's structure. The per-dimension judging still uses

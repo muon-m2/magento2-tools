@@ -210,7 +210,7 @@ gate. They are always namespaced:
 | `/magento2-tools:audit` | `audit` | Full release-readiness audit — every findings dimension consolidated into one ranked report + merged SARIF |
 | `/magento2-tools:bugfix` | `fix` | Reproduce → root-cause → minimal TDD fix → regression test → review |
 | `/magento2-tools:context` | `context` | Resolve the Magento 2 project context — vendor, runner, versions, theme, tools |
-| `/magento2-tools:deploy` | `deploy` | Deploy Magento 2 module.— pre-flight, ordered deploy, rollback |
+| `/magento2-tools:deploy` | `deploy` | Deploy Magento 2 module(s) — pre-flight, ordered deploy, rollback |
 | `/magento2-tools:docs` | `docs` | Generate or refresh a module's technical documentation from its own code — README, guides, API references, CHANGELOG scaffold |
 | `/magento2-tools:feature` | `feature` | End-to-end Magento 2 feature implementation orchestrator |
 | `/magento2-tools:i18n` | `i18n` | Extract translatable strings and manage locale CSV files for a Magento 2 module |
