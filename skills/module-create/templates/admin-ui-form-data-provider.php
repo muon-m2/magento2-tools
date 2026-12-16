@@ -19,7 +19,7 @@ use {Vendor}\{ModuleName}\Model\ResourceModel\{EntityName}\CollectionFactory;
 class {EntityName}FormDataProvider extends AbstractDataProvider
 {
     /**
-     * @var array<int, array<string, mixed>>
+     * @var array<int|string, array<string, mixed>>
      */
     private array $loadedData = [];
 
@@ -48,7 +48,10 @@ class {EntityName}FormDataProvider extends AbstractDataProvider
     /**
      * Get the edited record keyed by entity_id (form shape).
      *
-     * @return array<int, array<string, mixed>>
+     * A failed save of a new record is keyed by '' because the UI form looks its data up by the
+     * entity_id request parameter, which the "new" form does not have.
+     *
+     * @return array<int|string, array<string, mixed>>
      */
     public function getData(): array
     {
@@ -64,8 +67,8 @@ class {EntityName}FormDataProvider extends AbstractDataProvider
 
         $persistedData = $this->dataPersistor->get('{vendor_lower}_{module_lower}_{entity}');
         if (is_array($persistedData) && $persistedData !== []) {
-            $id = $persistedData['entity_id'] ?? 0;
-            $this->loadedData[(int) $id] = $persistedData;
+            $id = (int) ($persistedData['entity_id'] ?? 0);
+            $this->loadedData[$id > 0 ? $id : ''] = $persistedData;
             $this->dataPersistor->clear('{vendor_lower}_{module_lower}_{entity}');
         }
 

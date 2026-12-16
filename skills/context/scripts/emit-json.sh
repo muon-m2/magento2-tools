@@ -2,7 +2,7 @@
 # emit-json.sh — write a findings JSON document to the output path.
 #
 # Skill-agnostic: the calling skill controls labelling and output naming via env vars.
-# Defaults preserve the original review behaviour for back-compat.
+# The other defaults preserve the original review behaviour for back-compat.
 #
 # Inputs (env vars):
 #   FINDINGS_FILE   Path to a JSON file containing the `findings` array (required).
@@ -11,7 +11,7 @@
 #   MODE            "full" | "quick" | "diff" (default: full)
 #   SCOPE           "module" (default) | "site" | "diff" | "vendor"
 #   SKILL_NAME      default: review
-#   SKILL_VERSION  default: 2.5.0
+#   SKILL_VERSION   The calling skill's version, from its SKILL.md frontmatter (required).
 #   SKILL_VERSIONS_JSON  Optional JSON array string (e.g. '["foo@1","bar@2"]')
 #                  When set, used verbatim as skillVersions[]; otherwise auto-built.
 #   OUTPUT_KIND     "review" | "security" | "performance" | "upgrade" | "quality" |
@@ -36,11 +36,11 @@ set -euo pipefail
 : "${FINDINGS_FILE:?FINDINGS_FILE is required}"
 : "${TARGET_MODULE:?TARGET_MODULE is required}"
 : "${TARGET_PATH:?TARGET_PATH is required}"
+: "${SKILL_VERSION:?SKILL_VERSION is required}"
 
 MODE="${MODE:-full}"
 SCOPE="${SCOPE:-module}"
 SKILL_NAME="${SKILL_NAME:-review}"
-SKILL_VERSION="${SKILL_VERSION:-2.5.0}"
 SKILL_VERSIONS_JSON="${SKILL_VERSIONS_JSON:-}"
 OUTPUT_KIND="${OUTPUT_KIND:-review}"
 CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
@@ -187,7 +187,7 @@ def cap_stderr(entries, limit=16000):
 scanner_errors = cap_stderr(scanner_errors)
 
 skill_name = os.environ.get('SKILL_NAME', 'review')
-skill_version = os.environ.get('SKILL_VERSION', '2.5.0')
+skill_version = os.environ['SKILL_VERSION']
 output_kind = os.environ.get('OUTPUT_KIND', 'review')
 
 raw_versions = os.environ.get('SKILL_VERSIONS_JSON', '').strip()

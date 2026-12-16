@@ -7,4 +7,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 not on PATH"; exit 77; }
 
-bash skills/context/scripts/gen-routing.sh --check
+bash skills/context/scripts/gen-routing.sh --check || exit 1
+
+# Only the trailing "(<skill>)" attribution is stripped; any other parenthetical is prose.
+if ! grep -qF '| Deploy Magento 2 module(s) — pre-flight, ordered deploy, rollback |' README.md; then
+    echo 'FAIL: the deploy row lost "(s)" from its description:'
+    grep -F '/magento2-tools:deploy` |' README.md
+    exit 1
+fi

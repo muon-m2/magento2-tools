@@ -9,7 +9,13 @@ Templates added in v2 (use these for new surfaces):
 
 - Admin UI: `admin-ui-component-listing.xml`, `admin-ui-component-form.xml`,
   `admin-listing-layout.xml`, `admin-form-layout.xml`, `admin-ui-data-provider.php`,
-  `admin-ui-column-actions.php`, `admin-routes.xml`, `menu.xml`
+  `admin-ui-column-actions.php`, `admin-routes.xml`, `menu.xml`, `admin-controller-index.php`,
+  `admin-controller-save.php`
+- Admin edit form (one set, generate all of it): `admin-ui-form-data-provider.php`,
+  `admin-controller-new.php`, `admin-button-generic.php`, `admin-button-back.php`,
+  `admin-button-delete.php`, `admin-button-save.php`, `admin-button-save-continue.php`. The grid's
+  mass-delete controller comes from `admin-listing/templates/controller-mass-delete.php`.
+- i18n: `i18n_en_US.csv` → `i18n/en_US.csv`
 - Frontend UI: `frontend-routes.xml`, `frontend-route-handler.php`, `frontend-layout.xml`,
   `frontend-template.phtml`
 - REST API: `webapi.xml`

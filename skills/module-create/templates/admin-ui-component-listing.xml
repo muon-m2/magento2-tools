@@ -63,11 +63,10 @@
                 <indexField>entity_id</indexField>
             </settings>
         </selectionsColumn>
-        <column name="entity_id">
+        <column name="entity_id" sortOrder="10">
             <settings>
                 <filter>textRange</filter>
                 <label translate="true">ID</label>
-                <sortOrder>10</sortOrder>
             </settings>
         </column>
         <!--

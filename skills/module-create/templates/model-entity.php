@@ -43,12 +43,14 @@ class {EntityName} extends AbstractExtensibleModel implements {EntityName}Interf
     /**
      * Set entity ID.
      *
+     * The parameter stays untyped: AbstractModel declares it so, and an override may not narrow it.
+     *
      * @param int $entityId
      * @return $this
      */
-    public function setEntityId(int $entityId): static
+    public function setEntityId($entityId): static
     {
-        return $this->setData(self::ENTITY_ID, $entityId);
+        return $this->setData(self::ENTITY_ID, (int) $entityId);
     }
 
     /**

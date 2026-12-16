@@ -105,6 +105,20 @@ run "threshold override lowers the bar"            warn   "$(prompt_payload "$tm
 run "threshold 0 disables the hook"                silent "$(prompt_payload "$tmp/large.jsonl" '/magento2-tools:fix x')" MAGENTO2_TOOLS_CTX_WARN=0
 run "non-numeric threshold falls back to 200k"     warn   "$(prompt_payload "$tmp/large.jsonl" '/magento2-tools:fix x')" MAGENTO2_TOOLS_CTX_WARN=lots
 
+# Linux caps one argv/env string at 128 KiB; a command with a long pasted log must still warn.
+big() { # desc expected-key payload-json, where @BIG@ becomes 300 KB of text
+    python3 -c 'import sys; print(sys.argv[1].replace("@BIG@", "x" * 300000))' "$3" > "$tmp/big.json"
+    if bash "$HOOK" < "$tmp/big.json" 2>/dev/null | grep -q "$2"; then
+        printf '  ok   %s\n' "$1"
+    else
+        printf '  FAIL %s: no output (payload never reached python3)\n' "$1"; FAIL=1
+    fi
+}
+big "300 KB prompt still warns" systemMessage \
+    "$(prompt_payload "$tmp/large.jsonl" '/magento2-tools:fix @BIG@')"
+big "300 KB skill args still add model context" additionalContext \
+    "$(skill_payload "$tmp/large.jsonl" 'magento2-tools:fix' | sed 's/"args": "x"/"args": "@BIG@"/')"
+
 echo "PreToolUse (Skill):"
 run "plugin skill, large context adds model context only" context "$(skill_payload "$tmp/large.jsonl" 'magento2-tools:review')"
 run "plugin skill, small context is silent"         silent  "$(skill_payload "$tmp/small.jsonl" 'magento2-tools:review')"

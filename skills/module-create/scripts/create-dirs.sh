@@ -127,6 +127,8 @@ add_surface() {
 }
 
 # --- Auto-resolve surface dependencies ---
+# The admin grid and form read the entity collection and save through the repository.
+has_surface "admin_ui"    && add_surface "persistence"
 has_surface "persistence" && add_surface "service_contracts"
 has_surface "admin_ui"    && add_surface "admin_config"
 has_surface "rest_api"    && add_surface "service_contracts"
@@ -180,7 +182,8 @@ if has_surface "admin_ui"; then
     mkdir -p "${MODULE_PATH}/view/adminhtml/ui_component"
     mkdir -p "${MODULE_PATH}/Ui/Component/Listing/Column"
     mkdir -p "${MODULE_PATH}/Ui/DataProvider"
-    say "  ✓ admin_ui (Controller/Adminhtml/, view/adminhtml/, Ui/Component/, Ui/DataProvider/)"
+    mkdir -p "${MODULE_PATH}/Block/Adminhtml"
+    say "  ✓ admin_ui (Controller/Adminhtml/, view/adminhtml/, Ui/Component/, Ui/DataProvider/, Block/Adminhtml/)"
 fi
 
 # =============================================================================

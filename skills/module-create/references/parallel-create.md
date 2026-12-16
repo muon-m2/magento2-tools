@@ -30,10 +30,10 @@ Do NOT use parallel create when:
 
 | Agent             | Surfaces assigned                     | Model  | Primary files                                                                                            |
 |-------------------|---------------------------------------|--------|----------------------------------------------------------------------------------------------------------|
-| **The Architect** | `persistence`, `service_contracts`    | Opus   | `Api/`, `Api/Data/`, `Model/`, `Model/ResourceModel/`, `etc/db_schema.xml`                               |
+| **The Architect** | `persistence`, `service_contracts`    | Sonnet | `Api/`, `Api/Data/`, `Model/`, `Model/ResourceModel/`, `etc/db_schema.xml`                               |
 | **The Builder**   | `admin_config`, `rest_api`, `graphql` | Sonnet | `etc/webapi.xml`, `etc/schema.graphqls`, `Model/Resolver/`, `etc/adminhtml/system.xml`, `etc/config.xml` |
-| **The Sentinel**  | `admin_ui` (controllers + ACL)        | Opus   | `Controller/Adminhtml/`, `etc/acl.xml`, `etc/adminhtml/routes.xml`                                       |
-| **The Presenter** | `admin_ui` (templates), `frontend_ui` | Sonnet | `view/`, layout XML, `ViewModel/`, `etc/frontend/routes.xml`                                             |
+| **The Sentinel**  | `admin_ui` (controllers + ACL)        | Sonnet | `Controller/Adminhtml/`, `etc/acl.xml`, `etc/adminhtml/routes.xml`                                       |
+| **The Presenter** | `admin_ui` (templates), `frontend_ui` | Sonnet | `view/`, layout XML, `Block/Adminhtml/`, `Ui/`, `ViewModel/`, `etc/frontend/routes.xml`                  |
 | **The Scribe**    | tests, i18n, docs                     | Sonnet | `Test/Unit/`, `i18n/en_US.csv`, `README.md`, `CHANGELOG.md`                                              |
 
 ---
@@ -69,12 +69,11 @@ appear in the prompt.
 
 ## Model Selection
 
-Use the model IDs current in your environment's CLAUDE.md or system context. As of 2026-05:
-
-- `claude-opus-4-7` → The Architect, The Sentinel (architecture, DI wiring, security patterns)
-- `claude-sonnet-4-6` → The Builder, The Presenter, The Scribe (implementation, templates, tests)
-
-Check CLAUDE.md for updated IDs before spawning agents — model names change across Claude generations.
+Pass `model` on every `Agent` call, as a tier alias and never a dated model ID
+(`context/references/execution-modes.md`). All five agents fill templates, so all run on `sonnet`.
+Raise one to `opus` only when its surface is architecturally novel, with no template to fill, and say
+so in the plan. The compliance judgment happens afterwards, in the main skill's post-merge
+verification and `review`.
 
 ---
 

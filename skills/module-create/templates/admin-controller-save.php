@@ -47,7 +47,8 @@ class Save extends Action implements HttpPostActionInterface
      * On edit (a non-empty entity_id is posted) the existing record is loaded by id so the
      * save UPDATES it instead of inserting a duplicate; a fresh entity is created only when
      * no id is present. On failure the submitted data is stashed in the data persistor under
-     * the key the form DataProvider reads, so the form repopulates.
+     * the key the form DataProvider reads, and the redirect returns to the form, so it repopulates.
+     * "Save and Continue Edit" posts a `back` parameter and returns to the saved record.
      *
      * @return \Magento\Framework\Controller\Result\Redirect
      */
@@ -72,8 +73,13 @@ class Save extends Action implements HttpPostActionInterface
                 ? $this->repository->getById($entityId)
                 : $this->entityFactory->create();
             $entity->setName((string) ($postData['name'] ?? ''));
-            $this->repository->save($entity);
+            $entity = $this->repository->save($entity);
             $this->messageManager->addSuccessMessage(__('{EntityName} saved successfully.'));
+
+            if ($this->getRequest()->getParam('back')) {
+                return $redirect->setPath('*/*/edit', ['entity_id' => $entity->getEntityId()]);
+            }
+
             return $redirect->setPath('*/*/index');
         } catch (NoSuchEntityException $e) {
             $this->messageManager->addErrorMessage(__('This {EntityName} no longer exists.'));
@@ -81,7 +87,7 @@ class Save extends Action implements HttpPostActionInterface
         } catch (\Magento\Framework\Exception\CouldNotSaveException $e) {
             $this->messageManager->addErrorMessage($e->getMessage());
             $this->dataPersistor->set('{vendor_lower}_{module_lower}_{entity}', $postData);
-            return $redirect->setPath('*/*/index');
+            return $redirect->setPath('*/*/edit', ['entity_id' => $entityId ?: null]);
         }
     }
 }

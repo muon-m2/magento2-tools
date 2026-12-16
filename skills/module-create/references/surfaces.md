@@ -33,11 +33,14 @@ No additional directories beyond `etc/`.
 
 **Files:**
 
-- `etc/db_schema.xml` — declarative schema with table definition
+- `etc/db_schema.xml` — declarative schema with table definition —
+  `templates/db_schema.xml`
 - `etc/db_schema_whitelist.json` — initialized as `{}` with regeneration note
-- `Model/{EntityName}.php` — implements `{EntityName}Interface`, extends `AbstractModel`
-- `Model/ResourceModel/{EntityName}.php` — extends `AbstractDb`
-- `Model/ResourceModel/{EntityName}/Collection.php` — extends `AbstractCollection`
+- `Model/{EntityName}.php` — implements `{EntityName}Interface`, extends
+  `AbstractExtensibleModel` — `templates/model-entity.php`
+- `Model/ResourceModel/{EntityName}.php` — extends `AbstractDb` — `templates/resource-model.php`
+- `Model/ResourceModel/{EntityName}/Collection.php` — extends `AbstractCollection` —
+  `templates/collection.php`
 
 **Rules:**
 
@@ -66,13 +69,17 @@ No additional directories beyond `etc/`.
 
 **Files:**
 
-- `Api/{EntityName}RepositoryInterface.php` — CRUD operations interface
-- `Api/Data/{EntityName}Interface.php` — DTO extending `ExtensibleDataInterface`
-- `Api/Data/{EntityName}SearchResultsInterface.php` — extends `SearchResultsInterface`
+- `Api/{EntityName}RepositoryInterface.php` — CRUD operations interface —
+  `templates/api-interface.php`
+- `Api/Data/{EntityName}Interface.php` — DTO extending `ExtensibleDataInterface` —
+  `templates/dto-interface.php`
+- `Api/Data/{EntityName}SearchResultsInterface.php` — extends `SearchResultsInterface` —
+  `templates/search-results-interface.php`
 - `Model/{EntityName}Repository.php` — implements `{EntityName}RepositoryInterface`
-  (in `Model/` because it is a concrete implementation, not an API contract)
+  (in `Model/` because it is a concrete implementation, not an API contract) —
+  `templates/repository.php`
 - `Service/{FeatureName}Service.php` — orchestration service (create only when the user
-  describes specific business logic beyond simple CRUD)
+  describes specific business logic beyond simple CRUD) — `templates/service.php`
 
 **Integration with persistence:** `Model/{EntityName}Repository.php` injects the ResourceModel.
 **Integration with rest_api/graphql:** the repository interface methods are the service contract
@@ -117,7 +124,8 @@ Using the generic `\Magento\Framework\Api\ExtensionAttributesInterface` causes a
 
 ## Admin UI
 
-**Depends on:** `core`, `admin_config` (for ACL)
+**Depends on:** `core`, `admin_config` (for ACL), `persistence` and `service_contracts` (the data
+providers read the entity collection; Save and Delete call the repository)
 
 **Directories:**
 
@@ -125,6 +133,7 @@ Using the generic `\Magento\Framework\Api\ExtensionAttributesInterface` causes a
 - `view/adminhtml/layout/`
 - `view/adminhtml/templates/`
 - `Ui/Component/Listing/`
+- `Block/Adminhtml/{EntityName}/Edit/` (if CRUD)
 
 **Files (with templates):**
 
@@ -132,15 +141,25 @@ Using the generic `\Magento\Framework\Api\ExtensionAttributesInterface` causes a
 - `etc/adminhtml/menu.xml` — `templates/menu.xml`
 - `etc/acl.xml` (if not already present from `admin_config`) — `templates/acl.xml`
 - `Controller/Adminhtml/{EntityName}/Index.php` — `templates/admin-controller-index.php`
+- `Controller/Adminhtml/{EntityName}/NewAction.php` (if CRUD) — `templates/admin-controller-new.php`
 - `Controller/Adminhtml/{EntityName}/Edit.php` — `templates/admin-controller-index.php` (adapt)
 - `Controller/Adminhtml/{EntityName}/Save.php` — `templates/admin-controller-save.php`
 - `Controller/Adminhtml/{EntityName}/Delete.php` — `templates/admin-controller-save.php` (adapt)
+- `Controller/Adminhtml/{EntityName}/MassDelete.php` — `admin-listing/templates/controller-mass-delete.php`
 - `view/adminhtml/layout/{vendor_lower}_{module_lower}_{entity}_index.xml` — `templates/admin-listing-layout.xml`
 - `view/adminhtml/layout/{vendor_lower}_{module_lower}_{entity}_edit.xml` (if CRUD) — `templates/admin-form-layout.xml`
 - `view/adminhtml/ui_component/{vendor_lower}_{module_lower}_{entity}_listing.xml` —
   `templates/admin-ui-component-listing.xml`
 - `view/adminhtml/ui_component/{vendor_lower}_{module_lower}_{entity}_form.xml` (if CRUD) —
   `templates/admin-ui-component-form.xml`
+- `Block/Adminhtml/{EntityName}/Edit/GenericButton.php` (if CRUD) — `templates/admin-button-generic.php`
+- `Block/Adminhtml/{EntityName}/Edit/BackButton.php` (if CRUD) — `templates/admin-button-back.php`
+- `Block/Adminhtml/{EntityName}/Edit/DeleteButton.php` (if CRUD) — `templates/admin-button-delete.php`
+- `Block/Adminhtml/{EntityName}/Edit/SaveButton.php` (if CRUD) — `templates/admin-button-save.php`
+- `Block/Adminhtml/{EntityName}/Edit/SaveAndContinueButton.php` (if CRUD) —
+  `templates/admin-button-save-continue.php`
+- `Ui/DataProvider/{EntityName}FormDataProvider.php` (if CRUD) —
+  `templates/admin-ui-form-data-provider.php`
 - `Ui/DataProvider/{EntityName}DataProvider.php` — `templates/admin-ui-data-provider.php`
 - `Ui/Component/Listing/Column/{EntityName}Actions.php` — `templates/admin-ui-column-actions.php`
 
@@ -151,6 +170,15 @@ Using the generic `\Magento\Framework\Api\ExtensionAttributesInterface` causes a
   `\Magento\Framework\Data\Form\FormKey\Validator`.
 - GET controllers must not mutate state.
 - Never return raw data — use `ResultFactory` with appropriate result type.
+
+**Rules for the edit form (if CRUD):**
+
+- Generate every file marked "if CRUD" together. The form XML names the button and data-provider
+  classes, so one missing file breaks the whole page. Without CRUD, drop the listing's
+  "Add New" button and the edit/delete row actions and mass action instead.
+- The entity id travels as the `entity_id` request parameter everywhere: form `requestFieldName`,
+  buttons, grid row actions and the `Edit`, `Save` and `Delete` controllers.
+- `Delete` reads it with `getRequest()->getParam('entity_id')`; it arrives in the URL, not the body.
 
 **Admin route ID:** `{vendor_lower}_{module_lower}` (used as `<route id="...">` value).
 
