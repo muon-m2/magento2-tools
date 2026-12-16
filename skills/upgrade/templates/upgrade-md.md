@@ -26,5 +26,5 @@ Append a section per upgrade, newest at the top. Do NOT overwrite older sections
 ### Skill versions
 
 - upgrade@1.2.0
-- review@2.5.0
-- context@1.16.0
+- review@2.5.1
+- context@1.16.1

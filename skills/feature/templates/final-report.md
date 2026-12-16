@@ -7,9 +7,9 @@ Blueprint: `.docs/{FeatureName}/blueprint.md`
 Skill versions:
 
 - feature@2.16.0
-  - module-create@1.11.0
-  - review@2.5.0
-  - context@1.16.0
+  - module-create@1.11.1
+  - review@2.5.1
+  - context@1.16.1
 
 ---
 

@@ -86,7 +86,8 @@ surface-by-surface from templates. What you get, and can rely on:
   constructors, strict types, PHPDoc on every public method, escaped templates,
   form-key-validated POST controllers, ACL-protected admin config, snake_case
   `{vendor}_{module}_{entity}` tables, DI preferences wired.
-- Only declared surfaces are created — no empty placeholder directories.
+- Only declared surfaces, and the ones they depend on, are created. For example, `admin_ui` brings
+  in `persistence` and `service_contracts`, because its grid and form need an entity to work with.
 - Everything is linted (`php -l`, `xmllint`, `composer validate`) before the skill
   reports done, and the creation checklist is shown per category.
 - Nothing touches the database: `setup:upgrade` / whitelist generation are offered as
