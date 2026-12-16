@@ -10,7 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 command -v python3 >/dev/null 2>&1 || { echo "skip: python3 not on PATH"; exit 77; }
 
-python3 - <<'PY'
+python3 - <<'PY' || exit 1
 import os
 import re
 import sys
@@ -122,6 +122,33 @@ for name in sorted(os.listdir(f'{SKILL}/templates')):
     if name not in docs:
         problems.append(f'{SKILL}/templates/{name} is referenced by no SKILL.md or reference')
 
+# 6b. A failed save returns to the form, and a failed *new* record is keyed by '' (the form looks its
+#     data up by a request parameter that does not exist yet).
+save = module['Controller/Adminhtml/Post/Save.php']
+if not re.search(r"dataPersistor->set\([^;]+;\s*return \$redirect->setPath\('\*/\*/edit'", save):
+    problems.append('a failed save does not return to the edit form')
+provider = next((t for p, t in module.items() if p.endswith('PostFormDataProvider.php')), '')
+if not re.search(r"\? \$id : ''\]", provider):
+    problems.append("the form data provider does not key a failed new record by ''")
+
+# 6c. Both pages have a layout, and the grid's row delete posts to the POST-only controller.
+for page in ('index', 'edit'):
+    if f'view/adminhtml/layout/acme_blog_post_{page}.xml' not in module:
+        problems.append(f'no layout is generated for the {page} page')
+actions = next((t for p, t in module.items() if p.endswith('PostActions.php')), '')
+if "'post' => true" not in actions:
+    problems.append('the grid row delete does not POST')
+
+# 6d. Everything that exists only for CRUD is marked so; a read-only grid must not get mutators.
+for cls in ('NewAction', 'Edit', 'Save', 'Delete', 'MassDelete'):
+    if not re.search(rf'/{cls}\.php` \(if CRUD\)', section):
+        problems.append(f'surfaces.md does not mark {cls}.php "(if CRUD)"')
+
+# 6e. A null id must stay null: AbstractDb treats any other value as an existing row.
+model = open(f'{SKILL}/templates/model-entity.php', encoding='utf-8').read()
+if '$entityId === null ? null : (int) $entityId' not in model:
+    problems.append('model-entity.php setEntityId() turns null into 0')
+
 if problems:
     print('FAIL: module-create admin_ui surface is incomplete')
     for p in problems:
@@ -129,3 +156,12 @@ if problems:
     sys.exit(1)
 print(f'admin_ui surface is self-consistent ({len(module)} files)')
 PY
+
+# create-dirs.sh pulls in what the surface depends on.
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+MODULE_DIR="$WORK" bash skills/module-create/scripts/create-dirs.sh Acme Blog admin_ui >/dev/null || {
+    echo "FAIL: create-dirs.sh admin_ui exited non-zero"; exit 1; }
+for dir in Block/Adminhtml Controller/Adminhtml Ui/DataProvider Model/ResourceModel Api/Data; do
+    [ -d "$WORK/Acme/Blog/$dir" ] || { echo "FAIL: create-dirs.sh admin_ui did not create $dir"; exit 1; }
+done

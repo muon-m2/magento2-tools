@@ -88,7 +88,7 @@ missing tool or unavailable Magento runtime is an environment limitation, not a 
       `{output_root}/reviews/{Vendor}_{Module}-review-{date}.json` — anchored at the project
       root, never under `{ctx.magento_root}`. `{output_root}` is the `--docs-root` value when
       the caller passed one, else `{ctx.docs_root}`. Run as:
-      `SKILL_VERSION="$(awk '/^version:/{print $2; exit}' "${CLAUDE_SKILL_DIR}/SKILL.md")" DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh"`
+      `SKILL_VERSION="$(sed -n 's/^version: *//p' "${CLAUDE_SKILL_DIR}/SKILL.md" | head -1)" DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh"`
       with `FINDINGS_FILE`, `TARGET_MODULE` and `TARGET_PATH` set (where `DOCS_ROOT_ARG` is the resolved `--docs-root` value) so an in-`src/` cwd cannot
       redirect output into the Magento tree. See "Output Root" below.
     - For SARIF output (CI / GitHub Code Scanning): run `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh` on the JSON

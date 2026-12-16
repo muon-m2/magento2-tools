@@ -142,10 +142,10 @@ providers read the entity collection; Save and Delete call the repository)
 - `etc/acl.xml` (if not already present from `admin_config`) — `templates/acl.xml`
 - `Controller/Adminhtml/{EntityName}/Index.php` — `templates/admin-controller-index.php`
 - `Controller/Adminhtml/{EntityName}/NewAction.php` (if CRUD) — `templates/admin-controller-new.php`
-- `Controller/Adminhtml/{EntityName}/Edit.php` — `templates/admin-controller-index.php` (adapt)
-- `Controller/Adminhtml/{EntityName}/Save.php` — `templates/admin-controller-save.php`
-- `Controller/Adminhtml/{EntityName}/Delete.php` — `templates/admin-controller-save.php` (adapt)
-- `Controller/Adminhtml/{EntityName}/MassDelete.php` — `admin-listing/templates/controller-mass-delete.php`
+- `Controller/Adminhtml/{EntityName}/Edit.php` (if CRUD) — `templates/admin-controller-index.php` (adapt)
+- `Controller/Adminhtml/{EntityName}/Save.php` (if CRUD) — `templates/admin-controller-save.php`
+- `Controller/Adminhtml/{EntityName}/Delete.php` (if CRUD) — `templates/admin-controller-save.php` (adapt)
+- `Controller/Adminhtml/{EntityName}/MassDelete.php` (if CRUD) — `admin-listing/templates/controller-mass-delete.php`
 - `view/adminhtml/layout/{vendor_lower}_{module_lower}_{entity}_index.xml` — `templates/admin-listing-layout.xml`
 - `view/adminhtml/layout/{vendor_lower}_{module_lower}_{entity}_edit.xml` (if CRUD) — `templates/admin-form-layout.xml`
 - `view/adminhtml/ui_component/{vendor_lower}_{module_lower}_{entity}_listing.xml` —
