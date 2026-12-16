@@ -4,9 +4,9 @@ Date: {YYYY-MM-DD}
 Status: {Complete | Partial | Failed}
 Skill versions:
   - upgrade@1.2.0
-  - review@2.5.0
+  - review@2.5.1
   - test-generate@1.2.1
-  - context@1.16.0
+  - context@1.16.1
 
 ## Scope
 

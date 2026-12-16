@@ -230,7 +230,7 @@ export TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR
 export SKILL_NAME="audit"
 export SKILL_VERSION
 export OUTPUT_KIND="closure"
-export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@1.16.0\"]"
+export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@1.16.1\"]"
 
 DATE="$DATE" BASENAME_KIND="closure" \
 POST_JSON_HOOK="${SCRIPT_DIR}/audit-verdict.sh" \

@@ -6,10 +6,10 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — Broken admin forms and hooks that failed open
+## [2.4.2] — 2026-12-16 — Broken admin forms and hooks that failed open
 
 ### Fixed
-- **module-create, admin form:** the `admin_ui` surface now generates a form that works. The surface
+- **module-create 1.11.1, admin form:** the `admin_ui` surface now generates a form that works. The surface
   map never listed the button classes, the form data provider, or the New and MassDelete
   controllers, so the edit page failed on a missing class and "Add New" was a 404. The entity id is
   now `entity_id` everywhere (the Delete button never appeared before), Delete posts to its POST-only
@@ -20,10 +20,10 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **module-create, grid:** removed a `<sortOrder>` that the UI component XSD rejects.
 - **hooks:** `guard-docs-path.sh` and `context-budget.sh` read their payload on stdin. Linux caps one
   argument or variable at 128 KB, so a larger Write or prompt silently skipped the hook.
-- **context:** `emit-json.sh` requires `SKILL_VERSION`. It used to stamp review's version on the
+- **context 1.16.1:** `emit-json.sh` requires `SKILL_VERSION`. It used to stamp review's version on the
   findings of any caller that left it out. `gen-routing.sh` no longer strips "(s)" from a command
   description as if it were a skill name.
-- **review, module-create:** subagent guidance uses the plugin's `explorer` instead of the built-in
+- **review 2.5.1, module-create:** subagent guidance uses the plugin's `explorer` instead of the built-in
   `Explore`, and tier aliases instead of dated model IDs. Template filling runs on `sonnet`.
 - **commands:** the hints for `docs`, `test`, `release` and `lint` match the flags and defaults of
   their skills.

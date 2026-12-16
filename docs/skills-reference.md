@@ -63,6 +63,9 @@ categories on creation. Works without a running Magento, Docker, or installed de
   existing module.
 - **Surfaces:** `core` (always), `persistence`, `service_contracts`, `admin_config`,
   `admin_ui`, `frontend_ui`, `rest_api`, `graphql`, `cron`, `queue`, `extensions`.
+  A surface brings in what it depends on: `admin_ui` adds `admin_config`, `persistence` and
+  `service_contracts`, and generates a grid plus, for CRUD, the complete edit form (buttons,
+  data provider, New/Edit/Save/Delete controllers).
 - **Phases:** resolve identity/context → creation plan (confirm at ≥3 surfaces or ≥20
   files) → directory structure (`scripts/create-dirs.sh`) → generate from templates →
   verify (`php -l`, `xmllint`, `composer validate`, opportunistic phpcs/phpstan) →
