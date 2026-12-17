@@ -1,0 +1,126 @@
+[
+  {
+    "id": "breeze-compat/requirejs",
+    "title": "RequireJS on a Breeze page",
+    "rule": "Storefront code does not depend on requirejs-config.js or on an inline require([…]).",
+    "why": "Breeze does not load RequireJS, so the component never starts. Port it to a Breeze widget in a companion module, or turn on Better Compatibility for the module.",
+    "examples": [
+      {
+        "file": "view/frontend/web/js/breeze/gallery.js",
+        "code": [
+          "$.widget('acmeGallery', {",
+          "    component: 'Acme_GalleryBreeze/js/breeze/gallery',",
+          "",
+          "    create: function () {",
+          "        this.element.on('click', '.thumb', function (event) {",
+          "            $(event.currentTarget).addClass('active');",
+          "        });",
+          "    }",
+          "});"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "breeze-compat/jquery-widget",
+    "title": "jQuery UI widgets on a Breeze page",
+    "rule": "A widget uses the $.widget of Breeze, not the one of jQuery UI, and no $.mage.* widget.",
+    "why": "Breeze runs Cash, a small subset of jQuery. Its $.widget calls create() instead of _create() and has no $.Deferred or animate().",
+    "examples": [
+      {
+        "file": "view/frontend/web/js/breeze/gallery.js",
+        "code": [
+          "$.widget('acmeGallery', {",
+          "    component: 'Acme_GalleryBreeze/js/breeze/gallery',",
+          "",
+          "    create: function () {",
+          "        this.element.on('click', '.thumb', function (event) {",
+          "            $(event.currentTarget).addClass('active');",
+          "        });",
+          "    }",
+          "});"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "breeze-compat/mixin",
+    "title": "RequireJS mixins on a Breeze page",
+    "rule": "Behaviour is not added through `mixins` in requirejs-config.js.",
+    "why": "Breeze does not load the mixins of Luma, so the change is missing without an error. Better Compatibility loads them, or a Breeze widget replaces them.",
+    "examples": [
+      {
+        "file": "view/frontend/web/js/breeze/gallery.js",
+        "code": [
+          "$.widget('acmeGallery', {",
+          "    component: 'Acme_GalleryBreeze/js/breeze/gallery',",
+          "",
+          "    create: function () {",
+          "        this.element.on('click', '.thumb', function (event) {",
+          "            $(event.currentTarget).addClass('active');",
+          "        });",
+          "    }",
+          "});"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "breeze-compat/knockout",
+    "title": "Knockout on a Breeze page",
+    "rule": "Storefront parts outside the checkout use neither uiComponent nor data-bind.",
+    "why": "Breeze has no Knockout: the element stays empty. The checkout keeps the Luma stack, so a hit there is for information only.",
+    "examples": [
+      {
+        "file": "view/frontend/web/js/breeze/gallery.js",
+        "code": [
+          "$.widget('acmeGallery', {",
+          "    component: 'Acme_GalleryBreeze/js/breeze/gallery',",
+          "",
+          "    create: function () {",
+          "        this.element.on('click', '.thumb', function (event) {",
+          "            $(event.currentTarget).addClass('active');",
+          "        });",
+          "    }",
+          "});"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "breeze-compat/magento-init",
+    "title": "data-mage-init on a Breeze page",
+    "rule": "data-mage-init and text/x-magento-init may stay: Breeze reads both.",
+    "why": "For information only. The markup works when the component that it names exists as a Breeze widget, so check that name.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/gallery.phtml",
+        "code": [
+          "<div data-mage-init='{\"Acme_GalleryBreeze/js/breeze/gallery\": {\"loop\": true}}'></div>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "breeze-compat/assets",
+    "title": "Storefront assets without a Breeze adapter",
+    "rule": "A module with storefront assets has a Breeze adapter: a breeze_* layout, web/css/breeze, or a companion module.",
+    "why": "For information only: the assets may be plain CSS that works as it is. Look at the page in a Breeze theme before you generate an adapter.",
+    "examples": [
+      {
+        "file": "view/frontend/web/js/breeze/gallery.js",
+        "code": [
+          "$.widget('acmeGallery', {",
+          "    component: 'Acme_GalleryBreeze/js/breeze/gallery',",
+          "",
+          "    create: function () {",
+          "        this.element.on('click', '.thumb', function (event) {",
+          "            $(event.currentTarget).addClass('active');",
+          "        });",
+          "    }",
+          "});"
+        ]
+      }
+    ]
+  }
+]

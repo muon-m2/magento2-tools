@@ -36,15 +36,18 @@ These are real sniff codes from the `Magento2` standard. The list is representat
 exhaustive — the authoritative set is whatever `vendor/bin/phpcs --standard=Magento2`
 reports. Map each PHPCS message to a finding using its sniff code as the `subcategory`.
 
-| Sniff code                                         | Catches                                                    | Typical severity |
-|----------------------------------------------------|------------------------------------------------------------|------------------|
-| `Magento2.Security.InsecureFunction`               | `eval`, `exec`, `system`, `passthru`, `shell_exec`         | Critical         |
-| `Magento2.Security.LanguageConstruct.DirectOutput` | direct `echo`/`print` of unescaped data                    | High             |
-| `Magento2.Security.Superglobal`                    | direct `$_GET`/`$_POST`/`$_REQUEST` access                 | High             |
-| `Magento2.SQL.RawQuery`                            | raw SQL string instead of the query builder                | Critical         |
-| `Magento2.Functions.DiscouragedFunction`           | `serialize`, `mt_rand`, `error_reporting`, `@` suppression | Medium           |
-| `Magento2.Legacy.*`                                | Magento 1 / deprecated API usage                           | Medium           |
-| `Magento2.CodeAnalysis.EmptyBlock`                 | empty catch/loop blocks                                    | Low              |
+| Sniff code                                         | Typical severity |
+|----------------------------------------------------|------------------|
+| `Magento2.Security.InsecureFunction`               | Critical         |
+| `Magento2.Security.LanguageConstruct.DirectOutput` | High             |
+| `Magento2.Security.Superglobal`                    | High             |
+| `Magento2.SQL.RawQuery`                            | Critical         |
+| `Magento2.Functions.DiscouragedFunction`           | Medium           |
+| `Magento2.Legacy.*`                                | Medium           |
+| `Magento2.CodeAnalysis.EmptyBlock`                 | Low              |
+
+What one of them catches, why, and the correct form:
+`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/explain-rule.sh <sniff code>`.
 
 Severity is the PHPCS error/warning level adjusted to context per the shared severity
 scale — do not treat the table above as fixed; calibrate (a raw query inside
@@ -56,7 +59,7 @@ scale — do not treat the table above as fixed; calibrate (a raw query inside
 {
   "id": "security-2026-05-24-mcs-001",
   "severity": "critical",
-  "category": "coding-standard",
+  "category": "eqp",
   "subcategory": "Magento2.Security.InsecureFunction",
   "title": "Insecure function: eval() used",
   "evidence": [

@@ -1,0 +1,183 @@
+[
+  {
+    "id": "upgrade/deprecation",
+    "title": "Deprecated API",
+    "rule": "The code uses the replacement that the deprecation names, not the deprecated class, method or file.",
+    "why": "It still works in this version and can go away with the next minor one. The replacement is in the @see of the deprecated element.",
+    "examples": [
+      {
+        "file": "Model/Pricing.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "use Magento\\Store\\Model\\StoreManagerInterface;",
+          "",
+          "// constructor injection replaces ObjectManager::getInstance()",
+          "class Pricing",
+          "{",
+          "    public function __construct(private readonly StoreManagerInterface $storeManager)",
+          "    {",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/bc_break",
+    "title": "Changed contract",
+    "rule": "Code that extends, implements or calls a changed API follows its new signature.",
+    "why": "PHP refuses a class whose method does not fit its parent: the class does not load and di:compile stops. A break in your own module belongs in its UPGRADE.md.",
+    "examples": [
+      {
+        "file": "Plugin/OrderRepositoryPlugin.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Plugin;",
+          "",
+          "use Magento\\Sales\\Api\\Data\\OrderInterface;",
+          "use Magento\\Sales\\Api\\OrderRepositoryInterface;",
+          "",
+          "// a plugin on the interface survives changes of the class behind it",
+          "class OrderRepositoryPlugin",
+          "{",
+          "    public function afterGet(OrderRepositoryInterface $subject, OrderInterface $result): OrderInterface",
+          "    {",
+          "        return $result;",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/magento_compat",
+    "title": "Fits the target Magento version",
+    "rule": "The module uses only classes, XML nodes and services that exist in the target version.",
+    "why": "The release notes of the target version list what changed. Find it before the upgrade, not through a broken setup:upgrade.",
+    "examples": [
+      {
+        "file": "composer.json",
+        "code": [
+          "{",
+          "    \"require\": {",
+          "        \"magento/framework\": \">=103.0 <104\",",
+          "        \"magento/module-sales\": \">=103.0 <104\"",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/php_compat",
+    "title": "Fits the target PHP version",
+    "rule": "The code runs on the target PHP version without errors and without deprecation messages.",
+    "why": "Magento turns a PHP deprecation message into an exception. Examples: PHP 8.2 deprecates dynamic properties, PHP 8.4 a parameter that is nullable only through its default.",
+    "examples": [
+      {
+        "file": "Model/Label.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "class Label",
+          "{",
+          "    private string $prefix = '';",
+          "",
+          "    public function get(string $name, ?string $suffix = null): string",
+          "    {",
+          "        return $this->prefix . $name . ($suffix ?? '');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/composer_constraint",
+    "title": "Constraints that allow the target version",
+    "rule": "The constraints in composer.json allow the target Magento and PHP version, and have an upper bound.",
+    "why": "A constraint that is too narrow blocks composer update for the whole store. One without an upper bound lets in a version that nobody tested.",
+    "examples": [
+      {
+        "file": "composer.json",
+        "code": [
+          "{",
+          "    \"require\": {",
+          "        \"php\": \"~8.3.0||~8.4.0||~8.5.0\",",
+          "        \"magento/framework\": \">=103.0 <104\"",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/removed_class",
+    "title": "Removed class",
+    "rule": "No reference to a class that the target version no longer has, in PHP, di.xml or layout XML.",
+    "why": "di:compile stops, or the page fails at the first use. A name in XML shows only at runtime.",
+    "examples": [
+      {
+        "file": "Model/Payload.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Serialize\\Serializer\\Json;",
+          "",
+          "// replaces Zend_Json",
+          "class Payload",
+          "{",
+          "    public function __construct(private readonly Json $json)",
+          "    {",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "upgrade/removed_method",
+    "title": "Removed method",
+    "rule": "No call of, and no plugin on, a method that the target version no longer has.",
+    "why": "The call is a fatal error. The plugin is worse: it is ignored without a message, and its behaviour is gone.",
+    "examples": [
+      {
+        "file": "Model/Loader.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "use Magento\\Catalog\\Api\\Data\\ProductInterface;",
+          "use Magento\\Catalog\\Api\\ProductRepositoryInterface;",
+          "",
+          "// a service contract keeps its methods across minor versions",
+          "class Loader",
+          "{",
+          "    public function __construct(private readonly ProductRepositoryInterface $products)",
+          "    {",
+          "    }",
+          "",
+          "    public function load(int $id): ProductInterface",
+          "    {",
+          "        return $this->products->getById($id);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  }
+]

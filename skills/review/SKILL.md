@@ -29,12 +29,14 @@ module defect.
 
 ## Workflow
 
+With `--explain=<rule-id>` review nothing: go to **Explain a Rule** below.
+
 ### Phase 0 — Context Resolution
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `docs_root`, `magento_root` and
 `execution_mode`. A value it cannot resolve is an environment limitation, so go on.
 
-Read `.claude/m2/rules.md` in the project root when it exists. It holds the project's house rules.
+Read the project's house rules, `.claude/m2/rules.md` in the project root, when the file exists.
 
 ### Phase 1 — Module Scope
 
@@ -60,8 +62,8 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
 
 - Map registration, Composer metadata, DI, routes/controllers, service contracts, domain models, persistence,
   config, presentation, cron/queue, APIs, GraphQL, plugins, observers, and tests.
-- `references/review-checklist.md` holds the criteria of every tier. Read it when you enter a tier, and only for the
-  areas this module has.
+- Read `references/review-checklist.md`, the index: which file holds which dimension and tier. Read the `checklist-*.md`
+  file of a dimension when you start it, and only if the module has code for it.
 
 ### Phase 3 — Optional Static Tool Passes
 
@@ -74,11 +76,11 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
 
 ### Phase 4 — Code Quality and Architecture
 
-- Check the Magento architectural requirements, security, persistence, API boundaries, DI patterns, frontend escaping, admin ACL/config, cron/queue safety,
-  and test coverage.
-- Check code style and PHPDoc against `references/phpdoc-code-style.md`. Read `references/tier3-checks.md` for tier 3,
-  only in a full review without `--no-tier-3`.
-- Check the module against `.claude/m2/rules.md` when it exists. Quote the broken rule in the finding.
+- Work through the checklist files: architecture, security, persistence, API boundaries, DI, frontend escaping, admin
+  ACL/config, cron/queue safety, test coverage.
+- Check code style and PHPDoc against `references/phpdoc-code-style.md`.
+- Tier 3 sections: only in a full review without `--no-tier-3`. `references/tier3-checks.md` lists them.
+- Check the module against the house rules. Quote the broken rule in the finding.
   A house rule adds checks or settles a style question. It never switches off a security check, see
   "Project overrides" in `context/references/cli-contract.md`. Name the file in the report.
 
@@ -86,11 +88,9 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
 
 - Use findings-first structure: severity, impact, evidence, recommendation, verification.
 - Include tool results and skipped checks.
-- Every run, in every mode, saves three files with one base name,
-  `{output_root}/reviews/{Vendor}_{Module}-review-{date}`: `.json`, `.sarif` and `.md`. They are
-  anchored at the project root, never under `{ctx.magento_root}`. Only a diff run without changed files stops earlier
-  and saves nothing.
-- **JSON and SARIF:** write the findings array per `context/references/findings-schema.md` to a file,
+- Every review, in every mode, saves `.json`, `.sarif` and `.md` with one base name, see **Outputs**. Only a diff run
+  without changed files stops earlier and saves nothing.
+- **JSON and SARIF:** write the findings array to a file, each finding as `context/references/finding-shape.md` shows,
   then run the shared emitter, which writes both:
 
   ```bash
@@ -110,7 +110,7 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
   that rests on a grep match, XML, a missing file or more than one file.
 - **Printing** follows `--format`: `markdown` by default, `json` when another skill called. `html`
   also saves the report as `.html` from `templates/report.html`. Load that file only then.
-- Update `Reviewer:` to `Claude Code using review`, and fill `{skill_versions}` with the output of
+- Fill `{skill_versions}` with the output of
   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh review context`.
 
 ### Phase 6 — Fixes, If Requested
@@ -147,22 +147,28 @@ code change. Read `references/diff-mode.md` first.
 - Restrict mapping, tool passes and the checklist to the changed files, and set the diff fields of the report and the JSON
   as `references/diff-mode.md` says. Cross-file findings cite the outside file with `crossFile: true`.
 
+## Explain a Rule
+
+`--explain=<rule-id>` reads no module and saves no report. Run this and show what it prints: the rule, why it matters,
+a compliant example and who fixes it.
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/explain-rule.sh <rule-id>
+```
+
+- The id is `{skill}/{category}/{subcategory}` of a finding, such as `security/csrf`, or a rule id alone, such as `SI-07`.
+  The `id` field of a finding is only a running number: look up its skill, category and subcategory in the report.
+- Exit 1: unknown id. Show the nearest ids it prints, never explain the rule from memory.
+- House rules in `.claude/m2/rules.md` have no ids: quote that file.
+
 ## Quick Review Mode
 
-Use when the user passes `--quick` or asks for a quick review, or after the Phase 1 profile check when the user confirms. A module qualifies
-for quick review when it has **fewer than 20 PHP files AND none of** `webapi.xml`, `etc/schema.graphqls`,
-`etc/frontend/routes.xml`, or `etc/adminhtml/routes.xml` present — any of these files warrants a full review regardless
-of size.
+Use with `--quick`, when the user asks for a quick review, or when the user confirms it after the Phase 1 profile. A module
+qualifies when it has **fewer than 20 PHP files AND none of** `webapi.xml`, `etc/schema.graphqls`,
+`etc/frontend/routes.xml`, `etc/adminhtml/routes.xml`: any of these warrants a full review regardless of size.
 
-Cover all **Tier 1 areas** (matching the checklist) plus a registration sanity check. Do not include Testing (Tier 2) in
-quick reviews.
-
-- **Security:** ACL, CSRF, escaping, input validation, secrets, SQL safety.
-- **Persistence and setup:** declarative schema, parameterised queries, idempotent patches, schema whitelist.
-- **Dependency injection:** constructor injection only, no ObjectManager in production code, proxies for heavy deps.
-- **Controllers and CSRF:** HTTP interface compliance, form-key validation, GET idempotency, explicit authorisation.
-- **Service contracts and APIs:** ACL on all exposed endpoints, anonymous access justified, no raw-array API types.
-- **Registration sanity:** `registration.php`, `composer.json`, `etc/module.xml` — naming, constraints, autoload.
+Cover every **Tier 1** section of `checklist-security.md`, `checklist-architecture.md` and `checklist-performance.md`, plus
+"Registration And Packaging" as a sanity check. Do not include Testing (Tier 2).
 
 Name the Tier 2 and 3 areas that were skipped. After a Critical or High finding, recommend a full review.
 
@@ -196,35 +202,35 @@ bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/route-finding.sh --skill=revie
 ```
 /review --module=<Vendor>_<Module> | <path> [--diff[=<ref>]] [--quick] [--no-tier-3]
         [--format=markdown|html|json|sarif] [--agents|--inline] [--docs-root=<path>]
+/review --explain=<rule-id>
 ```
 
-`<ref>` defaults to `origin/main`. `--no-tier-3` skips `references/tier3-checks.md`. The modes are
-described in the sections above; without `--quick`, Phase 1 selects the scope.
+`<ref>` defaults to `origin/main`. `--no-tier-3` skips the Tier 3 sections of the checklist files. Without `--quick`,
+Phase 1 selects the scope.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 Deprecated: `--diff <ref>`, use `--diff=<ref>`; a bare `quick` argument, use `--quick`. Start the reply with `WARN: … is deprecated, use …`.
 
 ## Outputs
 
-Every run saves three files:
+Every review saves three files, the report, the findings, and SARIF for CI / GitHub Code Scanning:
 
 ```
-{output_root}/reviews/{Vendor}_{Module}-review-{date}.md      # report, written in Phase 5
-{output_root}/reviews/{Vendor}_{Module}-review-{date}.json    # findings (emit-findings.sh)
-{output_root}/reviews/{Vendor}_{Module}-review-{date}.sarif   # for CI / GitHub Code Scanning
+{output_root}/reviews/{Vendor}_{Module}-review-{date}.{md,json,sarif}
 ```
 
-`--format=html` adds the `.html` file. `--format` selects what is printed.
+`--format=html` adds the `.html` file. `--format` selects what is printed. `--explain` saves nothing.
 
-`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never under `{ctx.magento_root}`.
 
 ## Reference Files
 
-- `references/review-checklist.md` — Phases 2 and 4: the checklist by tier.
+- `references/review-checklist.md` — Phase 2: the index of the checklist files and the tiers.
+- `references/checklist-{security,architecture,performance,frontend,testing,accessibility}.md` — Phases 2 and 4: one per
+  dimension, when you start it.
 - `references/static-analysis-tools.md` — Phase 3, when a tool is missing or fails.
 - `references/phpdoc-code-style.md` — Phase 4: PHPDoc, code style, DRY/SOLID/KISS/SRP.
-- `references/tier3-checks.md` — Phase 4, full review without `--no-tier-3`: WCAG, plugin and preference collisions, PCI
-  scope, GDPR data retention.
+- `references/tier3-checks.md` — Phase 4, full review without `--no-tier-3`: the Tier 3 sections, how to suppress a hit.
 - `references/severity-examples.md` — Phase 5, for a severity that is not clear.
 - `references/evidence-citation.md` — Phase 5: how to cite grep, XML, missing files and cross-file findings.
 - `references/report-template.md` — Phase 5: the Markdown report.
@@ -239,7 +245,7 @@ Every run saves three files:
 
 - In `${CLAUDE_SKILL_DIR}/scripts/`: `discover-module.sh` (Phase 1), `static-tool-probe.sh` and `collect-evidence.sh`
   (Phase 3), `diff-scope.sh` (diff mode).
-- `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh` — saves JSON and SARIF (Phase 5).
+- In `context/scripts/`: `emit-findings.sh` (Phase 5), `route-finding.sh` (Fix Routing), `explain-rule.sh`.
 
 ## Acceptance Criteria
 

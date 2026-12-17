@@ -1,0 +1,554 @@
+[
+  {
+    "id": "review/architecture",
+    "title": "Structure of the module",
+    "rule": "The module is registered correctly, declares its dependencies, and offers its functions through service contracts in Api/.",
+    "why": "Other modules can only rely on what is in Api/. A missing <sequence> or composer dependency works by luck until the load order changes.",
+    "examples": [
+      {
+        "file": "Api/ExportManagementInterface.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Api;",
+          "",
+          "/**",
+          " * Exports orders to the remote system.",
+          " *",
+          " * @api",
+          " */",
+          "interface ExportManagementInterface",
+          "{",
+          "    /**",
+          "     * @param int $orderId",
+          "     * @return void",
+          "     * @throws \\Magento\\Framework\\Exception\\NoSuchEntityException",
+          "     */",
+          "    public function export(int $orderId): void;",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/security",
+    "title": "Safe access, input, output and data",
+    "rule": "Every entry point checks who asks and what comes in, output is escaped, and no secret or personal data is in the code or the logs.",
+    "why": "One open entry point is enough for an attack. The single rules: security/csrf, security/auth, security/acl, security/input-validation, security/secret, security/logging, security/encryption, security/filesystem.",
+    "examples": [
+      {
+        "file": "Controller/Adminhtml/Order/Save.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Adminhtml\\Order;",
+          "",
+          "use Magento\\Backend\\App\\Action;",
+          "use Magento\\Framework\\App\\Action\\HttpPostActionInterface;",
+          "use Magento\\Framework\\Controller\\ResultInterface;",
+          "",
+          "class Save extends Action implements HttpPostActionInterface",
+          "{",
+          "    public const ADMIN_RESOURCE = 'Acme_Order::save';",
+          "",
+          "    public function execute(): ResultInterface",
+          "    {",
+          "        $this->service->save((int)$this->getRequest()->getParam('id'));",
+          "",
+          "        return $this->resultRedirectFactory->create()->setPath('*/*/');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/performance",
+    "title": "Work that does not grow with the data",
+    "rule": "Queries use an index, collections have a limit, lists load their data once, and no page waits for another server.",
+    "why": "It is fast on the test data and slow after a year of orders. The single rules: perf-audit/n_plus_one, perf-audit/cache, perf-audit/cache-identity, perf-audit/constructor-work, perf-audit/plugin-hotpath, perf-audit/storefront-http, perf-audit/cron-batch.",
+    "examples": [
+      {
+        "file": "Service/AddExtras.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Service;",
+          "",
+          "class AddExtras",
+          "{",
+          "    public function execute(array $products): void",
+          "    {",
+          "        $ids = array_map(static fn ($product) => $product->getId(), $products);",
+          "        $criteria = $this->criteriaBuilder->addFilter('product_id', $ids, 'in')->create();",
+          "        $extras = [];",
+          "        foreach ($this->extraRepository->getList($criteria)->getItems() as $extra) {",
+          "            $extras[$extra->getProductId()] = $extra;",
+          "        }",
+          "        foreach ($products as $product) {",
+          "            $product->setExtra($extras[$product->getId()] ?? null);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/persistence",
+    "title": "Tables and patches",
+    "rule": "Tables are in db_schema.xml with a primary key, the indexes of their queries and db_schema_whitelist.json. Patches can run again without damage.",
+    "why": "Without the whitelist a column is never changed or dropped. A patch that expects certain data breaks setup:upgrade on the one store that has other data.",
+    "examples": [
+      {
+        "file": "Setup/Patch/Data/AddDefaultRate.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Shipping\\Setup\\Patch\\Data;",
+          "",
+          "use Magento\\Framework\\Setup\\ModuleDataSetupInterface;",
+          "use Magento\\Framework\\Setup\\Patch\\DataPatchInterface;",
+          "",
+          "class AddDefaultRate implements DataPatchInterface",
+          "{",
+          "    public function __construct(private readonly ModuleDataSetupInterface $setup)",
+          "    {",
+          "    }",
+          "",
+          "    public function apply(): self",
+          "    {",
+          "        $this->setup->getConnection()->insertOnDuplicate(",
+          "            $this->setup->getTable('acme_rate'),",
+          "            ['code' => 'default', 'price' => 5],",
+          "            ['code']",
+          "        );",
+          "",
+          "        return $this;",
+          "    }",
+          "",
+          "    public static function getDependencies(): array",
+          "    {",
+          "        return [];",
+          "    }",
+          "",
+          "    public function getAliases(): array",
+          "    {",
+          "        return [];",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/di",
+    "title": "Dependencies come through the constructor",
+    "rule": "Classes get their dependencies in the constructor, new objects from a factory, and extend others with a plugin before a <preference>. No ObjectManager::getInstance().",
+    "why": "The ObjectManager hides a dependency from di:compile and from tests. A preference replaces the whole class and collides with the next module that does the same.",
+    "examples": [
+      {
+        "file": "Model/Export.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Model;",
+          "",
+          "use Acme\\Order\\Api\\Data\\ExportInterface;",
+          "use Acme\\Order\\Api\\Data\\ExportInterfaceFactory;",
+          "",
+          "class Export",
+          "{",
+          "    public function __construct(private readonly ExportInterfaceFactory $exportFactory)",
+          "    {",
+          "    }",
+          "",
+          "    public function create(int $orderId): ExportInterface",
+          "    {",
+          "        return $this->exportFactory->create()->setOrderId($orderId);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/controllers",
+    "title": "Controllers declare their method and change nothing on GET",
+    "rule": "An action implements HttpGetActionInterface or HttpPostActionInterface, checks the permission, hands the work to a service and returns a result object. GET changes nothing.",
+    "why": "A GET that changes data can be started by a link, an image or a crawler. Without the interface the action answers every method.",
+    "examples": [
+      {
+        "file": "Controller/Adminhtml/Order/Save.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Adminhtml\\Order;",
+          "",
+          "use Magento\\Backend\\App\\Action;",
+          "use Magento\\Framework\\App\\Action\\HttpPostActionInterface;",
+          "use Magento\\Framework\\Controller\\ResultInterface;",
+          "",
+          "class Save extends Action implements HttpPostActionInterface",
+          "{",
+          "    public const ADMIN_RESOURCE = 'Acme_Order::save';",
+          "",
+          "    public function execute(): ResultInterface",
+          "    {",
+          "        $this->service->save((int)$this->getRequest()->getParam('id'));",
+          "",
+          "        return $this->resultRedirectFactory->create()->setPath('*/*/');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/api",
+    "title": "REST and GraphQL contracts",
+    "rule": "Types are data interfaces or scalars, routes name a resource, lists take SearchCriteria, and resolvers return only what the schema says.",
+    "why": "The contract is what clients build on. An `array` type cannot be described in the schema, and a change of it breaks them without a warning.",
+    "examples": [
+      {
+        "file": "Api/ExportRepositoryInterface.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Api;",
+          "",
+          "use Acme\\Order\\Api\\Data\\ExportInterface;",
+          "",
+          "interface ExportRepositoryInterface",
+          "{",
+          "    /**",
+          "     * @param int $id",
+          "     * @return \\Acme\\Order\\Api\\Data\\ExportInterface",
+          "     * @throws \\Magento\\Framework\\Exception\\NoSuchEntityException",
+          "     */",
+          "    public function getById(int $id): ExportInterface;",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/frontend",
+    "title": "Templates only show data",
+    "rule": "A template escapes all output for its place, gets its data from a view model, and layout XML adds instead of overriding.",
+    "why": "Unescaped output is script injection. Logic in a template cannot be tested, and an overridden template misses every later fix of Magento.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/item.phtml",
+        "code": [
+          "<?php",
+          "/** @var \\Magento\\Framework\\View\\Element\\Template $block */",
+          "/** @var \\Magento\\Framework\\Escaper $escaper */",
+          "/** @var \\Acme\\Catalog\\ViewModel\\Item $viewModel */",
+          "$viewModel = $block->getData('view_model');",
+          "?>",
+          "<a href=\"<?= $escaper->escapeUrl($viewModel->getUrl()) ?>\" title=\"<?= $escaper->escapeHtmlAttr($viewModel->getName()) ?>\">",
+          "    <?= $escaper->escapeHtml($viewModel->getName()) ?>",
+          "</a>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/admin",
+    "title": "Configuration and admin screens",
+    "rule": "A field has a label, the right scopes, validation and an ACL resource. Secrets use the encrypted backend model, and defaults are safe for production.",
+    "why": "A field with the wrong scope looks saved and has no effect in the store view. A debug switch that is on by default is on in production.",
+    "examples": [
+      {
+        "file": "etc/adminhtml/system.xml",
+        "code": [
+          "<config>",
+          "    <system>",
+          "        <section id=\"acme_order\" translate=\"label\" showInDefault=\"1\" showInWebsite=\"1\" showInStore=\"1\">",
+          "            <label>Acme Order</label>",
+          "            <tab>sales</tab>",
+          "            <resource>Acme_Order::config</resource>",
+          "            <group id=\"export\" translate=\"label\" showInDefault=\"1\" showInWebsite=\"1\">",
+          "                <label>Export</label>",
+          "                <field id=\"limit\" translate=\"label\" type=\"text\" showInDefault=\"1\" showInWebsite=\"1\">",
+          "                    <label>Orders per Run</label>",
+          "                    <validate>validate-digits validate-greater-than-zero</validate>",
+          "                </field>",
+          "            </group>",
+          "        </section>",
+          "    </system>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/cron",
+    "same_as": "perf-audit/cron-batch"
+  },
+  {
+    "id": "review/queue",
+    "title": "Messages can arrive twice",
+    "rule": "A consumer gives the same result when it gets a message again, handles a bad message without stopping, and the topic has its publisher, binding and consumer.",
+    "why": "After a crash or a lost connection the queue sends a message again. A consumer that throws on one bad message blocks all the others.",
+    "examples": [
+      {
+        "file": "Model/Queue/ExportConsumer.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Model\\Queue;",
+          "",
+          "use Acme\\Order\\Api\\Data\\ExportMessageInterface;",
+          "use Magento\\Framework\\Exception\\LocalizedException;",
+          "",
+          "class ExportConsumer",
+          "{",
+          "    public function process(ExportMessageInterface $message): void",
+          "    {",
+          "        if ($this->exports->isDone($message->getOrderId())) {",
+          "            return;",
+          "        }",
+          "        try {",
+          "            $this->exporter->export($message->getOrderId());",
+          "        } catch (LocalizedException $e) {",
+          "            $this->logger->error('Export failed', ['order_id' => $message->getOrderId(), 'exception' => $e]);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/testing",
+    "title": "Tests for what can break",
+    "rule": "Services, controllers and repositories have unit tests, including the failure paths. A name says what happens, not which method runs.",
+    "why": "Money, access and data changes without a test are found by customers. A test that mocks everything proves only that the mocks work.",
+    "examples": [
+      {
+        "file": "Test/Unit/Model/ExporterTest.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Test\\Unit\\Model;",
+          "",
+          "use Acme\\Order\\Model\\Exporter;",
+          "use Magento\\Framework\\Exception\\NoSuchEntityException;",
+          "use Magento\\Sales\\Api\\OrderRepositoryInterface;",
+          "use PHPUnit\\Framework\\TestCase;",
+          "",
+          "class ExporterTest extends TestCase",
+          "{",
+          "    public function testThrowsWhenOrderNotFound(): void",
+          "    {",
+          "        $orders = $this->createMock(OrderRepositoryInterface::class);",
+          "        $orders->method('get')->willThrowException(new NoSuchEntityException());",
+          "",
+          "        $this->expectException(NoSuchEntityException::class);",
+          "        (new Exporter($orders))->export(1);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/style",
+    "same_as": "lint/style"
+  },
+  {
+    "id": "review/phpdoc",
+    "title": "PHPDoc that adds something",
+    "rule": "Types in @param, @return and @throws are full names with a leading backslash, and public contracts name their exceptions. A description only where the name does not say it.",
+    "why": "The REST layer reads the types from the PHPDoc of the interface: a short or missing name breaks the endpoint. A comment that repeats the code only gets old.",
+    "examples": [
+      {
+        "file": "Api/RateProviderInterface.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Shipping\\Api;",
+          "",
+          "interface RateProviderInterface",
+          "{",
+          "    /**",
+          "     * @param string $code",
+          "     * @return \\Acme\\Shipping\\Api\\Data\\RateInterface",
+          "     * @throws \\Magento\\Framework\\Exception\\NoSuchEntityException",
+          "     */",
+          "    public function get(string $code);",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/i18n",
+    "title": "Text can be translated",
+    "rule": "Every text for users goes through __() with placeholders, is escaped after that, and stands in i18n/en_US.csv.",
+    "why": "A text that is put together from parts, or a variable inside __(), is never found by the translation tools.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/count.phtml",
+        "code": [
+          "<?php /** @var \\Magento\\Framework\\Escaper $escaper */ ?>",
+          "<span><?= $escaper->escapeHtml(__('%1 items in your list', $count)) ?></span>"
+        ]
+      },
+      {
+        "file": "i18n/en_US.csv",
+        "code": [
+          "\"%1 items in your list\",\"%1 items in your list\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/csp",
+    "title": "Content Security Policy",
+    "rule": "External hosts are listed in etc/csp_whitelist.xml under the right directive. Inline scripts go through $secureRenderer, and nothing needs unsafe-inline or unsafe-eval.",
+    "why": "With the policy in restrict mode, the default for the checkout since 2.4.7, the browser blocks everything that is not listed. A wide entry removes the protection.",
+    "examples": [
+      {
+        "file": "etc/csp_whitelist.xml",
+        "code": [
+          "<csp_whitelist>",
+          "    <policies>",
+          "        <policy id=\"script-src\">",
+          "            <values>",
+          "                <value id=\"acme_widget\" type=\"host\">widget.acme.example.com</value>",
+          "            </values>",
+          "        </policy>",
+          "    </policies>",
+          "</csp_whitelist>"
+        ]
+      },
+      {
+        "file": "view/frontend/templates/init.phtml",
+        "code": [
+          "<?php /** @var \\Magento\\Framework\\View\\Helper\\SecureHtmlRenderer $secureRenderer */ ?>",
+          "<?= /* @noEscape */ $secureRenderer->renderTag('script', [], 'window.acmeReady = true;', false) ?>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/dry-solid",
+    "title": "One responsibility, no copies",
+    "rule": "A class has one reason to change, a rule stands in one place, and the solution is the simplest one that works.",
+    "why": "A copied rule is fixed in one place and stays wrong in the other. It is a finding only where it causes a concrete risk, not as a matter of taste.",
+    "examples": [
+      {
+        "file": "Controller/Order/Cancel.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Order;",
+          "",
+          "use Magento\\Framework\\App\\Action\\HttpPostActionInterface;",
+          "use Magento\\Framework\\Controller\\ResultInterface;",
+          "",
+          "class Cancel implements HttpPostActionInterface",
+          "{",
+          "    // the service checks the owner, cancels and sends the email",
+          "    public function execute(): ResultInterface",
+          "    {",
+          "        $this->cancelOrder->execute((int)$this->request->getParam('order_id'));",
+          "",
+          "        return $this->redirectFactory->create()->setPath('sales/order/history');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/wcag",
+    "title": "Accessible markup",
+    "rule": "Templates meet WCAG 2.1 AA: images have `alt`, controls have labels, buttons and links have a name, headings do not skip a level, and the focus stays visible.",
+    "why": "People who use a screen reader or only the keyboard cannot buy otherwise, and in many countries the law asks for it. The single rules: a11y-audit/aria, a11y-audit/forms, a11y-audit/keyboard.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/toggle.phtml",
+        "code": [
+          "<button type=\"button\" class=\"action toggle\" aria-expanded=\"false\" aria-controls=\"acme-filter\">",
+          "    <span><?= $escaper->escapeHtml(__('Filter')) ?></span>",
+          "</button>",
+          "<div id=\"acme-filter\" hidden></div>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/pci",
+    "title": "Card data stays outside",
+    "rule": "The module never stores, logs or transports a card number or CVV. The fields belong to the payment provider, and the shop keeps only a token.",
+    "why": "One stored or logged card number brings the whole server into the PCI DSS scope. A CVV may not be stored at all after the authorization.",
+    "examples": [
+      {
+        "file": "Gateway/Request/TokenBuilder.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Payment\\Gateway\\Request;",
+          "",
+          "use Magento\\Payment\\Gateway\\Helper\\SubjectReader;",
+          "use Magento\\Payment\\Gateway\\Request\\BuilderInterface;",
+          "",
+          "class TokenBuilder implements BuilderInterface",
+          "{",
+          "    public function build(array $buildSubject): array",
+          "    {",
+          "        $payment = SubjectReader::readPayment($buildSubject)->getPayment();",
+          "",
+          "        return ['token' => $payment->getAdditionalInformation('payment_method_token')];",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/gdpr",
+    "title": "Personal data has an end",
+    "rule": "A table with personal data has a retention period and a clean-up, follows the deletion of the customer, and is readable only with its own permission.",
+    "why": "The shop must delete and hand out personal data on request. A table that nobody knows about is missed, and that is a breach of the law.",
+    "examples": [
+      {
+        "file": "etc/db_schema.xml",
+        "code": [
+          "<schema xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <table name=\"acme_note\" resource=\"default\" engine=\"innodb\" comment=\"Acme Note\">",
+          "        <column xsi:type=\"int\" name=\"note_id\" unsigned=\"true\" nullable=\"false\" identity=\"true\" comment=\"Note ID\"/>",
+          "        <column xsi:type=\"int\" name=\"customer_id\" unsigned=\"true\" nullable=\"false\" comment=\"Customer ID\"/>",
+          "        <constraint xsi:type=\"primary\" referenceId=\"PRIMARY\">",
+          "            <column name=\"note_id\"/>",
+          "        </constraint>",
+          "        <constraint xsi:type=\"foreign\" referenceId=\"ACME_NOTE_CUSTOMER_ID_CUSTOMER_ENTITY_ENTITY_ID\"",
+          "                    table=\"acme_note\" column=\"customer_id\"",
+          "                    referenceTable=\"customer_entity\" referenceColumn=\"entity_id\" onDelete=\"CASCADE\"/>",
+          "    </table>",
+          "</schema>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "review/preference-collision",
+    "same_as": "security/preference-collision"
+  }
+]
