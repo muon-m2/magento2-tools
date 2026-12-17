@@ -39,13 +39,9 @@ graph TD
     MC --> MR
     UPG --> MR & TG
     REL --> DEP
-    SEC --> MR
-    PERF --> MR
-    EAV --> MC & MR
-    GQL --> MC & MR & TG
-    FE --> MC & MR
+    GQL --> MR & TG
+    FE --> MR
     DM --> MR
-    TG --> MC
 
     MC -.-> CTX
     MR -.-> CTX
@@ -247,7 +243,7 @@ flowchart TD
     P0[Phase 0 — Context<br/>abort if no Magento CLI] --> P1
     P1[Phase 1 — Pre-flight<br/>files, composer, unit tests, db:status, disk<br/>+ strict: PHPCS/PHPStan<br/>+ prod: clean git tree, composer dry-run] -->|any required check fails| ABORT[Abort with failed-check report]
     P1 --> P2[Phase 2 — Plan<br/>env-specific ordered command list]
-    P2 --> G{Approved?<br/>auto skips, except production}
+    P2 --> G{Approved?<br/>--yes skips it, except on production}
     G -->|proceed| P3[Phase 3 — Execute<br/>per-step capture; report updated after every step]
     P3 -->|step fails| P4[Phase 4 — Rollback recipe<br/>for the failed step]
     P3 -->|all steps pass| P5[Phase 5 — Smoke tests<br/>per deployed surface]
@@ -439,13 +435,16 @@ Where each skill stops and waits for you:
 | `fix` | RCA before any production-code change | "proceed" / "approved" |
 | `module-create` | Module profile confirm (multi-surface); full plan confirm at ≥3 surfaces or ≥20 files; parallel creation always opt-in | confirmation |
 | `test-generate` | Test plan before generation | "proceed" |
-| `eav-attribute` | File plan before generation | "proceed" |
-| `graphql` | Schema + resolver plan | approval |
+| `lint` | Fix plan before the fixers run (`--yes` does not open it) | "proceed" |
+| `docs` | Document plan before writing | "proceed" |
+| `graphql`, `webapi` | Schema or contract, with the resolver or repository plan | "proceed" |
+| `eav-attribute`, `admin-form`, `admin-listing`, `system-config`, `cli-command`, `extension-point`, `message-queue`, `indexer`, `widget` | File plan before generation | "proceed" |
 | `upgrade` | Scan report before applying (`--yes` covers the safe Rector rules) | "proceed" |
 | `deploy` | Plan before execution (skipped by `--yes`, never on production); production interactive confirm; prod snapshot prompt | "proceed"; `--i-know-what-im-doing` for `--yes` on production |
 | `release` | Push/tag | literally typing `release` |
 | `remediate` | One approval per **batch** of findings (never per finding); `gate: manual` items are never executable | "proceed" / "approved"; `--yes` pre-approves `auto` batches only; `--dry-run` executes nothing |
-| `audit`, `review`, `triage`, `debug`, the specialist audits, `i18n` | none — read-only or additive-report skills | — |
+| `frontend`, `data-migration`, `i18n`, `breeze-theme`, `breeze-adapt` | none — they write from the request alone; `--dry-run` shows the changes first | — |
+| `audit`, `review`, `triage`, `debug`, the specialist audits | none — read-only | — |
 
 Approval gates **always run in the main conversation**. Neither execution mode delegates
 a gate to a subagent — see

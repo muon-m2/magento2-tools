@@ -53,6 +53,8 @@ every teammate gets the plugin offered automatically on folder trust:
 }
 ```
 
+**Upgrading from 2.4.x:** see the [migration guide](../MIGRATION.md).
+
 ### Verify
 
 Run `/plugin` in Claude Code and confirm `magento2-tools@muon-m2` is installed and
@@ -83,13 +85,15 @@ Before you run anything, know the ground rules every skill follows:
 - **Read-only skills stay read-only.** `debug`, `review`
   (unless you ask for fixes), and the audit skills never modify your code. Their output
   is the deliverable.
-- **Code-writing skills gate on your approval.** `feature` won't
+- **Large workflows gate on your approval.** `feature` won't
   write code until you approve its blueprint *and* its task plan. `fix`
   won't touch production code until you approve the root-cause analysis.
   `deploy` presents its plan and waits for "proceed". `release` waits
   for you to literally type `release` before pushing anything. `remediate` takes **one**
   approval per batch of findings — never one per finding, and never any for an item it has
-  flagged as needing a human (a leaked credential needs rotating, not deleting).
+  flagged as needing a human (a leaked credential needs rotating, not deleting). Some
+  generators (`frontend`, `data-migration`, the Breeze skills, small modules) start without
+  a gate. Every skill that changes files takes `--dry-run`, which shows the changes first.
 - **Production is double-gated.** Deploys to production require an explicit
   `--env=production` flag *and* an interactive confirmation. Smoke tests refuse to run
   against production unless your `CLAUDE.md` contains `Allow smoke on production: true`.
