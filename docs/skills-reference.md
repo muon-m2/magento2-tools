@@ -413,12 +413,12 @@ running Magento needed); optional opt-in pa11y runtime pass. Never modifies temp
 ### perf-audit
 
 Static performance pass (N+1, full-collection loads, missing cache identities/
-lifetimes, constructor work, hot-path `around` plugins, synchronous HTTP in storefront,
-un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
+lifetimes, pages kept out of the full-page cache, constructor work, hot-path `around` plugins,
+synchronous HTTP in storefront, un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
 
-- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
-- **Phases:** scope → static pass (`scripts/static-perf.sh`) → runtime pass (opt-in;
-  indexers, caches, queue backlog, slow log, Redis) → Blackfire (optional) → report.
+- **Invocation:** `[--runtime [--url=<url>[,<url>…]]] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
+- **Phases:** scope → static pass (`scripts/static-perf.sh`; site scope includes `app/design`) → runtime pass (opt-in;
+  indexers, caches, queue backlog, slow log, Redis, and for the pages in `--url` whether the full-page cache serves them) → Blackfire (optional) → report.
 - **Outputs:** `.docs/audits/perf-{scope}-{date}.json` + `.sarif` + `.md`.
 
 ### debug

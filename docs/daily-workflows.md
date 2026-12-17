@@ -454,7 +454,11 @@ severity-calibrated to PCI/GDPR impact. Output: Markdown + JSON + SARIF under
 ```
 /magento2-tools:perf-audit --scope=site            # static only
 /magento2-tools:perf-audit --runtime --scope=site  # + indexers, caches, queues, slow log
+/magento2-tools:perf-audit --runtime --scope=site --url=https://shop.example.com/,https://shop.example.com/contact/
 ```
+
+The last form also asks the store whether these public pages come from the full-page cache. It sends at most three
+requests for each page, and at most 10 pages count. Without `--url`, no request goes to the store.
 
 **Compatibility scan** — before platform upgrades:
 

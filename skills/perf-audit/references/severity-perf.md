@@ -53,5 +53,7 @@ A single Critical finding outranks 10 Medium findings. Report sorts by:
 | Cron exporting all orders without setPageSize | High (OOM at scale) |
 | Custom indexer rebuilding from scratch on every change | High |
 | GraphQL category resolver without batch | High |
-| `setNoCache()` in PageBuilder header block | High |
+| `cacheable="false"` in `default.xml` of a storefront theme or module | Critical |
+| `setNoCacheHeaders()` in PageBuilder header block | High |
+| Product page that stays `MISS` in the live check | Medium, until the cache itself is known to work |
 | 50ms unused regex in helper called once per request | Low |

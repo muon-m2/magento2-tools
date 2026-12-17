@@ -121,6 +121,62 @@
     ]
   },
   {
+    "id": "perf-audit/cache/fpc_layout_uncacheable",
+    "title": "Public pages stay in the full-page cache",
+    "rule": "No block on a public page has cacheable=\"false\". What belongs to one visitor is private content: a customer section that the browser loads after the page.",
+    "why": "Outside the full-page cache, each visit waits for Magento to build the page. One block with cacheable=\"false\" does that to the whole page, and in default.xml to every page. A private page, such as the cart or the account, is right to have it.",
+    "covers": [
+      {
+        "ids": [
+          "fpc_nocache_header"
+        ],
+        "rule": "A block, view model, observer or plugin calls setNoCacheHeaders() or sets Cache-Control to no-store or no-cache. Only the controller of a page decides that it stays uncached."
+      },
+      {
+        "ids": [
+          "fpc_live_uncacheable"
+        ],
+        "rule": "The store answered UNCACHEABLE for a public page. Look for cacheable=\"false\" and no-cache headers. An X-Magento-Vary cookie for every new visitor looks the same."
+      },
+      {
+        "ids": [
+          "fpc_live_miss"
+        ],
+        "rule": "A public page never answered HIT. A switched-off cache, a first visit after a flush or a missing Vary cookie looks the same, so rule these out first."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/layout/default.xml",
+        "code": [
+          "<page xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <body>",
+          "        <referenceContainer name=\"header.panel\">",
+          "            <!-- no cacheable=\"false\": the template reads the section acme-points in the browser -->",
+          "            <block class=\"Magento\\Framework\\View\\Element\\Template\" name=\"acme.points\"",
+          "                   template=\"Acme_Points::points.phtml\"/>",
+          "        </referenceContainer>",
+          "    </body>",
+          "</page>"
+        ]
+      },
+      {
+        "file": "etc/frontend/di.xml",
+        "code": [
+          "<config xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <type name=\"Magento\\Customer\\CustomerData\\SectionPoolInterface\">",
+          "        <arguments>",
+          "            <argument name=\"sectionSourceMap\" xsi:type=\"array\">",
+          "                <item name=\"acme-points\" xsi:type=\"string\">Acme\\Points\\CustomerData\\Points</item>",
+          "            </argument>",
+          "        </arguments>",
+          "    </type>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
     "id": "perf-audit/cache-identity",
     "title": "A cached block names its cache tags",
     "rule": "A block with cacheable content implements IdentityInterface and returns the tags of every entity it shows. Its cache key has every value that changes the output.",
@@ -160,8 +216,8 @@
   {
     "id": "perf-audit/cache-lifetime",
     "title": "A heavy block is cached long enough",
-    "rule": "An expensive block sets a cache lifetime, and no block of a public page is marked cacheable=\"false\".",
-    "why": "One block with cacheable=\"false\" takes the whole page out of the full page cache. Content of one customer belongs in private content, loaded after the page.",
+    "rule": "A block that is expensive to render sets a cache lifetime.",
+    "why": "A block without a lifetime is not in the block cache, so its queries run again for every page that is built. This is not the full-page cache: for that see perf-audit/cache/fpc_layout_uncacheable.",
     "examples": [
       {
         "file": "view/frontend/layout/acme_catalog_index_index.xml",

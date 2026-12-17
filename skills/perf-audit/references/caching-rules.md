@@ -1,5 +1,43 @@
 # Caching Rules
 
+## Full-Page Cache
+
+What keeps a page out of it:
+
+| Cause | Effect |
+|-------|--------|
+| `<block cacheable="false">` that is present on the page | The whole page, not only the block. Only `<block>` with exactly `false` counts: on `<referenceBlock>`, or as `0`, it has no effect |
+| `setNoCacheHeaders()`, or `Cache-Control` with `no-store` or `no-cache` | The whole response. `Pragma` alone changes nothing, neither the built-in cache nor Varnish reads it |
+
+Severity of a layout finding, by handle. A prefix `hyva_` or `breeze_` is ignored:
+
+| Handle | Severity |
+|--------|----------|
+| `default`, `default_head_blocks` | Critical, every page |
+| `catalog_product_view*`, `catalog_category_view*`, `cms_index_index*`, `cms_page_view*`, `catalogsearch_result_index*` | High |
+| Checkout, customer account, orders, wishlist, compare, payment, email and similar, or a file with `<update handle="customer_account"/>` | No finding: private or not a page |
+| Any other | Medium. Decide first whether the page is public |
+
+The scan reads one file. Before you report it as confirmed, look for a `<referenceBlock … remove="true">` in the theme and
+for an `ifconfig` that is off.
+
+Fix: remove `cacheable="false"` and load what belongs to one visitor as private content, see below. A page that is
+private stays uncached. Do not "fix" it.
+
+### Reading the live check
+
+`X-Magento-Cache-Debug` says what the store did. The built-in cache sends it only in developer mode, and Varnish may
+be set up to remove it: a missing header proves nothing.
+
+| Answer | Meaning |
+|--------|---------|
+| `HIT` | From the cache |
+| `UNCACHEABLE` | Varnish was told not to keep the page. Causes: the table above |
+| `MISS` every time | Maybe the page. A switched-off cache, a first visit after a flush or a missing Vary cookie looks the same |
+
+The check sends no cookies. When a store gives every new visitor an `X-Magento-Vary` cookie, such requests are never served
+from the cache: `MISS` with the built-in cache, `UNCACHEABLE` with Varnish. Check that in a browser before you blame the page.
+
 ## Block-Level FPC
 
 Every Block that renders cacheable content must declare:
@@ -75,7 +113,8 @@ Varnish → Magento FPC → ORM cache → DB
 Each layer has a different invalidation domain. A finding mentions which layer is
 mishit:
 
-- "FPC bypass" — `setNoCache()` is called or `getCacheLifetime()` returns 0
+- "FPC bypass" — `cacheable="false"` in the layout, or `setNoCacheHeaders()` is called
+- "Block cache bypass" — the block has no cache lifetime. The page around it can still be in the FPC
 - "FPC stale" — `getIdentities()` is missing tags
 - "Varnish bypass" — `Cache-Control: no-store` header set explicitly
 
@@ -84,8 +123,8 @@ mishit:
 | Mistake | Symptom | Severity |
 |---------|---------|---------|
 | `getCacheKeyInfo()` doesn't include store/currency | Wrong rendered output for some users | High |
-| `setData('cache_lifetime', 0)` | FPC never caches this block | Medium |
-| Block calling `setNoCache()` unconditionally | FPC bypass | High |
+| `setData('cache_lifetime', 0)` | The block is rendered again whenever the page is built | Medium |
+| Block calling `setNoCacheHeaders()` | FPC bypass | High |
 | Missing tag on category change | Stale category listing | High |
 
 ## Tag Audit Pattern
