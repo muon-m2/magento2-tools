@@ -83,13 +83,12 @@ commits land on that branch; the skill never pushes.
 3. Pull relevant log files. **With `--from-finding`,** do this only when the finding's
    category is runtime-class (`controllers`, `cron`, `queue`, `api`, `graphql-auth`,
    `n_plus_one`, `slow_query`); a purely static finding has nothing in `var/log` to find.
-   Defaults, in `{ctx.magento_root}`:
-    - `var/log/system.log`
-    - `var/log/exception.log`
-    - `var/log/debug.log`
+   Start with `bash ${CLAUDE_PLUGIN_ROOT}/skills/debug/scripts/errors.sh --since=24h [--module=Vendor_Module]`: it groups
+   the errors of all logs and reports, with file and line. Exit 1: it says what was not read. Then, if
+   needed, in `{ctx.magento_root}`:
+    - `system.log`, `exception.log`, `debug.log` in `var/log/`, and a module log the symptom names.
     - `var/report/**` — recursive, including `var/report/api/`. A report file is often the ONLY
       record of a PHP fatal. Read `references/log-targets.md` before you decode one.
-    - Any module-specific log mentioned in the symptom (`ls -t var/log/*.log | head`).
 4. Grep logs for the symptom signature. "The error is not in the logs" is no dead end: criticals logged as a string are
    in `system.log`, never in `exception.log`. Then read `debug/references/log-locations.md` §"What to Search When the
    Symptom Is 'No Log Entry'".

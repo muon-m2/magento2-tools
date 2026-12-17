@@ -22,10 +22,14 @@ for name in RECORDS:
     text = read(f'skills/{name}/SKILL.md')
     if '`context/references/run-manifest.md` §"Use in a skill"' not in section(text, 'Core Rules'):
         bad.append(f'{name}: Core Rules do not send the reader to run-manifest.md')
+    if re.search(r'run-manifest\.sh"? subagent', text): bad.append(f'{name}: records subagents by hand, the hook does that')
     if '--parent=<run id>' not in section(text, 'Inputs'): bad.append(f'{name}: Inputs do not take --parent')
     if not re.search(rf'^\| [^|]*`{name}`[^|]*\|', use, re.M): bad.append(f'run-manifest.md: no target and gates for {name}')
 if '`--parent=<run id>`' not in read(REF + 'cli-contract.md'): bad.append('cli-contract.md: no --parent')
 if not re.search(r'failed write never stops the work', use): bad.append('run-manifest.md: a failed write must not stop the work')
+
+if 'hooks/run-tracker.sh' not in use or re.search(r'^\|.*`subagent ', use, re.M):
+    bad.append('run-manifest.md: subagents are recorded by the hook, not by hand')
 
 for name in RESUMES:
     phase0 = re.search(r'^### Phase 0.*?(?=^### )', read(f'skills/{name}/SKILL.md'), re.M | re.S).group(0)
