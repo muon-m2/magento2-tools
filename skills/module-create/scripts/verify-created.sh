@@ -231,19 +231,20 @@ while IFS= read -r -d '' file; do
 done < <(find "$module_path" -type f -name '*.php' -not -path '*/Test/*' -print0)
 [[ $strict_missing -eq 0 ]] && ok "declare(strict_types=1) in all production PHP files"
 
-# Copyright/license header in every PHP file (applied by the shared add-license-headers.sh).
+# Copyright/license header in every new PHP file. The stamper itself decides which files need it.
 # A miss here means the stamp step did not run — re-run it before reporting done.
-header_missing=0
-while IFS= read -r -d '' file; do
-    # Mirror the stamper: it only stamps files whose first line is exactly `<?php`, so the
-    # gate must not fail shebang-style or non-canonical-first-line scripts it deliberately skips.
-    [[ "$(head -n 1 "$file")" == "<?php" ]] || continue
-    if ! grep -qF "See LICENSE.txt for license details." "$file"; then
-        fail "Missing copyright header: ${file#"$module_path/"} (run context/scripts/add-license-headers.sh)"
-        header_missing=$((header_missing + 1))
-    fi
-done < <(find "$module_path" -type f -name '*.php' -print0)
-[[ $header_missing -eq 0 ]] && ok "Copyright header present in all PHP files"
+header_rc=0
+header_missing="$(bash "${SCRIPT_DIR}/../../context/scripts/add-license-headers.sh" --check "$module_path" check 2>/dev/null)" \
+    || header_rc=$?
+if [[ $header_rc -eq 0 ]]; then
+    ok "Copyright header present in all new PHP files"
+elif [[ $header_rc -eq 1 && -n "$header_missing" ]]; then
+    while IFS= read -r line; do
+        fail "Missing copyright header: ${line#no header: } (run context/scripts/add-license-headers.sh)"
+    done <<< "$header_missing"
+else
+    fail "Copyright headers could not be checked (add-license-headers.sh exit ${header_rc})"
+fi
 
 # Forbidden constructs in production PHP.
 # The final alternative targets the @ error-suppression operator, which always precedes a

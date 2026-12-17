@@ -101,6 +101,31 @@ if command -v php >/dev/null 2>&1; then
     fi
 fi
 
+# --- an existing module: only new files get the header ---
+repo="$work/repo"; mod="$repo/app/code/Acme/Shop"; mkdir -p "$mod/Model"
+g() { git -C "$repo" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+g init
+printf '<?php\nclass Old {}\n' > "$mod/Model/Old.php"; g add . ; g commit -m old
+printf '<?php\nclass Old { /* edited */ }\n' > "$mod/Model/Old.php"
+printf '<?php\nclass Added {}\n' > "$mod/Model/Added.php"; g add app/code/Acme/Shop/Model/Added.php
+printf '<?php\nclass Fresh {}\n' > "$mod/Model/Fresh file.php"
+printf '<?php\n/**\n * Copyright (c) Other Company\n */\nclass Foreign {}\n' > "$mod/Model/Foreign.php"
+bash "$SCRIPT" --check "$mod" Acme >"$work/check" 2>&1; rc=$?
+[ "$rc" -eq 1 ] && grep -q 'Fresh file.php' "$work/check" && ! grep -qE 'Old|Foreign' "$work/check" \
+    || { echo "FAIL: --check must name the new files only and exit 1"; cat "$work/check"; fail=1; }
+[ "$(count_marker "$mod/Model/Fresh file.php")" = 0 ] || { echo "FAIL: --check changed a file"; fail=1; }
+bash "$SCRIPT" "$mod" Acme > "$work/out" 2>&1
+[ "$(count_marker "$mod/Model/Old.php")" = 0 ] || { echo "FAIL: a file that was in the module before got the header"; fail=1; }
+[ "$(count_marker "$mod/Model/Foreign.php")" = 0 ] || { echo "FAIL: a file with another copyright notice got the header"; fail=1; }
+for f in Added "Fresh file"; do
+    [ "$(count_marker "$mod/Model/$f.php")" = 1 ] || { echo "FAIL: the new file $f.php has no header"; fail=1; }
+done
+grep -q 'left alone: 2' "$work/out" || { echo "FAIL: the summary does not count the files left alone"; cat "$work/out"; fail=1; }
+bash "$SCRIPT" --check "$mod" Acme >/dev/null 2>&1 || { echo "FAIL: --check is not clean after stamping"; fail=1; }
+bash "$SCRIPT" --all "$mod" Acme >/dev/null 2>&1
+[ "$(count_marker "$mod/Model/Old.php")" = 1 ] || { echo "FAIL: --all does not stamp existing files"; fail=1; }
+[ "$(count_marker "$mod/Model/Foreign.php")" = 0 ] || { echo "FAIL: --all claimed a file of another company"; fail=1; }
+
 if [ "$fail" -eq 0 ]; then
     echo "license-header stamper: all assertions passed"
 fi
