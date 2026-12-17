@@ -282,8 +282,8 @@ footer li a{display:block}
             <tr><th scope="row"><code>release</code></th><td>The exact push and tag</td><td>Typing <code>release</code></td></tr>
           </tbody>
         </table>
-        <p class="note">Some stops can be switched off with a flag, such as <code>--auto</code> or
-          <code>--auto-fix</code>, and small generators may not stop at all. The
+        <p class="note">The <code>--yes</code> flag answers some of these stops for you, such as the deploy plan outside
+          production, and a few generators don’t stop at all. The
           <a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/flows-and-scenarios.md#approval-gate-map">approval-gate map</a>
           lists every case.</p>
       </div>
@@ -291,6 +291,7 @@ footer li a{display:block}
         <li><h3>Core and <code>vendor/</code> stay untouched</h3><p>Fixes for core or third-party bugs become plugins, observers or preferences in your own modules.</p></li>
         <li><h3>Gaps are reported</h3><p>If phpstan or the Magento CLI isn’t available, the report says the check was skipped. It never counts as clean.</p></li>
         <li><h3>You keep the paperwork</h3><p>Root causes, plans, findings and deploy reports are saved in your project’s <code>.docs/</code> folder.</p></li>
+        <li><h3>Interrupted runs can continue</h3><p>A stopped fix, upgrade or remediation shows how far it got and what changed since, then asks whether to go on.</p></li>
         <li><h3>Long chats get a warning</h3><p>Starting a command in an oversized conversation costs more tokens, so you’re told to clear it first.</p></li>
       </ul>
     </div>
@@ -353,9 +354,9 @@ footer li a{display:block}
     </div>
     <div>
       <h2>Check a deploy without deploying</h2>
-      <p class="muted">Run the pre-flight checks on their own, in CI or before a release. Exit code 0 means every required check passed.</p>
-      <div class="code"><pre id="c4">/magento2-tools:deploy --validate-only --strict --env=local Acme_OrderExport</pre><button class="copy" type="button" data-copy="c4" aria-label="Copy the validate-only deploy command">Copy command</button></div>
-      <p class="muted">Findings can also appear as pull request annotations.
+      <p class="muted">Run the pre-flight checks on their own before a release. The report lists each check, and what Magento still has to do.</p>
+      <div class="code"><pre id="c4">/magento2-tools:deploy --dry-run --strict --env=local Acme_OrderExport</pre><button class="copy" type="button" data-copy="c4" aria-label="Copy the dry-run deploy command">Copy command</button></div>
+      <p class="muted">In CI, a job can fail on audit findings you haven’t accepted, and findings can appear as pull request annotations.
         <a href="https://github.com/muon-m2/magento2-tools/blob/main/docs/configuration.md#ci-integration">Set up CI</a></p>
     </div>
   </div>
@@ -391,9 +392,9 @@ footer li a{display:block}
       <p class="needs">Use <code>--scope project</code> to keep it to one repository.</p>
     </div>
     <ul class="tries">
-      <li><code>Resolve the Magento 2 project context</code><span>See what it detects about your setup</span></li>
+      <li><code>/magento2-tools:doctor</code><span>What it detects about your setup, and why a tool is missing</span></li>
       <li><code>Quick review of the module app/code/Acme/Checkout</code><span>Findings ranked by severity, with the file and line</span></li>
-      <li><code>/magento2-tools:snapshot</code><span>A one-page health check of indexers, caches, queues and cron</span></li>
+      <li><code>Which errors does this store have?</code><span>Errors from all logs, with the module, file and line</span></li>
     </ul>
   </div>
 </section>
@@ -401,9 +402,10 @@ footer li a{display:block}
 
 <footer>
   <div class="wrap">
-    <span>magento2-tools v2.4.3, MIT licensed</span>
+    <span>magento2-tools v3.0.0, MIT licensed</span>
     <ul>
       <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/MIGRATION.md">Upgrade from 2.4</a></li>
       <li><a href="https://github.com/muon-m2/magento2-tools/issues">Report an issue</a></li>
       <li><a href="https://github.com/muon-m2/magento2-tools/blob/main/LICENSE">License</a></li>
     </ul>
