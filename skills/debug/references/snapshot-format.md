@@ -95,7 +95,8 @@ When relevant:
 ## Output Behaviour
 
 - Always print to conversation.
-- With `--save`: also write to `.docs/debug/snapshot-{date}.md`. `.docs/` is anchored at the
+- With `--save`: also write to `.docs/debug/debug-snapshot-{date}.md`, or the next free name
+  (`context/references/artifact-layout.md`). `.docs/` is anchored at the
   project root (`{ctx.docs_root}`), never under `{ctx.magento_root}` — see the **Artifact
   location** rule in `context/SKILL.md`.
 

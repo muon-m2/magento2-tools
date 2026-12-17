@@ -104,15 +104,18 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
   then run the shared emitter, which writes both:
 
   ```bash
-  SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> \
+  SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> DIFF_REF=<ref> \
   SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
   FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
   OUTPUT_DIR="${DOCS_ROOT_ARG:-.docs}/reviews" \
   bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh" > /dev/null
   ```
 
+  `DIFF_REF` counts only with `MODE=diff`: the ref `diff-scope.sh` compared with.
   `DOCS_ROOT_ARG` is the resolved `--docs-root` value. Run it from the project root: an in-`src/` cwd
   would write into the Magento tree.
+  It prints `wrote <path>`. The other files take that base name: a second run of the day gets `-2`
+  (`context/references/artifact-layout.md`, "Several runs on one day").
 - **Markdown:** write it from `references/report-template.md`.
 - **Printing** follows `--format`: `markdown` by default, `json` when another skill called. `html`
   also saves the report as `.html` from `templates/report.html`. Load that file only then.
@@ -124,13 +127,14 @@ Read `.claude/m2/rules.md` in the project root when it exists. It holds the proj
 - First route every finding and recommendation per the **Fix Routing** table below. Invoke the
   routed skill for each item it owns; only items the table marks inline are fixed in this skill.
 - Fix inline items in severity order: Critical first, then High, then Medium, then Low. Do not
-  silently drop any severity level — anything not fixed is listed as residual risk in the v2 report.
+  silently drop any severity level — anything not fixed is listed as residual risk in the second report.
 - Keep each change scoped to its confirmed finding. Do not clean up surrounding code.
 - After each fix, rerun the best available static check on the modified file before proceeding to the
   next finding. If a fix introduces a new finding, report it to the user rather than fixing it silently.
 - Add/update tests for behaviour changes.
-- Create a v2 report, with `-v2` at the end of the base name so it does not replace the first, summarising resolved findings, items delegated to other skills (naming the
-  skill per item), and residual risk.
+- Save a second report as in Phase 5, emitter first. It gets the next free base name, so the first one
+  stays. It summarises resolved findings, items delegated to other skills (naming the skill per item),
+  and residual risk.
 
 ## Execution Mode
 

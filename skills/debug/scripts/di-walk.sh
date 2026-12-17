@@ -9,6 +9,8 @@
 # parent classes or implemented interfaces, and does NOT expand virtualType entries.
 # For authoritative inheritance-aware resolution use `bin/magento dev:di:info`.
 #
+# Inputs (env vars, optional): CONTEXT_FILE, for the default module root.
+#
 # Exits: 0 ok; 2 usage or environment error.
 
 # `set -uo` (no -e) is deliberate: a single unreadable di.xml or a failing `find`
@@ -34,9 +36,9 @@ done
 FQCN="${1:-}"
 [ -n "$FQCN" ] || m2_usage_error "usage: di-walk.sh <fqcn> [--root=<module-dir>]"
 
-CONTEXT_FILE=".claude/.cache/context.json"
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 if [ -z "$MODULE_ROOT" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MODULE_ROOT="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
+    MODULE_ROOT="$(m2_context_get module_dir)"
 fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 

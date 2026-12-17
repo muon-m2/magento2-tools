@@ -445,8 +445,7 @@ Where each skill stops and waits for you:
 | `deploy` | Plan before execution (skipped by `--yes`, never on production); production interactive confirm; prod snapshot prompt | "proceed"; `--i-know-what-im-doing` for `--yes` on production |
 | `release` | Push/tag | literally typing `release` |
 | `remediate` | One approval per **batch** of findings (never per finding); `gate: manual` items are never executable | "proceed" / "approved"; `--yes` pre-approves `auto` batches only; `--dry-run` executes nothing |
-| `audit` | none for the analysis itself; fanning the dimensions out to subagents is opt-in authorization, exactly as `review`'s parallel mode is | `--agents`, or `execution_mode` in `.claude/m2.json` |
-| `review`, `triage`, `debug`, the specialist audits, `i18n` | none — read-only or additive-report skills | — |
+| `audit`, `review`, `triage`, `debug`, the specialist audits, `i18n` | none — read-only or additive-report skills | — |
 
 Approval gates **always run in the main conversation**. Neither execution mode delegates
 a gate to a subagent — see
@@ -456,7 +455,8 @@ a gate to a subagent — see
 
 ## Artifact map
 
-Everything durable lands under `.docs/` in your project:
+Everything durable lands under `.docs/` in your project. The second report of a day gets `-2` at the
+end of its name, so an earlier one is never replaced:
 
 ```
 .docs/

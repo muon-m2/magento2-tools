@@ -18,7 +18,7 @@ commits; the commit lists the contributing skill *names* only. Use the co-author
 harness specifies for the active model.
 
 ```
-[feature-implement] {TaskID} {Task title}
+[feature] {TaskID} {Task title}
 
 Module(s): {Vendor}_{ModuleA}, {Vendor}_{ModuleB}
 Feature: {FeatureName}
@@ -30,7 +30,7 @@ Contributing skills: feature, module-create
 Examples:
 
 ```
-[feature-implement] M1 Create OrderS3Export module
+[feature] M1 Create OrderS3Export module
 
 Module(s): Acme_OrderS3Export
 Feature: OrderS3Export
@@ -40,7 +40,7 @@ Initial module scaffold with persistence + service_contracts + cron surfaces.
 ```
 
 ```
-[feature-implement] R1 Review OrderS3Export module
+[feature] R1 Review OrderS3Export module
 
 Module(s): Acme_OrderS3Export
 Feature: OrderS3Export

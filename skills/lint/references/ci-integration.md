@@ -9,7 +9,7 @@ PR gating via `--diff`, and the quality threshold contract.
 |-----------|-----------|
 | No residual violations | 0 |
 | Residual Low / Info violations only | 0 (informational) |
-| Residual Medium violations | 0 by default; 1 with `--strict` |
+| Residual Medium violations | 0 (the report lists them) |
 | Residual High violations | 1 |
 | Residual Critical violations | 1 |
 | Tool runtime error (not a violation) | 2 |
@@ -24,10 +24,9 @@ TARGET_MODULE="Acme_OrderExport" \
 TARGET_PATH="src/app/code/Acme/OrderExport" \
 SCOPE="module" \
 OUTPUT_DIR=".docs/quality" \
-bash skills/lint/scripts/build-findings.sh > /dev/null
+bash skills/lint/scripts/build-findings.sh > quality.json
 
-JSON=".docs/quality/Acme_OrderExport-quality-$(date -u +%Y-%m-%d).json"
-python3 -I - "$JSON" <<'PY'
+python3 -I - quality.json <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 sev = d.get('summary', {}).get('bySeverity', {})
@@ -37,6 +36,9 @@ if sev.get('critical', 0) + sev.get('high', 0) > 0:
 print("Quality gate passed")
 PY
 ```
+
+Read the document from stdout, as above. Do not build the name of the saved file: the second run of
+a day is saved as `…-2` (`context/references/artifact-layout.md`, "Several runs on one day").
 
 ## PR Gating with --diff
 
@@ -64,7 +66,8 @@ With `--diff=<ref>` the skill passes the changed file list to `phpcs`, `phpstan`
 ## SARIF Upload to GitHub Code Scanning
 
 The `build-findings.sh` emitter produces a SARIF 2.1.0 file alongside the JSON. Upload it
-with the standard GitHub action:
+with the standard GitHub action. `sarif_file` takes the directory, which holds one report on a
+fresh runner:
 
 ```yaml
 # .github/workflows/quality.yml
@@ -85,7 +88,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
-          sarif_file: .docs/quality/Acme_OrderExport-quality-${{ env.DATE }}.sarif
+          sarif_file: .docs/quality
           category: lint
 ```
 
@@ -101,8 +104,8 @@ quality:
 	 TARGET_PATH=src/app/code/Acme/OrderExport \
 	 SCOPE=module \
 	 OUTPUT_DIR=.docs/quality \
-	 bash skills/lint/scripts/build-findings.sh > /dev/null
-	@python3 scripts/check-quality-gate.py .docs/quality/Acme_OrderExport-quality-$$(date -u +%Y-%m-%d).json
+	 bash skills/lint/scripts/build-findings.sh > quality.json
+	@python3 scripts/check-quality-gate.py quality.json
 ```
 
 ```json

@@ -6,8 +6,8 @@
 #
 # Usage: snapshot.sh
 #
-# Inputs (env vars, optional): MAGENTO_CLI and RUNNER. Default: the context cache at
-# .claude/.cache/context.json.
+# Inputs (env vars, optional): MAGENTO_CLI and RUNNER. Default: from CONTEXT_FILE, which is
+# .claude/.cache/context.json unless set.
 #
 # Exits: 0 always; a probe that fails is noted in the document.
 
@@ -18,13 +18,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
-CONTEXT_FILE=".claude/.cache/context.json"
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')" 2>/dev/null || echo "")"
+    MAGENTO_CLI="$(m2_context_get magento_cli)"
 fi
 if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('runner') or '')" 2>/dev/null || echo "")"
+    RUNNER="$(m2_context_get runner)"
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 RUNNER="${RUNNER:-}"

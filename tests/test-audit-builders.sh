@@ -14,7 +14,7 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/src/app/code"
+mkdir -p "$WORK/src/app/code/Acme/Test"
 cd "$WORK"
 
 run_builder() {

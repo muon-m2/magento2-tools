@@ -4,7 +4,8 @@
 # Inputs (env vars):
 #   MODULES       space-separated module list
 #   BASE_URL      http://... (default: from env or http://localhost)
-#   MAGENTO_CLI   (default: from .claude/.cache/context.json)
+#   MAGENTO_CLI   (default: from CONTEXT_FILE)
+#   CONTEXT_FILE  (default: .claude/.cache/context.json)
 #   MAGENTO_ROOT  install root holding app/etc/env.php and var/ (default: src/, then ./)
 #   ADMIN_PATH    admin frontName to probe (default: app/etc/env.php backend.frontName, else a
 #                 guessed "admin" — a 404 on the guess is recorded as skipped, not fail)
@@ -29,10 +30,10 @@ m2_handle_help "$@"
 
 m2_require MODULES
 BASE_URL="${BASE_URL:-http://localhost}"
-CONTEXT_FILE=".claude/.cache/context.json"
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(m2_context_get magento_cli)"
 fi
 
 declare -a RESULTS

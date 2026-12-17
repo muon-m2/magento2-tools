@@ -105,7 +105,7 @@ RC=$?
 if [ "$RC" -eq 0 ]; then
     mkdir -p "$work/.docs/audits"
     cp "$INPUT" "$work/.docs/audits/Acme_Test-audit-2026-09-16.json"
-    rm -f "$OUT"
+    rm -f "${OUT%.json}".*     # a second plan of the day would get the name -2
 
     TARGET_MODULE=Acme_Test TARGET_PATH=app/code/Acme/Test \
     DOCS_ROOT="$work/.docs" RUN_DATE=2026-09-16 \

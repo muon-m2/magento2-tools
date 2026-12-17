@@ -5,7 +5,8 @@
 #   MODULES         space-separated list of {Vendor}_{Module} (required)
 #   ENV             local | staging | production (default: local)
 #   STRICT          1 to require PHPCS + PHPStan (default: 0)
-#   RUNNER          PHP runner prefix (default: from .claude/.cache/context.json)
+#   CONTEXT_FILE    project context (default: .claude/.cache/context.json)
+#   RUNNER          PHP runner prefix (default: from the context)
 #   MAGENTO_CLI     Magento CLI invocation (default: from context)
 #   MODULE_DIR      module root (default: app/code, else src/app/code). A supplied module that is
 #                   not there is looked up in vendor/ and dev-packages/ — see MODULE_LOCATIONS
@@ -30,17 +31,17 @@ m2_require MODULES "e.g. 'Acme_OrderS3Export Acme_Catalog'"
 ENV="${ENV:-local}"
 STRICT="${STRICT:-0}"
 MODULE_DIR="${MODULE_DIR:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
-CONTEXT_FILE=".claude/.cache/context.json"
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 
 if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner') or '')")"
+    RUNNER="$(m2_context_get runner)"
 fi
 RUNNER="${RUNNER:-}"
 
 # runner_kind tells us whether the empty RUNNER means "bare PHP on PATH" (valid) or
 # "no PHP available" (invalid). Without this, an empty RUNNER is ambiguous.
 if [ -z "${RUNNER_KIND:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER_KIND="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner_kind') or 'null')")"
+    RUNNER_KIND="$(m2_context_get runner_kind)"
 fi
 RUNNER_KIND="${RUNNER_KIND:-null}"
 
@@ -78,7 +79,7 @@ runner_test_dir() {
 }
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(m2_context_get magento_cli)"
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 

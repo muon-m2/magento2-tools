@@ -43,9 +43,28 @@ passed explicitly per invocation — never assumed from a prior `export`.
 - `{date}` is the UTC date, `YYYY-MM-DD`. `deploy` runs several times a day and uses `{timestamp}`,
   `YYYY-MM-DD-HHMMSS`, also UTC.
 - Markdown, JSON and SARIF of one run share the name apart from the extension.
+- A name that is taken gets a run number, `-2`, `-3` …, see "Several runs on one day".
 
 Examples: `Acme_OrderExport-security-2026-07-03`, `Acme_Faq-form-faq-2026-07-03`,
 `security-site-2026-07-03`.
+
+## Several runs on one day
+
+**A report never replaces an earlier one.** When a file with the name exists, with any of the
+extensions `.json`, `.sarif`, `.md` and `.html`, the run takes the next free name:
+`Acme_Faq-audit-2026-07-03`, then `Acme_Faq-audit-2026-07-03-2`, then `…-3`. All files of one run
+carry the same number.
+
+- **Scripts** do this in `emit-json.sh` and `emit-findings.sh`, also for a name the caller gives in
+  `OUTPUT_BASENAME`. Runs at the same moment get different names. The path is printed on stderr:
+  `INFO: emit-json: wrote {path}`.
+- **A skill that adds Markdown or HTML to a script's report** runs the script first and takes the base
+  name from the printed path.
+- **A report without a script** (the run reports, `remediate`, `test-generate` …): look whether the name
+  is taken, and use the next free number.
+- **A consumer never builds the name of a report or picks it by the order of the names**, which puts
+  `-10` before `-2`. It uses the path the producer printed. To find an earlier report, take the first line of
+  `context/scripts/latest-reports.sh --kind={outputKind} --module={Vendor}_{Module} {output_root}/{category}`.
 
 ## Category registry
 

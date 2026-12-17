@@ -18,7 +18,7 @@ canonical rich-text field. It depends on `Magento_Cms` (bundled in both editions
             </item>
         </item>
     </argument>
-    <settings><dataType>text</dataType><label translate="true">Content</label><wysiwyg>true</wysiwyg></settings>
+    <settings><dataType>text</dataType><label translate="true">Content</label></settings>
     <formElements><wysiwyg><settings><rows>8</rows><wysiwyg>true</wysiwyg></settings></wysiwyg></formElements>
 </field>
 ```

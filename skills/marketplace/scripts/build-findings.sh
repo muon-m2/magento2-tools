@@ -5,8 +5,8 @@
 #
 # Inputs (env vars):
 #   TARGET_MODULE       e.g. "Acme_OrderExport"
-#   TARGET_PATH         e.g. "src/app/code/Acme/OrderExport"
-#   SCOPE               "module" | "site"  (default: module)
+#   TARGET_PATH         e.g. "src/app/code/Acme/OrderExport". Must be a directory.
+#   SCOPE               only "module" (the default): the checks cover one module
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/marketplace
 #   SKILL_VERSION       default: the version in SKILL.md
@@ -16,8 +16,7 @@
 #   PRIVATE_PACKAGE     default: 0 — "1" for a private (non-Marketplace) package: missing MFTF is info, not medium.
 #
 # Output:
-#   Writes {OUTPUT_DIR}/{TARGET_MODULE}-readiness-{YYYY-MM-DD}.json (module scope) or
-#   {OUTPUT_DIR}/readiness-{SCOPE}-{YYYY-MM-DD}.json (site scope) + .sarif. Stdout echoes JSON.
+#   Writes {OUTPUT_DIR}/{TARGET_MODULE}-readiness-{YYYY-MM-DD}.json + .sarif. Stdout echoes JSON.
 #
 # Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written;
 #   5 it was written without the readiness score and verdict (compute-readiness-score.sh failed).
@@ -30,6 +29,10 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
+[ "$SCOPE" = "module" ] || m2_usage_error "SCOPE=$SCOPE is not supported: the readiness checks cover one module"
+m2_require TARGET_PATH
+# A document without findings would score 100 and read as ready for submission.
+[ -d "$TARGET_PATH" ] || m2_usage_error "module directory not found: $TARGET_PATH"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/marketplace}"
 SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2

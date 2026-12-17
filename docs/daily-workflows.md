@@ -195,6 +195,8 @@ Finally, closure is measured rather than assumed:
 /magento2-tools:audit --compare=.docs/audits/Acme_Checkout-audit-2026-09-16.json Acme_Checkout
 ```
 
+Give it the first audit of the cycle. A later one on the same day is a file of its own, ending in `-2`.
+
 This re-runs and diffs against the baseline by fingerprint, reporting what **closed**, what
 is **still open**, what was **waived** — and what **regressed**, i.e. a new finding the
 remediation itself introduced. A check that could not run is reported as **skipped**, never
@@ -420,8 +422,8 @@ collapse into one finding tagged with every dimension that raised it, keeping th
 severity, ending in a single `PASS` / `CONDITIONAL` / `FAIL` verdict and score. You get
 one report and one merged SARIF instead of seven to reconcile.
 
-Fanning the dimensions out to parallel read-only subagents is `audit`'s default and is
-opt-in authorization; `--inline` runs the same dimensions sequentially with identical
+Fanning the dimensions out to parallel read-only subagents is `audit`'s default and
+needs no confirmation. `--inline` costs less and runs the same dimensions sequentially with identical
 consolidation and artifacts. Skipped dimensions are named in the report — an unrun
 dimension never reads as "clean".
 

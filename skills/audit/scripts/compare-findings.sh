@@ -24,6 +24,7 @@
 # Output:
 #   {OUTPUT_DIR}/{TARGET_MODULE}-closure-{date}.json   outputKind=closure
 #   {OUTPUT_DIR}/{TARGET_MODULE}-closure-{date}.sarif
+#   The next run of the day gets "-2"; the path written is printed on stderr.
 #
 # Buckets (keyed by fingerprint):
 #   closed      in baseline, absent now

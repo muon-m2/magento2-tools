@@ -44,6 +44,23 @@ grep -q '^tar ' "$WORK/restore.sh" || fail "no tar command in the first block of
 # The archive leaves the logs out, so the restore must not lose the ones from the failed deploy.
 grep -rqs live "$STORE"/var*/log/system.log || fail "var/log/system.log was lost"
 
+# --include-vendor leaves nothing of vendor/ out: not a class whose name starts with Test, not a
+# directory called var/cache. Only the store's own var/ is thinned out.
+mkdir -p "$STORE/vendor/acme/pkg/Model" "$STORE/vendor/acme/pkg/Test/Unit" "$STORE/vendor/acme/pkg/var/cache" \
+    "$STORE/vendor/acme/pkg/var/log" "$STORE/var/cache"
+echo prod > "$STORE/vendor/acme/pkg/Model/TestConnection.php"
+echo test > "$STORE/vendor/acme/pkg/Test/Unit/FooTest.php"
+echo prod > "$STORE/vendor/acme/pkg/var/cache/Map.php"
+echo prod > "$STORE/vendor/acme/pkg/var/log/Writer.php"
+echo stale > "$STORE/var/cache/entry"
+cp -r "$STORE/vendor" "$WORK/vendor.before"
+archive="$(cd "$STORE" && bash "$SNAPSHOT" "$WORK/out-vendor" --include-vendor 2>"$WORK/err")" \
+    || fail "snapshot.sh --include-vendor failed: $(cat "$WORK/err")"
+rm -rf "$STORE/vendor"
+(cd "$STORE" && tar -xzf "$archive") || fail "the archive with vendor/ cannot be extracted"
+diff -r "$WORK/vendor.before" "$STORE/vendor" || fail "vendor/ is not complete after the restore"
+tar -tzf "$archive" | grep -qE '^var/cache/.' && fail "the archive holds the store's var/cache"
+
 # --include-db, with stubs: a failed dump reports the tool's own message, and a good one restores.
 if command -v php >/dev/null 2>&1; then
     cat > "$STORE/app/etc/env.php" <<'PHP'

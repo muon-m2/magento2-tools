@@ -1,7 +1,8 @@
 # Run report
 
 Every skill that changes project files saves one Markdown report. This is its shape for the
-generators. Path and file name: `artifact-layout.md`. Skills with their own report template
+generators. Path and file name: `artifact-layout.md`, including the number a second run of the day adds
+to the name. Skills with their own report template
 (`deploy`, `fix`, `feature`, `remediate`, `upgrade`) use that instead.
 
 ```markdown

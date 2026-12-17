@@ -14,6 +14,7 @@
 #
 # Filesystem excludes:
 #   var/cache/*  var/page_cache/*  var/log/*  var/session/*  var/tmp/*  (kept small)
+#   Only in the store's own var/. With --include-vendor, vendor/ is archived completely.
 #
 # IMPORTANT — what this snapshot can and cannot roll back:
 #   The filesystem snapshot covers generated/ and var/ ONLY. It does NOT capture the
@@ -71,13 +72,20 @@ for t in generated var/composer_home var/.maintenance.flag; do
 done
 
 if [ -d var ]; then
-    TAR_EXCLUDES+=(--exclude='var/cache/*' --exclude='var/page_cache/*' \
-        --exclude='var/log/*' --exclude='var/session/*' --exclude='var/tmp/*')
+    # An unanchored 'var/cache/*' also matches vendor/acme/pkg/var/cache/. GNU tar anchors by option,
+    # bsdtar by a leading ^; a tar that knows neither archives more than needed, never less.
+    anchor='^'
+    if tar --version 2>/dev/null | grep 'GNU tar' >/dev/null; then
+        anchor=''
+        TAR_EXCLUDES+=(--anchored)
+    fi
+    for d in cache page_cache log session tmp; do
+        TAR_EXCLUDES+=(--exclude="${anchor}var/${d}/*")
+    done
     TAR_PATHS+=(var)
 fi
 
 if [ "$INCLUDE_VENDOR" = "1" ] && [ -d vendor ]; then
-    TAR_EXCLUDES+=(--exclude='vendor/*/Test*')
     TAR_PATHS+=(vendor)
 fi
 
@@ -87,7 +95,7 @@ fi
 
 # Loud failure: the old `2>/dev/null` swallowed tar errors, which under `set -e` could leave
 # a truncated/absent archive while the script reported success.
-if ! tar -czf "$OUT" "${TAR_EXCLUDES[@]}" "${TAR_PATHS[@]}"; then
+if ! tar -czf "$OUT" ${TAR_EXCLUDES[@]+"${TAR_EXCLUDES[@]}"} "${TAR_PATHS[@]}"; then
     m2_die "tar failed writing $OUT"
 fi
 

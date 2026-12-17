@@ -122,8 +122,10 @@ tar -xzf {snapshot.tar.gz}
   `var/tmp`. Logs and file sessions are in `var.failed.*`: copy back what you need.
 - `var/.maintenance.flag` returns to its state at snapshot time. Run `maintenance:enable` again when
   the store must stay closed.
-- With `--include-vendor` the same `tar` command writes `vendor/` over the present one. Do not move
-  `vendor/` away first: the archive leaves out every path below it that starts with `Test`.
+- With `--include-vendor` the archive holds all of `vendor/`. Run `mv vendor "vendor.failed.$ts"`
+  before the `tar` command as well, so that no file of the failed update stays. An archive that a
+  version before 3.0 wrote lacks every path below `vendor/` that starts with `Test`, production
+  classes included. With one of those, leave `vendor/` in place and run `composer install` instead.
 
 The database, from the dump `--include-db` wrote (`snapshot.sh` prints this command filled in):
 

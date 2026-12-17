@@ -170,7 +170,7 @@ The skill produces **two automation artifacts** and **one LLM deliverable**:
    - Skipped checks and `scanner_errors`
    The Markdown is saved as `{output_root}/audits/{Vendor}_{Module}-security-{date}.md`
    (module scope; site/vendor scope: `security-{scope}-{date}.md`) by the LLM, not
-   by a script. It is intended as a human-readable narrative on top of the JSON/SARIF
+   by a script, under the base name that `build-findings.sh` prints. It is intended as a human-readable narrative on top of the JSON/SARIF
    artifacts.
 
 ## Execution Mode

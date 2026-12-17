@@ -19,8 +19,10 @@
 #   SCOPE            "module" (default) | "site" | "vendor" | "diff"
 #   DOCS_ROOT        default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR       default: {DOCS_ROOT}/remediation
-#   INPUT_JSON       findings document, or a directory of them. Default: the newest
-#                    {DOCS_ROOT}/audits/*-audit-*.json.
+#   INPUT_JSON       findings document, or a directory of them. Default: the newest audit of
+#                    TARGET_MODULE (or of SCOPE, when that is not a module) in {DOCS_ROOT}/audits.
+#                    Of a directory, the newest report of each skill is read; closure and plan
+#                    documents are left out (latest-reports.sh).
 #   WAIVERS_FILE     default: {DOCS_ROOT}/findings/waivers.yml, or .claude/m2/waivers.yml when only
 #                    that one exists.
 #                    INPUT_JSON may be a findings JSON, a directory of them, or a .sarif
@@ -38,6 +40,7 @@
 #
 # Output:
 #   {OUTPUT_DIR}/{TARGET_MODULE}-plan-{RUN_DATE}.json (+ .sarif), outputKind=remediation.
+#   The next plan of the day gets "-2"; the path written is printed on stderr.
 #   Stdout echoes the JSON document.
 #
 # Exits: 0 ok; 1 plan assembly failed; 2 usage or environment error; 3 no document to triage;
@@ -61,9 +64,10 @@ FINDINGS_LIB="${CTX_SCRIPTS}/findings-lib.sh"
 WAIVERS_LIB="${CTX_SCRIPTS}/waivers-lib.sh"
 ROUTER="${CTX_SCRIPTS}/route-finding.sh"
 EMIT_FINDINGS="${CTX_SCRIPTS}/emit-findings.sh"
+LATEST_REPORTS="${CTX_SCRIPTS}/latest-reports.sh"
 INJECT_HOOK="${SCRIPT_DIR}/inject-plan-sections.sh"
 
-for _req in "$FINDINGS_LIB" "$WAIVERS_LIB" "$ROUTER" "$EMIT_FINDINGS" "$INJECT_HOOK"; do
+for _req in "$FINDINGS_LIB" "$WAIVERS_LIB" "$ROUTER" "$EMIT_FINDINGS" "$LATEST_REPORTS" "$INJECT_HOOK"; do
     [ -f "$_req" ] || m2_usage_error "required script not found: $_req"
 done
 
@@ -88,17 +92,16 @@ INPUT_JSON="${INPUT_JSON:-}"
 # The default path is the one a user actually hits ("triage the last audit"), so it is
 # resolved here rather than left to the caller.
 if [ -z "$INPUT_JSON" ]; then
-    _newest=""
-    for _cand in "${DOCS_ROOT}"/audits/*-audit-*.json; do
-        [ -e "$_cand" ] || continue
-        if [ -z "$_newest" ] || [ "$_cand" -nt "$_newest" ]; then
-            _newest="$_cand"
-        fi
-    done
-    INPUT_JSON="$_newest"
+    case "$SCOPE" in
+        module|diff) _want="--module=${TARGET_MODULE}" ;;
+        *)           _want="--scope=${SCOPE}" ;;
+    esac
+    if [ -d "${DOCS_ROOT}/audits" ]; then
+        INPUT_JSON="$(bash "$LATEST_REPORTS" --kind=audit "$_want" "${DOCS_ROOT}/audits" | head -1)"
+    fi
 fi
 if [ -z "$INPUT_JSON" ] || [ ! -e "$INPUT_JSON" ]; then
-    m2_fail "no findings document to triage — pass INPUT_JSON=<path>, or run an audit first so ${DOCS_ROOT}/audits/*-audit-*.json exists."
+    m2_fail "no findings document to triage — pass INPUT_JSON=<path>, or run an audit first: ${DOCS_ROOT}/audits has none for ${TARGET_MODULE} (scope ${SCOPE})."
     exit 3
 fi
 
@@ -150,7 +153,7 @@ TOOLS_FILE="${TMP_DIR}/tools.json"
 FINGERPRINTS="${TMP_DIR}/fingerprints.txt"
 
 INPUT_JSON="$INPUT_JSON" WAIVERS_JSON="$WAIVERS_JSON" ROUTER="$ROUTER" \
-FINDINGS_LIB="$FINDINGS_LIB" RUN_DATE="$RUN_DATE" BREEZE="$BREEZE" \
+FINDINGS_LIB="$FINDINGS_LIB" LATEST_REPORTS="$LATEST_REPORTS" RUN_DATE="$RUN_DATE" BREEZE="$BREEZE" \
 CONTEXT_FILE="$CONTEXT_FILE" MIN_SEVERITY="$MIN_SEVERITY" \
 INCLUDE_OWNERS="$INCLUDE_OWNERS" EXCLUDE_OWNERS="$EXCLUDE_OWNERS" \
 PLAN_FINDINGS="$PLAN_FINDINGS" PLAN_SECTIONS="$PLAN_SECTIONS" \
@@ -230,11 +233,19 @@ else:
 # --- ingest ---------------------------------------------------------------------------
 target = env["INPUT_JSON"]
 if os.path.isdir(target):
-    paths = sorted(glob.glob(os.path.join(target, "*.json")))
+    all_json = glob.glob(os.path.join(target, "*.json"))
+    # Several runs of one day stay side by side. Merging them all would bring back findings that
+    # the later run no longer has.
+    found = subprocess.run(
+        ["bash", env["LATEST_REPORTS"], "--not-kind=closure,remediation", target],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if found.returncode != 0:
+        sys.exit(f"FAIL: build-plan: cannot list the reports in {target}: {found.stderr.strip()}")
+    paths = sorted(found.stdout.splitlines())
     # A .sarif is only read when it has no .json sibling. The JSON is strictly richer
     # (confidence, recommendation, verification), and ingesting both would make which
     # one wins depend on dict ordering.
-    seen = {os.path.splitext(p)[0] for p in paths}
+    seen = {os.path.splitext(p)[0] for p in all_json}
     paths += sorted(p for p in glob.glob(os.path.join(target, "*.sarif"))
                     if os.path.splitext(p)[0] not in seen)
 else:

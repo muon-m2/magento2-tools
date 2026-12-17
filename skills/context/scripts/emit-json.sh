@@ -9,6 +9,8 @@
 #   TARGET_MODULE   e.g. "Acme_OrderS3Export" (required)
 #   TARGET_PATH     e.g. "src/app/code/Acme/OrderS3Export" (required)
 #   MODE            "full" | "quick" | "diff" (default: full)
+#   DIFF_REF        The git ref a diff run compares with. Written as target.diffRef when MODE or SCOPE
+#                   is "diff"; without it a diff run prints a warning.
 #   SCOPE           "module" (default) | "site" | "diff" | "vendor"
 #   SKILL_NAME      default: review
 #   SKILL_VERSION   The calling skill's version, from its SKILL.md frontmatter (required).
@@ -18,7 +20,10 @@
 #                   "marketplace" | "accessibility" | "compatibility" | "remediation" |
 #                   "closure" (default: review)
 #                   Not exhaustive — see findings-schema.md `outputKind` for the full set.
-#   OUTPUT_BASENAME default: "{TARGET_MODULE}-{OUTPUT_KIND}-{YYYY-MM-DD}"
+#   OUTPUT_BASENAME default: "{TARGET_MODULE}-{OUTPUT_KIND}-{YYYY-MM-DD}". When a report with that
+#                   name exists, "-2", "-3" … is added: an earlier report is never replaced.
+#   M2_BASENAME_CLAIMED  "1" when the caller has reserved OUTPUT_BASENAME with m2_claim_basename
+#                   (emit-findings.sh does). It is then used as it is.
 #   CONTEXT_FILE    default: .claude/.cache/context.json
 #   SKIPPED_FILE    Optional JSON array of skipped checks
 #   TOOLS_FILE      Optional JSON object of executed/unavailable tools
@@ -29,7 +34,8 @@
 #   OUTPUT_DIR      default: {DOCS_ROOT}/reviews
 #
 # Output:
-#   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json to stdout AND saves to file.
+#   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json to stdout AND saves to file. The path is printed on
+#   stderr: "INFO: emit-json: wrote <path>". A failed run leaves no file.
 #
 # Exits: 0 ok; 2 usage or environment error; 3 findings file not found; 4 findings file is not a
 #        JSON array; 5 SKILL_VERSIONS_JSON is not a JSON array.
@@ -48,6 +54,12 @@ m2_require SKILL_VERSION
 
 MODE="${MODE:-full}"
 SCOPE="${SCOPE:-module}"
+if [ "$MODE" = "diff" ] || [ "$SCOPE" = "diff" ]; then
+    DIFF_REF="${DIFF_REF:-}"
+    [ -n "$DIFF_REF" ] || m2_warn "DIFF_REF is not set: the report will not say what the diff is against"
+else
+    DIFF_REF=""
+fi
 SKILL_NAME="${SKILL_NAME:-review}"
 SKILL_VERSIONS_JSON="${SKILL_VERSIONS_JSON:-}"
 OUTPUT_KIND="${OUTPUT_KIND:-review}"
@@ -62,7 +74,6 @@ OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/reviews}"
 mkdir -p "$OUTPUT_DIR"
 DATE="$(date -u +%Y-%m-%d)"
 OUTPUT_BASENAME="${OUTPUT_BASENAME:-${TARGET_MODULE}-${OUTPUT_KIND}-${DATE}}"
-OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
 
 if ! command -v python3 >/dev/null 2>&1; then
     m2_usage_error "python3 required"
@@ -70,12 +81,20 @@ fi
 
 CONTEXT_SKILL_VERSION="$(m2_skill_version context)" || exit 2
 
+if [ "${M2_BASENAME_CLAIMED:-0}" != "1" ]; then
+    OUTPUT_BASENAME="$(m2_claim_basename "$OUTPUT_DIR" "$OUTPUT_BASENAME" json)" || exit 2
+fi
+OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
+# The name is taken from here on, so a run that fails gives it back.
+trap 'rc=$?; [ "$rc" -eq 0 ] || rm -f "$OUTPUT_FILE"' EXIT
+
 CONTEXT_SKILL_VERSION="$CONTEXT_SKILL_VERSION" \
 FINDINGS_FILE="$FINDINGS_FILE" \
 TARGET_MODULE="$TARGET_MODULE" \
 TARGET_PATH="$TARGET_PATH" \
 MODE="$MODE" \
 SCOPE="$SCOPE" \
+DIFF_REF="$DIFF_REF" \
 SKILL_NAME="$SKILL_NAME" \
 SKILL_VERSION="$SKILL_VERSION" \
 SKILL_VERSIONS_JSON="$SKILL_VERSIONS_JSON" \
@@ -260,6 +279,9 @@ document = {
     'tools': tools,
     'scanner_errors': scanner_errors,
 }
+
+if os.environ['DIFF_REF']:
+    document['target']['diffRef'] = os.environ['DIFF_REF']
 
 print(json.dumps(document, indent=2, ensure_ascii=False))
 PY

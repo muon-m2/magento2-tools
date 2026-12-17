@@ -33,9 +33,9 @@ counterpart to `feature` (which *builds*).
 - **Consolidate, don't concatenate.** The deliverable is ONE document — deduplicated across
   dimensions by `file:line`+category+title, severity-normalized, with a single verdict. Never hand
   the user seven separate reports to reconcile.
-- **Parallel dispatch needs authorization.** Fanning out subagents is opt-in the same way
-  `review`'s parallel review is — see `references/parallel-dispatch.md`. Without it,
-  run the dimensions sequentially; the consolidation is identical either way.
+- **Reviewer agents by default.** Phase 2 dispatches the `reviewer` agents without asking first: they
+  are read-only. Only `--inline` or the project's `execution_mode` changes that, see **Execution
+  Mode**. The consolidation is identical either way.
 - **Adaptive scope.** Only run the dimensions the module's surface warrants (accessibility only when
   storefront templates exist; breeze-compat only under a Breeze theme; marketplace only when
   release-readiness is asked for). Record skipped dimensions in the report — never let an unrun
@@ -79,8 +79,9 @@ Each dimension writes a findings-schema JSON document (`context/references/findi
 
 ### Phase 3 — Consolidate
 
-Run `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` with `INPUT_JSONS` (or `INPUT_DIR`) set to the
-per-dimension JSON documents from Phase 2, plus `TARGET_MODULE`, `TARGET_PATH`, `SCOPE`, and
+Run `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` with `INPUT_JSONS` set to the per-dimension JSON
+documents from Phase 2, each by the path its emitter printed (`INPUT_DIR` reads the newest of each kind
+in a directory), plus `TARGET_MODULE`, `TARGET_PATH`, `SCOPE`, and
 `DOCS_ROOT=<output_root>`. It merges every dimension's findings, de-duplicates by
 `file:line`+category+title (keeping the highest severity and recording every dimension that raised
 it), merges `scanner_errors`, computes an overall `audit_verdict` (`PASS`/`CONDITIONAL`/`FAIL`) and
@@ -90,7 +91,8 @@ it), merges `scanner_errors`, computes an overall `audit_verdict` (`PASS`/`CONDI
 ### Phase 4 — Report
 
 Author the consolidated Markdown report at
-`{output_root}/audits/{Vendor}_{Module}-audit-{date}.md`:
+`{output_root}/audits/{Vendor}_{Module}-audit-{date}.md`, under the base name of the JSON that
+`consolidate.sh` printed:
 
 - **Verdict + score** (from Phase 3) and a one-line readiness statement.
 - **Dimension coverage table** — every dimension run, its finding count, and every dimension
@@ -104,7 +106,9 @@ Author the consolidated Markdown report at
 
 Given `--compare=<baseline.json>`, re-run the same dimension set, then run
 `${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh` with `BASELINE_JSON`, `CURRENT_JSON`,
-`TARGET_MODULE`, `TARGET_PATH` and `DOCS_ROOT`. It diffs the two documents **by fingerprint**
+`TARGET_MODULE`, `TARGET_PATH` and `DOCS_ROOT`. `CURRENT_JSON` is the path that `consolidate.sh`
+printed in this run; the baseline is never overwritten (`context/references/artifact-layout.md`, "Several runs on one day").
+It diffs the two documents **by fingerprint**
 (not by `id`, which is regenerated each run, nor by line, which moves on the first patch) into
 five buckets:
 
@@ -183,8 +187,8 @@ Per-dimension artifacts remain under their own category dirs (`reviews/`, `audit
 
 - `references/dimensions.md` — dimension catalogue: which skill/agent runs each, when it is included,
   its output kind, and its model tier.
-- `references/parallel-dispatch.md` — how to fan out subagents (authorization, model tiers,
-  sequential fallback).
+- `references/parallel-dispatch.md` — how to fan out subagents (when, model tiers, failure
+  isolation).
 - `references/consolidation.md` — the dedup key, severity-normalization, and verdict/score rules.
 - `context/references/severity.md` — the shared five-point severity scale.
 - `context/references/findings-schema.md` — the findings-document structure

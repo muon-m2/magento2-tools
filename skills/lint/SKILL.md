@@ -123,7 +123,7 @@ Re-run `${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh` on the same scope. Report:
 
 Write three artifacts:
 
-1. **Markdown** — narrative report saved to
+1. **Markdown** — narrative report, written after item 2 under the base name the script prints, saved to
    `{output_root}/quality/{Vendor}_{Module}-quality-{YYYY-MM-DD}.md` (module scope;
    site/diff scope: `quality-{scope}-{YYYY-MM-DD}.md`). Sections: scope summary,
    auto-fix summary (before/after counts), residual findings by severity/tool, proposed

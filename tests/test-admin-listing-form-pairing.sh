@@ -5,6 +5,7 @@
 #     the row delete got a 404. The form's own button sent a GET, which must not change data.
 #   - ui_configuration.xsd takes sortOrder as a column attribute. Inside <settings> the listing fails
 #     schema validation, and xmllint without the core XSD cannot see it.
+#   - The same XSD takes <wysiwyg> only inside <formElements>, not in the <settings> of the field.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -52,6 +53,11 @@ for path in glob.glob('skills/*/templates/*.xml') + glob.glob(f'{LISTING}/refere
     for block in re.findall(r'<(?:column|actionsColumn|selectionsColumn)\b.*?</(?:column|actionsColumn|selectionsColumn)>', text, re.S):
         if '<sortOrder>' in block:
             problems.append(f'{path}: <sortOrder> element in a column; it must be an attribute')
+
+for path in glob.glob('skills/*/templates/*.xml') + glob.glob(f'{FORM}/references/*.md'):
+    for block in re.findall(r'<field\b[^>]*[^/]>.*?</field>', read(path), re.S):
+        if '<wysiwyg>' in re.sub(r'<formElements>.*?</formElements>', '', block, flags=re.S):
+            problems.append(f'{path}: <wysiwyg> outside <formElements>')
 
 if problems:
     print('FAIL: admin-listing and admin-form do not fit together')

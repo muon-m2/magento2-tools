@@ -67,9 +67,9 @@ Run **two** complementary checks:
 
 Produce three deliverables:
 
-1. **Markdown readiness report** (LLM deliverable, NOT automated). Written as:
-   `{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.md` (module scope;
-   site scope: `readiness-{scope}-{date}.md`).
+1. **Markdown readiness report** (LLM deliverable, NOT automated). Written after item 2, under the base
+   name the script prints:
+   `{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.md`.
    Sections: module identity + summary, readiness score + verdict, blockers, warnings, info,
    EQP static summary, skipped checks / scanner errors, recommended next steps.
 
@@ -140,17 +140,11 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Outputs
 
-Module scope (basename uses the underscore module name, e.g. `Acme_OrderExport`):
+One module per run (basename uses the underscore module name, e.g. `Acme_OrderExport`):
 ```
 {output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.md     # LLM deliverable (Phase 3)
 {output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.json   # automated (build-findings.sh)
 {output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.sarif  # automated (build-findings.sh)
-```
-Site scope:
-```
-{output_root}/marketplace/readiness-{scope}-{date}.md
-{output_root}/marketplace/readiness-{scope}-{date}.json
-{output_root}/marketplace/readiness-{scope}-{date}.sarif
 ```
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
 recipe in `context/references/artifact-layout.md`.

@@ -62,7 +62,7 @@ if [ -e "$WORK/nover" ]; then echo "FAIL: output written without SKILL_VERSION";
 # with the placeholders filled: it must save the JSON and the SARIF under one name.
 CMD="$(awk '/SKILL_NAME=review/{p=1} p&&/```/{exit} p' skills/review/SKILL.md \
     | sed -e 's/<full|quick|diff>/diff/' -e "s#<findings.json>#$WORK/findings.json#" \
-          -e 's/<Vendor_Module>/Acme_Test/' -e 's#<path>#src/app/code/Acme/Test#')"
+          -e 's/<Vendor_Module>/Acme_Test/' -e 's#<ref>#origin/main#' -e 's#<path>#src/app/code/Acme/Test#')"
 CLAUDE_PLUGIN_ROOT="$PWD" DOCS_ROOT_ARG="$WORK/review-docs" bash -c "$CMD" 2>"$WORK/review.err" || {
     echo "FAIL: the emitter command in review/SKILL.md failed: $(cat "$WORK/review.err")"; exit 1; }
 python3 -I - "$WORK/review-docs/reviews" <<'PY' || exit 1
@@ -73,8 +73,14 @@ if len(files) != 2 or len(stems) != 1 or not files[0].startswith('Acme_Test-revi
     sys.exit(f'FAIL: review/SKILL.md emitter command saved {files}, expected one .json and one .sarif')
 doc = json.load(open(os.path.join(sys.argv[1], files[0])))
 got = (doc['skill'], doc['outputKind'], doc['mode'], doc['skillVersions'][0])
+# diff-mode.md promises the ref a diff review compared with.
+if doc['target'].get('diffRef') != 'origin/main':
+    sys.exit(f'FAIL: a diff review has target {doc["target"]}, expected diffRef origin/main')
 if got != ('review', 'review', 'diff', 'review@' + doc['skillVersion']) or doc['scanner_errors']:
     sys.exit(f'FAIL: review document is labelled {got}, scanner_errors {doc["scanner_errors"]}')
 PY
+FINDINGS_FILE="$WORK/findings.json" TARGET_MODULE=Acme_Test TARGET_PATH=p SKILL_VERSION=0 MODE=full DIFF_REF=x \
+    OUTPUT_DIR="$WORK/full" bash skills/context/scripts/emit-json.sh 2>/dev/null | grep diffRef \
+    && { echo "FAIL: a full review names a diffRef"; exit 1; }
 
 exit 0

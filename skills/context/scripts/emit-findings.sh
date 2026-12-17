@@ -9,7 +9,9 @@
 #
 # A caller assembles its findings + scanner_errors JSON, sets the labelling env, and
 # invokes this once. It:
-#   1. runs emit-json.sh  → writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json
+#   1. reserves the name: when a report called {OUTPUT_BASENAME} exists, the run gets "-2", "-3" …
+#      (artifact-layout.md, "Several runs on one day"), and runs emit-json.sh, which writes
+#      {OUTPUT_DIR}/{that name}.json and prints the path on stderr
 #   2. runs POST_JSON_HOOK (if set) with the JSON path — lets a skill inject extra
 #      top-level fields (marketplace readiness score, security cve-status) BEFORE SARIF
 #      so the injected fields land in JSON only, matching the prior per-skill behaviour.
@@ -73,6 +75,10 @@ if [ -z "${OUTPUT_BASENAME:-}" ]; then
     fi
 fi
 
+mkdir -p "$OUTPUT_DIR"
+OUTPUT_BASENAME="$(m2_claim_basename "$OUTPUT_DIR" "$OUTPUT_BASENAME" json)" || exit 4
+OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
+
 export FINDINGS_FILE TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR OUTPUT_BASENAME
 [ -n "${SCANNER_ERRORS_FILE:-}" ] && export SCANNER_ERRORS_FILE
 # SKILL_NAME / SKILL_VERSION / OUTPUT_KIND / SKILL_VERSIONS_JSON are exported by the caller.
@@ -80,12 +86,12 @@ export FINDINGS_FILE TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR OUTPUT_BASENAME
 # JSON emission is fatal: if emit-json.sh fails (missing python3, invalid findings file, …) abort
 # now with a clear cause rather than continuing and cat-ing a file that was never written. SARIF
 # emission below stays non-fatal by design.
-if ! bash "$EMIT_JSON" > /dev/null; then
+if ! M2_BASENAME_CLAIMED=1 bash "$EMIT_JSON" > /dev/null; then
+    rm -f "$OUTPUT_FILE"
     m2_fail "emit-json.sh failed for '${OUTPUT_BASENAME}'"
     exit 4
 fi
 
-OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
 if [ ! -f "$OUTPUT_FILE" ]; then
     m2_fail "expected JSON document not produced at $OUTPUT_FILE"
     exit 4
