@@ -5,14 +5,15 @@
 # a JSON array of finding objects conforming to context/references/findings-schema.md.
 #
 # Inputs (env vars or positional):
-#   TARGET_PATH   Path to the module root (required, or $1)
+#   TARGET_PATH   Path to the module root (required, or $1). Must be a directory.
 #   TARGET_MODULE Module name, e.g. "Acme_OrderExport" (default: derived from module.xml)
 #
 # Output:
 #   JSON array of finding objects written to stdout.
 #   Never installs anything, never modifies files.
 #
-# Exits: 0 ok, findings included; 2 the checks did not run: no TARGET_PATH, or no python3.
+# Exits: 0 ok, findings included; 2 the checks did not run: no TARGET_PATH, not a directory,
+#        or no python3.
 
 set -uo pipefail
 
@@ -23,6 +24,8 @@ m2_handle_help "$@"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
 m2_require TARGET_PATH "pass as env var or \$1"
+# Without this, every file reads as missing and the report is a list of invented findings.
+[ -d "$TARGET_PATH" ] || m2_usage_error "module directory not found: $TARGET_PATH"
 
 TARGET_MODULE="${TARGET_MODULE:-}"
 
@@ -373,14 +376,15 @@ mftf_dir = os.path.join(target_path, "Test", "Mftf")
 if not os.path.isdir(mftf_dir):
     # Private (non-Marketplace) packages: MFTF is advisory, not a listing requirement.
     private_pkg = os.environ.get("PRIVATE_PACKAGE", "0") == "1"
+    severity, tier = ("info", "info") if private_pkg else ("medium", "warning")
     finding(
-        "info" if private_pkg else "medium", "testing",
+        severity, "testing",
         "MFTF functional tests not found under Test/Mftf/",
         target_path, 1,
         "Add MFTF functional tests under Test/Mftf/. Marketplace evaluates functional test coverage.",
         "Confirm Test/Mftf/ exists and contains at least one ActionGroup or Test XML file.",
         subcategory="mftf-missing",
-        tags=["eqp", "marketplace", "warning"],
+        tags=["eqp", "marketplace", tier],
     )
 
 # ---------------------------------------------------------------------------
