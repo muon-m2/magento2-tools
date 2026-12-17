@@ -32,7 +32,8 @@
 #   skipped     raised by a scanner that could not be trusted on the re-run; NEVER closed
 #
 # Exits: 0 ok; 2 usage or environment error; 4 the diff step failed or the document could not be
-#        written. An input with an unsupported schemaVersion also ends in 4, logged as rc=3.
+#        written. An input with an unsupported schemaVersion also ends in 4, logged as rc=3;
+#        5 the document was written without the closure lists (audit-verdict.sh failed).
 
 set -uo pipefail
 

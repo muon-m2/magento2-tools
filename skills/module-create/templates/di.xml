@@ -14,7 +14,7 @@
 
         Search results preference:
         <preference for="{Vendor}\{ModuleName}\Api\Data\{EntityName}SearchResultsInterface"
-                    type="Magento\Framework\Api\SearchResults"/>
+                    type="{Vendor}\{ModuleName}\Model\{EntityName}SearchResults"/>
 
         Session proxy (use when injecting a session class):
         <type name="{Vendor}\{ModuleName}\Service\{Name}Service">

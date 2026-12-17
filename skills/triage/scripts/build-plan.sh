@@ -41,7 +41,8 @@
 #
 # Exits: 0 ok; 1 plan assembly failed; 2 usage or environment error; 3 no document to triage;
 #        4 a major schemaVersion mismatch (a 2.x document is not ours to interpret), or the plan
-#        document could not be written.
+#        document could not be written; 5 it was written without the plan's own sections
+#        (inject-plan-sections.sh failed).
 
 set -uo pipefail
 

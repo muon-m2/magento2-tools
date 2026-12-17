@@ -16,11 +16,10 @@ maps to one data field. Magento ships several built-in column types; custom colu
 ### Text column
 
 ```xml
-<column name="title">
+<column name="title" sortOrder="20">
     <settings>
         <filter>text</filter>
         <label translate="true">Title</label>
-        <sortOrder>20</sortOrder>
     </settings>
 </column>
 ```
@@ -28,12 +27,11 @@ maps to one data field. Magento ships several built-in column types; custom colu
 ### Date column
 
 ```xml
-<column name="created_at" class="Magento\Ui\Component\Listing\Columns\Date">
+<column name="created_at" class="Magento\Ui\Component\Listing\Columns\Date" sortOrder="30">
     <settings>
         <filter>dateRange</filter>
         <dataType>date</dataType>
         <label translate="true">Created</label>
-        <sortOrder>30</sortOrder>
     </settings>
 </column>
 ```
@@ -41,13 +39,12 @@ maps to one data field. Magento ships several built-in column types; custom colu
 ### Select / status column
 
 ```xml
-<column name="status">
+<column name="status" sortOrder="25">
     <settings>
         <filter>select</filter>
         <dataType>select</dataType>
         <options class="{Vendor}\{ModuleName}\Model\Source\Status"/>
         <label translate="true">Status</label>
-        <sortOrder>25</sortOrder>
     </settings>
 </column>
 ```
@@ -98,9 +95,10 @@ declare it before any `<column>` elements. See `references/mass-actions.md`.
 
 ## sortOrder
 
-`sortOrder` controls the column display order within the grid. Use increments of 10 so later
+`sortOrder` controls the column display order within the grid. It is an **attribute** of the column
+element. `ui_configuration.xsd` rejects a `<sortOrder>` inside `<settings>`. Use increments of 10 so later
 additions can slot between existing columns without renumbering. The `{entity}_id` / ID column
-conventionally gets `sortOrder 10`; domain columns follow.
+conventionally gets `sortOrder="10"`; domain columns follow.
 
 ## Sources
 - [S1] Adobe — Listing component: https://developer.adobe.com/commerce/frontend-core/ui-components/components/listing-grid/

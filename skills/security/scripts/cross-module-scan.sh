@@ -4,9 +4,9 @@
 # Output: JSON array of finding objects.
 #
 # Usage: cross-module-scan.sh [<module-dir>]
-#   <module-dir>  default: app/code or src/app/code. Missing dir prints "[]".
+#   <module-dir>  default: app/code or src/app/code.
 #
-# Exits: 0 ok, findings included; 2 python3 not found.
+# Exits: 0 ok, findings included; 2 the scan did not run: not a directory, or no python3.
 
 set -uo pipefail
 
@@ -16,12 +16,8 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 MODULE_DIR="${1:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
-[ -d "$MODULE_DIR" ] || { echo "[]"; exit 0; }
-
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "[]"
-    exit 2
-fi
+[ -d "$MODULE_DIR" ] || m2_usage_error "no directory at ${MODULE_DIR}: the cross-module scan did NOT run"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the cross-module scan did NOT run"
 
 python3 -I - "$MODULE_DIR" <<'PY'
 import json

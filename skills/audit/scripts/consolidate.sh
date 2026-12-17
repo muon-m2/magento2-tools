@@ -26,7 +26,8 @@
 #   Echoes the consolidated JSON to stdout.
 #
 # Exits: 0 ok; 2 usage or environment error; 3 no dimension document found; 4 the merge step failed
-#        or the document could not be written.
+#        or the document could not be written; 5 the document was written without the verdict, the
+#        score and the coverage (audit-verdict.sh failed).
 
 set -uo pipefail
 

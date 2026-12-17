@@ -54,16 +54,6 @@ MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app
 
 ROOTS=("$MODULE_ROOT" "vendor")
 
-# find_xml <basename> — emit candidate XML paths, searching only roots that exist.
-find_xml() {
-    local name="$1" r existing=()
-    for r in "${ROOTS[@]}"; do
-        [ -d "$r" ] && existing+=("$r")
-    done
-    [ "${#existing[@]}" -eq 0 ] && return 0
-    find "${existing[@]}" -type f -name "$name" 2>/dev/null || true
-}
-
 if [ "$MODE" = "event" ]; then
     FILES="$(find "${ROOTS[@]}" -type f -name 'events.xml' 2>/dev/null || true)"
     MODE="$MODE" TARGET="$TARGET" FILES="$FILES" python3 -I <<'PY'

@@ -36,6 +36,9 @@ These plus `dimension_coverage` (one entry per dimension: name, outputKind, find
 file) are injected into the JSON by the `audit-verdict.sh` POST_JSON_HOOK, so they land in the JSON
 document but not the SARIF (SARIF carries only the findings).
 
+Exit 5 means the document was written without them, because the hook failed. The findings are
+complete; report the verdict as missing, never as a pass.
+
 ## Output
 
 The consolidated document is `outputKind=audit`, `skill=audit`, written to

@@ -17,7 +17,10 @@ private const URL_DELETE = '{vendor_lower}_{module_lower}/{entity}/delete';
 These paths must match the form's controller routes:
 
 - Edit: `Controller/Adminhtml/{EntityName}/Edit.php`
-- Delete: `Controller/Adminhtml/{EntityName}/Delete.php`
+- Delete: `Controller/Adminhtml/{EntityName}/Delete.php` — POST only. Keep `'post' => true` on the
+  row action: it sends a POST with the form key. When an existing form has a `Delete` controller that
+  implements `HttpGetActionInterface`, change it to `HttpPostActionInterface`; otherwise the row
+  action gets a 404.
 
 When generating the listing alongside an existing form, confirm the form's `routes.xml` route id
 matches `{vendor_lower}_{module_lower}`. The listing and form share one `routes.xml`.

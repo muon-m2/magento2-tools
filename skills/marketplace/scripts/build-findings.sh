@@ -19,7 +19,8 @@
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-readiness-{YYYY-MM-DD}.json (module scope) or
 #   {OUTPUT_DIR}/readiness-{SCOPE}-{YYYY-MM-DD}.json (site scope) + .sarif. Stdout echoes JSON.
 #
-# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written.
+# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written;
+#   5 it was written without the readiness score and verdict (compute-readiness-score.sh failed).
 
 set -uo pipefail
 

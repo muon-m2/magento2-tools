@@ -5,7 +5,7 @@
 # Read-only. No running Magento instance required.
 #
 # Usage: static-scan.sh <target-path>
-#   <target-path>  module dir to scan (e.g. app/code/Acme/Foo). Missing dir → "[]".
+#   <target-path>  module dir to scan (e.g. app/code/Acme/Foo).
 #
 # Detects (see ../references/breeze-compat-checklist.md):
 #   requirejs    requirejs-config.js present; inline require([...]) in .phtml
@@ -18,7 +18,7 @@
 # Storefront-only: view/adminhtml is skipped; Breeze adapter modules (*Breeze, *-breeze, web/*/breeze/)
 # are skipped; an adapter (sibling or self) downgrades requirejs-config to info; checkout KO is info.
 #
-# Exits: 0 ok, findings included.
+# Exits: 0 ok, findings included; 2 the scan did not run: not a directory, or no python3.
 
 set -uo pipefail
 
@@ -29,15 +29,8 @@ m2_handle_help "$@"
 
 TARGET="${1:-.}"
 
-if [ ! -d "$TARGET" ]; then
-    printf '[]\n'
-    exit 0
-fi
-
-if ! command -v python3 >/dev/null 2>&1; then
-    printf '[]\n'
-    exit 0
-fi
+[ -d "$TARGET" ] || m2_usage_error "no directory at ${TARGET}: the Breeze scan did NOT run"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the Breeze scan did NOT run"
 
 python3 -I - "$TARGET" <<'PY'
 import os

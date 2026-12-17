@@ -75,6 +75,8 @@ No additional directories beyond `etc/`.
   `templates/dto-interface.php`
 - `Api/Data/{EntityName}SearchResultsInterface.php` — extends `SearchResultsInterface` —
   `templates/search-results-interface.php`
+- `Model/{EntityName}SearchResults.php` — the class the `SearchResults` preference points at —
+  `templates/search-results.php`
 - `Model/{EntityName}Repository.php` — implements `{EntityName}RepositoryInterface`
   (in `Model/` because it is a concrete implementation, not an API contract) —
   `templates/repository.php`

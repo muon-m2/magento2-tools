@@ -10,7 +10,7 @@ recent edits, or when invoked from `feature` / `fix` /
 - After the user has applied a fix and wants to verify only the changed files.
 - When reviewing a long-lived module where a full-module pass would dwarf the actual diff.
 - In CI on a pull-request branch: review only the files touched in the PR.
-- When `feature-implement` runs `R*` review tasks after a task completes — the diff is
+- When `feature` runs `R*` review tasks after a task completes — the diff is
   exactly what that task produced.
 
 ## Invocation

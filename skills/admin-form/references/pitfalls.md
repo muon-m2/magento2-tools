@@ -17,6 +17,7 @@ row is a real failure mode (community + core issue tracker [S16]) the templates 
 | **Modifier field flickers / wrong order** | `sortOrder` collision in the pool | Give each modifier a distinct `sortOrder` |
 | **dynamicRows empty** | Data supplied as associative, not indexed, array | Re-index the rows array |
 | **403/404 on Save or Delete** | ACL resource missing or `ADMIN_RESOURCE` mismatch | Declare the resource in `acl.xml`; match the constant |
+| **404 on Delete only** | The request is a GET and `Delete` accepts only POST | Pass `{"data": {}}` as the third `deleteConfirm()` argument; set `'post' => true` on the grid row action |
 | **`deleteById`/`getById` fatal** | Repository uses `delete()`/`get()` instead | Verify the real `{Entity}RepositoryInterface` method names |
 | **Commerce features break on Open Source** | Staging/B2B/Page Builder wiring emitted unconditionally | Gate on `{ctx.edition}`. See edition-differences.md |
 
