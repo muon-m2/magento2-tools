@@ -31,18 +31,12 @@ m2_require MODULES "e.g. 'Acme_OrderS3Export Acme_Catalog'"
 ENV="${ENV:-local}"
 STRICT="${STRICT:-0}"
 MODULE_DIR="${MODULE_DIR:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
-CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 
-if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(m2_context_get runner)"
-fi
-RUNNER="${RUNNER:-}"
+m2_context_default RUNNER
 
 # runner_kind tells us whether the empty RUNNER means "bare PHP on PATH" (valid) or
 # "no PHP available" (invalid). Without this, an empty RUNNER is ambiguous.
-if [ -z "${RUNNER_KIND:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER_KIND="$(m2_context_get runner_kind)"
-fi
+m2_context_default RUNNER_KIND
 RUNNER_KIND="${RUNNER_KIND:-null}"
 
 # runner_available is true iff the context detected a usable PHP environment, whether
@@ -78,10 +72,7 @@ runner_test_dir() {
     fi
 }
 
-if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(m2_context_get magento_cli)"
-fi
-MAGENTO_CLI="${MAGENTO_CLI:-}"
+m2_context_default MAGENTO_CLI
 
 # Output of the check that runs at the moment, for its note.
 CHECK_OUT="$(mktemp "${TMPDIR:-/tmp}/preflight-check.XXXXXX")"

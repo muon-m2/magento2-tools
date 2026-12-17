@@ -13,19 +13,19 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use {Vendor}\{ModuleName}\Api\{EntityName}RepositoryInterface;
 use {Vendor}\{ModuleName}\Api\Data\{EntityName}Interface;
-use {Vendor}\{ModuleName}\Model\Resolver\{EntityName};
+use {Vendor}\{ModuleName}\Model\Resolver\Get{EntityName};
 
 /**
- * Unit tests for the {EntityName} GraphQL resolver.
+ * Unit tests for the Get{EntityName} GraphQL resolver.
  */
-class {EntityName}Test extends TestCase
+class Get{EntityName}Test extends TestCase
 {
     private {EntityName}RepositoryInterface&MockObject $repository;
 
     /**
-     * @var {EntityName}
+     * @var Get{EntityName}
      */
-    private {EntityName} $resolver;
+    private Get{EntityName} $resolver;
 
     /**
      * Sets up the repository mock and the resolver under test.
@@ -33,7 +33,7 @@ class {EntityName}Test extends TestCase
     protected function setUp(): void
     {
         $this->repository = $this->createMock({EntityName}RepositoryInterface::class);
-        $this->resolver   = new {EntityName}($this->repository);
+        $this->resolver   = new Get{EntityName}($this->repository);
     }
 
     /**

@@ -12,11 +12,12 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use {Vendor}\{Module}\Api\{Entity}RepositoryInterface;
 
+/**
+ * GraphQL resolver: fetch a single {Entity} by id.
+ */
 class Get{Entity} implements ResolverInterface
 {
     /**
-     * Constructor.
-     *
      * @param \{Vendor}\{Module}\Api\{Entity}RepositoryInterface $repository
      */
     public function __construct(
@@ -30,25 +31,29 @@ class Get{Entity} implements ResolverInterface
      * @param \Magento\Framework\GraphQl\Config\Element\Field $field
      * @param mixed $context
      * @param \Magento\Framework\GraphQl\Schema\Type\ResolveInfo $info
-     * @param array|null $value
-     * @param array|null $args
-     * @return array
+     * @param mixed[]|null $value
+     * @param mixed[]|null $args
+     * @return mixed[]
+     * @throws \Magento\Framework\GraphQl\Exception\GraphQlInputException
+     * @throws \Magento\Framework\GraphQl\Exception\GraphQlNoSuchEntityException
      */
-    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
+    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null): array
     {
         if (empty($args['id'])) {
-            throw new GraphQlInputException(__('"id" is required'));
+            throw new GraphQlInputException(__('Argument "id" is required.'));
         }
 
         try {
             $entity = $this->repository->getById((int) $args['id']);
         } catch (NoSuchEntityException $e) {
-            throw new GraphQlNoSuchEntityException(__($e->getMessage()), $e);
+            throw new GraphQlNoSuchEntityException(__('No {entity} with ID %1.', [$args['id']]), $e);
         }
 
         return [
-            'id' => $entity->getId(),
+            'id' => $entity->getEntityId(),
             'name' => $entity->getName(),
+            'created_at' => $entity->getCreatedAt(),
+            'updated_at' => $entity->getUpdatedAt(),
         ];
     }
 }

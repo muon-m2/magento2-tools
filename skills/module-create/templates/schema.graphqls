@@ -7,14 +7,14 @@ type Query {
     {vendor_lower}{EntityName}(
         id: Int! @doc(description: "{EntityName} identifier")
     ): {EntityName}
-        @resolver(class: "{Vendor}\\{ModuleName}\\Model\\Resolver\\{EntityName}")
+        @resolver(class: "{Vendor}\\{ModuleName}\\Model\\Resolver\\Get{EntityName}")
         @doc(description: "Fetch a single {EntityName} by ID.")
 
     {vendor_lower}{EntityName}List(
         pageSize: Int = 20 @doc(description: "Page size")
         currentPage: Int = 1 @doc(description: "Current page")
     ): {EntityName}List
-        @resolver(class: "{Vendor}\\{ModuleName}\\Model\\Resolver\\{EntityName}List")
+        @resolver(class: "{Vendor}\\{ModuleName}\\Model\\Resolver\\List{EntityName}")
         @doc(description: "Fetch a paginated list of {EntityName}.")
 }
 

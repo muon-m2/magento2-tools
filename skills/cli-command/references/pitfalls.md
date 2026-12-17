@@ -2,15 +2,10 @@
 
 ## 1. Business logic in the command or cron class
 
-**Pitfall:** putting SQL queries, API calls, or complex transformations directly in
-`execute()` of the command or cron class.
+SQL, API calls or transformations in `execute()` cannot be tested without a Magento bootstrap.
 
-**Why it matters:** the class becomes untestable without a full Magento bootstrap; any
-logic change also requires a command-level integration test.
-
-**Fix:** move all business logic to a service class (`{ServiceName}`) that is injected
-via the constructor. The command/cron `execute()` only: reads input, calls the service,
-handles exceptions, and returns/outputs a result.
+**Fix:** inject a service (`{ServiceName}`). `execute()` only reads input, calls the service, handles
+exceptions and returns a result.
 
 ---
 
@@ -39,15 +34,10 @@ resolved area-specific data as parameters.
 
 ## 4. Non-idempotent cron jobs
 
-**Pitfall:** a cron job that inserts a new row on every run instead of upserting, or
-sends duplicate emails if the schedule fires twice (due to clock skew or a manual
-`cron:run`).
+**Pitfall:** a second run (clock skew, a manual `cron:run`) inserts the rows or sends the emails again.
 
-**Fix:** design the service method so that running it N times produces the same result as
-running it once. Common patterns:
-- Query for unprocessed records (status-flagged) and mark them processed.
-- Use `INSERT … ON DUPLICATE KEY UPDATE` / `replace()`.
-- Check a flag/sentinel before acting.
+**Fix:** running the service N times gives the result of one run: select unprocessed records by a status
+flag and mark them, or write with `INSERT … ON DUPLICATE KEY UPDATE`.
 
 ---
 

@@ -23,6 +23,9 @@
 #                                                <dir> is not writable
 #   m2_context_get <key>                         one top-level value from the context JSON
 #                                                ($CONTEXT_FILE, default .claude/.cache/context.json)
+#   m2_context_default <VAR> [<key>]             set VAR from that context key (default: VAR in lower
+#                                                case) unless VAR has a value. VAR is empty afterwards
+#                                                when there is no context, no python3 or no value
 #
 # Log line: "LEVEL: script: message", or "LEVEL: [run id] script: message" when M2_RUN_ID is set.
 # Sourcing changes no shell option, so a caller keeps its own `set` line. Works in bash 3.2.
@@ -122,4 +125,15 @@ except (OSError, ValueError, AttributeError):
 if value is not None:
     print(value if isinstance(value, str) else json.dumps(value))
 PY
+}
+
+# For a script that also works without the context. One that needs it calls m2_context_get.
+m2_context_default() {
+    local _key="${2:-}" _value=""
+    if [ -n "${!1:-}" ]; then return 0; fi
+    if [ -z "$_key" ]; then _key="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; fi
+    if [ -f "${CONTEXT_FILE:-.claude/.cache/context.json}" ] && command -v python3 >/dev/null 2>&1; then
+        _value="$(m2_context_get "$_key")" || _value=""
+    fi
+    printf -v "$1" '%s' "$_value"
 }

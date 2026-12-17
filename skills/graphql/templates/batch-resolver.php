@@ -49,8 +49,10 @@ class {Entity}BatchResolver implements BatchResolverInterface
         $byParent = [];
         foreach ($items as $item) {
             $byParent[$item->get{ParentIdAccessor}()][] = [
-                'id' => $item->getId(),
+                'id' => $item->getEntityId(),
                 'name' => $item->getName(),
+                'created_at' => $item->getCreatedAt(),
+                'updated_at' => $item->getUpdatedAt(),
             ];
         }
 

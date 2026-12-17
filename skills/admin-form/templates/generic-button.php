@@ -11,6 +11,9 @@ namespace {Vendor}\{Module}\Block\Adminhtml\{Entity}\Edit;
 
 use Magento\Backend\Block\Widget\Context;
 
+/**
+ * Shared base of the {Entity} edit form buttons.
+ */
 class GenericButton
 {
     /**

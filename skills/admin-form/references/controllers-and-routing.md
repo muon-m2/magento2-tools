@@ -22,9 +22,15 @@ through `'post' => true` (`admin-listing/templates/column-actions.php`). A GET r
 ## Save flow (resolves "Save saves empty rows")
 
 A standard UI form posts **flat** field data; `$this->getRequest()->getPostValue()` returns
-`['{entity}_id' => …, …fields]` — do **not** unwrap a `data`/`general` key. Normalise an empty id to
-`null` before `repository->save()` so a new record inserts. On `\Exception`, stash the post in the
+`['{entity}_id' => …, …fields]` — do **not** unwrap a `data`/`general` key. An empty id creates a new
+record, any other id only selects the record to load. On `\Exception`, stash the post in the
 data persistor and redirect to `*/*/edit` with `_current=true`. ([S4], [S7], [S16])
+
+**Every field of the form must be in `EDITABLE_FIELDS` of `Save.php`.** The controller copies only those
+keys to the entity. When you add a `<field>` to the form XML, add its name to the list, otherwise its
+value is dropped without an error. Never list the id, `created_at`, `updated_at` or a column that the form
+does not show, and never pass the whole post to `setData()`: the request could then write any column, and
+a loaded record would lose the columns that the form does not have.
 
 Save-and-Continue is just the `back` request param: when set, redirect to `*/*/edit` with the saved
 id; otherwise redirect to the listing (`*/*/`).

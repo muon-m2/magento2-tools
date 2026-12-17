@@ -29,16 +29,15 @@ tables; for very large tables, filter the collection by the request id instead.
 ## DataPersistor (resolves "New screen / failed save loses input")
 
 Inject `Magento\Framework\App\Request\DataPersistorInterface`. After a failed `Save`, the controller
-stashes the posted data under a key (`{vendor_lower}_{entity}`); `getData()` reads it back into a new
-empty item and clears it:
+stashes the posted data under a key (`{vendor_lower}_{module_lower}_{entity}`); `getData()` reads it back under the
+posted id and clears it:
 
 ```php
-$persisted = $this->dataPersistor->get('{vendor_lower}_{entity}');
+$persisted = $this->dataPersistor->get('{vendor_lower}_{module_lower}_{entity}');
 if (!empty($persisted)) {
-    $model = $this->collection->getNewEmptyItem();
-    $model->setData($persisted);
-    $this->loadedData[$model->getId()] = $model->getData();
-    $this->dataPersistor->clear('{vendor_lower}_{entity}');
+    $id = (int) ($persisted['{entity}_id'] ?? 0);
+    $this->loadedData[$id > 0 ? $id : ''] = $persisted;   // '' is the New screen: it has no id
+    $this->dataPersistor->clear('{vendor_lower}_{module_lower}_{entity}');
 }
 ```
 
