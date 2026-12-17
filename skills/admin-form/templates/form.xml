@@ -123,7 +123,6 @@
                 <dataType>text</dataType>
                 <label translate="true">Content</label>
                 <dataScope>content</dataScope>
-                <wysiwyg>true</wysiwyg>
             </settings>
             <formElements>
                 <wysiwyg>
