@@ -11,10 +11,10 @@ set -uo pipefail
 CONTEXT_FILE=".claude/.cache/context.json"
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json;print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')" 2>/dev/null || echo "")"
+    MAGENTO_CLI="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')" 2>/dev/null || echo "")"
 fi
 if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(python3 -c "import json;print(json.load(open('$CONTEXT_FILE')).get('runner') or '')" 2>/dev/null || echo "")"
+    RUNNER="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('runner') or '')" 2>/dev/null || echo "")"
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 RUNNER="${RUNNER:-}"

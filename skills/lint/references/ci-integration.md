@@ -27,7 +27,7 @@ OUTPUT_DIR=".docs/quality" \
 bash skills/lint/scripts/build-findings.sh > /dev/null
 
 JSON=".docs/quality/quality-module-$(date -u +%Y-%m-%d).json"
-python3 - "$JSON" <<'PY'
+python3 -I - "$JSON" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
 sev = d.get('summary', {}).get('bySeverity', {})

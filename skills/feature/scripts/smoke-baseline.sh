@@ -163,7 +163,7 @@ EOF
 
 # --- manifest sections: every log file + every existing report file ---
 if command -v python3 >/dev/null 2>&1; then
-  python3 - "${OUT}" "${ABS_LOG_ROOT}" "${ABS_REPORT_ROOT}" <<'PY'
+  python3 -I - "${OUT}" "${ABS_LOG_ROOT}" "${ABS_REPORT_ROOT}" <<'PY'
 import hashlib
 import os
 import sys

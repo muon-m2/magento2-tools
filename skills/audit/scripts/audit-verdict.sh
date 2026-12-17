@@ -16,7 +16,7 @@ OUTPUT_FILE="${1:?usage: audit-verdict.sh <output-json-file>}"
 META_FILE="${META_FILE:-}"
 [ -n "$META_FILE" ] && [ -f "$META_FILE" ] || exit 0
 
-META_FILE="$META_FILE" python3 - "$OUTPUT_FILE" <<'PY'
+META_FILE="$META_FILE" python3 -I - "$OUTPUT_FILE" <<'PY'
 import json, os, sys
 doc_path = sys.argv[1]
 with open(doc_path) as fh:

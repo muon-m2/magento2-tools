@@ -77,7 +77,7 @@ if [ "$PATCH_STATUS" != "0" ] && [ -x "${MAGENTO_ROOT}/vendor/bin/patch-status" 
     fi
     _ps_cmd+=(vendor/bin/patch-status --format json)
     (cd "$MAGENTO_ROOT" && timeout 120 "${_ps_cmd[@]}") > "$_ps_raw" 2>/dev/null || true
-    if python3 -c "
+    if python3 -I -c "
 import json, sys
 try:
     d = json.load(open(sys.argv[1]))
@@ -99,7 +99,7 @@ COMPOSER_LOCK="$COMPOSER_LOCK" \
 PATCH_STATUS_FILE="$PATCH_STATUS_FILE" \
 ADV_SCOPE="${SCOPE:-module}" \
 ADV_TARGET_PATH="${TARGET_PATH:-}" \
-python3 <<'PY'
+python3 -I <<'PY'
 import json
 import os
 import sys

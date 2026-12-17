@@ -20,7 +20,7 @@ command -v python3 >/dev/null 2>&1 || {
     exit 2
 }
 
-python3 - "$JSON_FILE" "$TRIAGE_PLAN_SECTIONS" <<'PY'
+python3 -I - "$JSON_FILE" "$TRIAGE_PLAN_SECTIONS" <<'PY'
 import json
 import sys
 

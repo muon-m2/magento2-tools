@@ -15,7 +15,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 DOC="skills/context/references/skill-versioning.md"
 MODE="${1:-write}"
 
-python3 - "$DOC" "$MODE" <<'PY'
+python3 -I - "$DOC" "$MODE" <<'PY'
 import os
 import re
 import sys

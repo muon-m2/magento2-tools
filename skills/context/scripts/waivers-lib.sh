@@ -30,7 +30,7 @@ waivers_load() {
         WAIVER_REASON["$fp"]="$reason"
         WAIVER_AUTHOR["$fp"]="$author"
         WAIVER_EXPIRES["$fp"]="$expires"
-    done < <(python3 - "$path" <<'PY'
+    done < <(python3 -I - "$path" <<'PY'
 import sys
 # Deliberately a minimal line parser: the waivers file is a fixed, flat shape and
 # PyYAML is not a dependency of this repo.

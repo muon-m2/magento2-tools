@@ -74,7 +74,7 @@ CONTEXT_FILE="$CONTEXT_FILE" \
 SKIPPED_FILE="$SKIPPED_FILE" \
 TOOLS_FILE="$TOOLS_FILE" \
 OUTPUT_FILE="$OUTPUT_FILE" \
-python3 <<'PY' | tee "$OUTPUT_FILE"
+python3 -I <<'PY' | tee "$OUTPUT_FILE"
 import hashlib
 import json
 import os

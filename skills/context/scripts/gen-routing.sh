@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 MODE="${1:-write}"
 
-python3 - "$MODE" <<'PY'
+python3 -I - "$MODE" <<'PY'
 import os
 import re
 import sys

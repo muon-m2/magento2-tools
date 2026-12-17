@@ -122,7 +122,7 @@ if [ "${#WAIVER_VERDICT[@]}" -gt 0 ]; then
 fi
 # The (fp, status, verdict, reason, author, expires) 6-tuples travel via argv, not stdin —
 # the heredoc that carries the program already owns stdin.
-python3 - ${_wargs[@]+"${_wargs[@]}"} > "$WAIVERS_JSON" <<'PY'
+python3 -I - ${_wargs[@]+"${_wargs[@]}"} > "$WAIVERS_JSON" <<'PY'
 import json
 import sys
 
@@ -151,7 +151,7 @@ INCLUDE_OWNERS="$INCLUDE_OWNERS" EXCLUDE_OWNERS="$EXCLUDE_OWNERS" \
 PLAN_FINDINGS="$PLAN_FINDINGS" PLAN_SECTIONS="$PLAN_SECTIONS" \
 SKIPPED_FILE="$SKIPPED_FILE" SCANNER_ERRORS_FILE="$SCANNER_ERRORS_FILE" \
 TOOLS_FILE="$TOOLS_FILE" FINGERPRINTS="$FINGERPRINTS" \
-python3 <<'PY'
+python3 -I <<'PY'
 import glob
 import json
 import os
@@ -574,7 +574,7 @@ while IFS= read -r _s; do
     [ -n "$_s" ] && _stale+=("$_s")
 done < <(waivers_stale ${_fps[@]+"${_fps[@]}"})
 
-python3 - "$PLAN_SECTIONS" ${_stale[@]+"${_stale[@]}"} <<'PY'
+python3 -I - "$PLAN_SECTIONS" ${_stale[@]+"${_stale[@]}"} <<'PY'
 import json
 import sys
 

@@ -38,7 +38,7 @@ fi
 
 OBSOLETE="${LOCALE%.csv}.obsolete.csv"
 
-FRESH="$FRESH" LOCALE="$LOCALE" OBSOLETE="$OBSOLETE" python3 <<'PY'
+FRESH="$FRESH" LOCALE="$LOCALE" OBSOLETE="$OBSOLETE" python3 -I <<'PY'
 import csv
 import io
 import os

@@ -13,7 +13,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
-python3 - "$MODULE_PATH" <<'PY'
+python3 -I - "$MODULE_PATH" <<'PY'
 import json
 import os
 import re

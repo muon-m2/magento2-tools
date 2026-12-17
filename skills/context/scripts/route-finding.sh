@@ -40,7 +40,7 @@ if [ -z "$SKILL" ] || [ -z "$CATEGORY" ]; then
 fi
 
 MATRIX="$MATRIX" SKILL="$SKILL" CATEGORY="$CATEGORY" SUBCATEGORY="$SUBCATEGORY" \
-SEVERITY="$SEVERITY" FILE="$FILE" BREEZE="$BREEZE" python3 <<'PY'
+SEVERITY="$SEVERITY" FILE="$FILE" BREEZE="$BREEZE" python3 -I <<'PY'
 import fnmatch
 import os
 import re

@@ -142,7 +142,7 @@ MAGENTO_ROOT=""
 if [[ -n "${M2_MAGENTO_ROOT:-}" ]]; then
     MAGENTO_ROOT="$M2_MAGENTO_ROOT"
 elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_ROOT=$(python3 -c "import json; print(json.load(open('.claude/m2.json')).get('magento_root',''))" 2>/dev/null || echo "")
+    MAGENTO_ROOT=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('magento_root',''))" 2>/dev/null || echo "")
 fi
 if [[ -z "$MAGENTO_ROOT" ]]; then
     if [[ -f "bin/magento" || -d "app/code" ]]; then
@@ -169,7 +169,7 @@ MODULE_DIR="${MAGENTO_ROOT}/app/code"
 EXECUTION_MODE=""
 EXECUTION_MODE_SRC=""
 if [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-    raw_mode=$(python3 -c "
+    raw_mode=$(python3 -I -c "
 import json
 try:
     v = json.load(open('.claude/m2.json')).get('execution_mode')
@@ -303,7 +303,7 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
         container="$M2_PHP_CONTAINER"
         container_src="M2_PHP_CONTAINER env"
     elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-        container=$(python3 -c "import json; print(json.load(open('.claude/m2.json')).get('php_container',''))" 2>/dev/null || echo "")
+        container=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('php_container',''))" 2>/dev/null || echo "")
         [[ -n "$container" ]] && container_src=".claude/m2.json"
     fi
     # Drop a configured-but-not-running container so the patterns can try.

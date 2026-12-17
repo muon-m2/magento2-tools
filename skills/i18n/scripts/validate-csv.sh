@@ -16,7 +16,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 3
 fi
 
-python3 - "$CSV" <<'PY'
+python3 -I - "$CSV" <<'PY'
 import csv
 import json
 import os

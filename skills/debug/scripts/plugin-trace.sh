@@ -43,7 +43,7 @@ fi
 # module_dir) wins so unusual layouts aren't silently dropped (find errors are swallowed).
 CONTEXT_FILE=".claude/.cache/context.json"
 if [ -z "$MODULE_ROOT" ] && [ -f "$CONTEXT_FILE" ]; then
-    MODULE_ROOT="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
+    MODULE_ROOT="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
 fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
@@ -61,7 +61,7 @@ find_xml() {
 
 if [ "$MODE" = "event" ]; then
     FILES="$(find "${ROOTS[@]}" -type f -name 'events.xml' 2>/dev/null || true)"
-    MODE="$MODE" TARGET="$TARGET" FILES="$FILES" python3 <<'PY'
+    MODE="$MODE" TARGET="$TARGET" FILES="$FILES" python3 -I <<'PY'
 import json, os, xml.etree.ElementTree as ET
 target = os.environ['TARGET']
 files = os.environ['FILES'].splitlines()
@@ -89,7 +89,7 @@ elif [ "$MODE" = "method" ]; then
     CLASS="${TARGET%::*}"
     METHOD="${TARGET#*::}"
     FILES="$(find "${ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
-    CLASS="$CLASS" METHOD="$METHOD" FILES="$FILES" python3 <<'PY'
+    CLASS="$CLASS" METHOD="$METHOD" FILES="$FILES" python3 -I <<'PY'
 import json, os, xml.etree.ElementTree as ET
 class_target = os.environ['CLASS'].lstrip('\\')
 method = os.environ['METHOD']
@@ -123,7 +123,7 @@ print(json.dumps({'class': class_target, 'method': method, 'plugins': plugins}, 
 PY
 elif [ "$MODE" = "class" ]; then
     FILES="$(find "${ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
-    TARGET="$TARGET" FILES="$FILES" python3 <<'PY'
+    TARGET="$TARGET" FILES="$FILES" python3 -I <<'PY'
 import json, os, xml.etree.ElementTree as ET
 target = os.environ['TARGET'].lstrip('\\')
 files = os.environ['FILES'].splitlines()

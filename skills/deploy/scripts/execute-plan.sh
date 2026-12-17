@@ -28,7 +28,7 @@ now_ms() {
     if [[ "$t" =~ ^[0-9]+$ ]]; then
         printf '%s' "$t"
     elif command -v python3 >/dev/null 2>&1; then
-        python3 -c 'import time; print(int(time.time()*1000))'
+        python3 -I -c 'import time; print(int(time.time()*1000))'
     else
         printf '%s000' "$(date +%s)"
     fi
