@@ -9,7 +9,9 @@
 #   2. Try trufflehog (alternative).
 #   3. Fall back to regex pack from references/secret-patterns.md.
 #
-# Output: JSON array of finding objects per the shared findings schema.
+# Output: JSON array of finding objects per the shared findings schema. What was left out is named on
+#   stderr: links, and in step 3 also vendor/, node_modules/ and the generated directories of a Magento
+#   root: var/, generated/, pub/static/. Directories of these names inside a module are scanned.
 #
 # Exits: 0 ok, findings included; 1 the last scanner failed; 2 the scan did not run: no such path,
 #   or no python3.
@@ -81,6 +83,18 @@ print(json.dumps(data, indent=2))
 ' "$SCAN_PATH"
 }
 
+SCAN_LIB="${SCRIPT_DIR}/../../context/scripts/lib"
+
+# gitleaks and trufflehog do not follow links, and say nothing about it.
+_name_links() {
+    python3 -I -B -c '
+import sys
+sys.path.insert(0, sys.argv[1])
+import scan_walk
+scan_walk.name_links(sys.argv[2], "secret-scan")
+' "$SCAN_LIB" "$SCAN_PATH"
+}
+
 if command -v gitleaks >/dev/null 2>&1; then
     # gitleaks writes its JSON to the --report-path file, NOT to stdout. The old pipe read
     # stdout (which carries only a human summary), so json.load() got nothing and every run
@@ -122,6 +136,7 @@ print(json.dumps(out, indent=2))
 ' "$GL_REPORT" | _downgrade_test_hits
         rc=$?
         rm -f "$GL_REPORT" "$GL_ERR"
+        _name_links
         exit "$rc"
     fi
     # gitleaks errored — do NOT exit 0 with empty results. Surface it and fall through to the
@@ -163,6 +178,7 @@ print(json.dumps(out, indent=2))
 ' < "$TH_OUT" | _downgrade_test_hits
         rc=$?
         rm -f "$TH_OUT" "$TH_ERR"
+        _name_links
         exit "$rc"
     fi
     m2_warn "trufflehog failed (exit ${th_rc}): $(tail -c 300 "$TH_ERR" | tr -d '\n') — falling back"
@@ -170,7 +186,7 @@ print(json.dumps(out, indent=2))
 fi
 
 # Regex fallback
-python3 -I - "$SCAN_PATH" <<'PY' | _downgrade_test_hits
+python3 -I -B - "$SCAN_PATH" "$SCAN_LIB" <<'PY' | _downgrade_test_hits
 import json
 import os
 import re
@@ -230,18 +246,21 @@ def _is_placeholder(match_bytes, line_bytes):
     return any(marker in blob for marker in PLACEHOLDER_MARKERS)
 
 
-EXCLUDE_DIRS = {'vendor', 'node_modules', 'var', 'generated', 'pub/static'}
+sys.path.insert(0, sys.argv[2])
+import scan_walk  # noqa: E402
 
+unread = []
 out = []
 fid = 1
-for root, dirs, files in os.walk(path):
-    dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS]
+one_file = [(os.path.dirname(path), [os.path.basename(path)])]
+for root, files in scan_walk.walk(path, 'secret-scan') if os.path.isdir(path) else one_file:
     for name in files:
         full = os.path.join(root, name)
         try:
             with open(full, 'rb') as fh:
                 content = fh.read()
-        except Exception:
+        except OSError:
+            unread.append(full)
             continue
         for pname, sev, pat in PATTERNS:
             for m in pat.finditer(content):
@@ -261,5 +280,6 @@ for root, dirs, files in os.walk(path):
                 })
                 fid += 1
 
+scan_walk.say('WARN', 'secret-scan', 'NOT scanned, no access', unread)
 print(json.dumps(out, indent=2))
 PY

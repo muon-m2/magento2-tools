@@ -105,7 +105,7 @@ while IFS= read -r -d '' file; do
     cat "$tmp" > "$file"
     rm -f "$tmp"
     stamped=$((stamped + 1))
-done < <(find "$module_path" -type f -name '*.php' -print0)
+done < <(find "$module_path/" -type f -name '*.php' -print0)
 
 if [[ $check -eq 1 ]]; then
     [[ $stamped -eq 0 ]] || exit 1
