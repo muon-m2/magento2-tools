@@ -7,8 +7,8 @@ It changes nothing, also not the context cache. Only `--baseline` writes a file.
 
 | Section | Answers |
 |---------|---------|
-| Project and runner | Which PHP is used and why, whether it answers, whether there is a Magento CLI |
-| Tools | Where each tool is: host, container or `vendor/bin`. For a missing one the reason, the effect and what to do |
+| Project and runner | Which PHP is used and why, whether it answers, whether there is a Magento CLI. For a recognised stack: whether it runs and how to start it, which paths the container shares with the host, a `Docker user:` that the container does not have, and an `app/code` that you cannot write to (`stack.readonly`) |
+| Tools | Where each tool is: host, container or `vendor/bin`. For a missing one the reason, the effect and what to do. PHP on the host is not needed when a container runs PHP; `tool.php` is a problem only when nothing runs it |
 | Context cache | Age, which input changed since, and values that are wrong although no input changed |
 | Project settings | `.claude/m2.json`, rules, templates, theme files, waivers: valid, and used at all |
 | Hooks | Both hooks get sample input in a temporary folder. Whether Claude Code has loaded them shows `/hooks` |

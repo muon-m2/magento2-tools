@@ -64,7 +64,7 @@ Critical/High findings introduced by the fix: 0 (else: list and resolution).
 ## Verification Steps
 
 1. Apply patch (commits listed below).
-2. Run `{ctx.runner} vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/{...}Test.php`.
+2. Run `{ctx.runner} vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist {test path as the runner sees it}`, from the project root. Behind a container runner: `app/code/{Vendor}/{Module}/Test/Unit/{...}Test.php`. With bare PHP every path starts with `{ctx.magento_root}/`.
 3. Re-run the reproduction recipe — confirm success.
 
 ## Commits

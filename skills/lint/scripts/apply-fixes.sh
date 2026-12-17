@@ -6,10 +6,12 @@
 # run-analysis.sh) that the developer applies manually after review.
 #
 # Inputs (env vars):
-#   TARGET_PATH    Path to fix (required)
-#   RUNNER         Runner prefix, e.g. "docker compose exec -T php" (default: "")
-#   PHPCBF         Path to phpcbf binary (default: auto-resolved)
-#   PHP_CS_FIXER   Path to php-cs-fixer binary (default: auto-resolved)
+#   TARGET_PATH    Path to fix, as the host spells it: {ctx.magento_root}/app/code/… (required). Behind a
+#                  container runner the fixers get it without the Magento root, see
+#                  context/references/stack-profile.md
+#   RUNNER         Runner prefix, {ctx.runner} (default: the runner of the context, else the host's PHP). Run from the project root.
+#   PHPCBF         Path to phpcbf binary as the runner sees it (default: vendor/bin, looked up behind the runner)
+#   PHP_CS_FIXER   Path to php-cs-fixer binary, the same
 #   DRY_RUN        "1" to skip actual fixes (default: 0)
 #
 # Output:
@@ -18,7 +20,8 @@
 #
 # Exits: 0 ok, also when violations remain or a fixer reported an error (a WARN line says so);
 #        2 nothing was changed: TARGET_PATH is missing, is inside a vendor/ directory (also through .. or
-#        a link), or contains a link to one; or no python3.
+#        a link), or contains a link to one; no python3; or the container does not share the target and
+#        it could not be copied there.
 
 set -uo pipefail
 
@@ -30,46 +33,41 @@ m2_handle_help "$@"
 m2_require TARGET_PATH
 command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: nothing was fixed"
 
-RUNNER="${RUNNER:-}"
+# No RUNNER given: take the one of the context, so that a direct call does not fall to the host.
+m2_context_default RUNNER
 PHPCBF="${PHPCBF:-}"
 PHP_CS_FIXER="${PHP_CS_FIXER:-}"
 DRY_RUN="${DRY_RUN:-0}"
 
 # shellcheck source=exclude-lib.sh
 source "${SCRIPT_DIR}/exclude-lib.sh"
+# shellcheck source=runner-lib.sh
+source "${SCRIPT_DIR}/runner-lib.sh"
+
+# The target and the tools as they are where the fixers run: behind the runner, else on the host.
+if ! lint_runner_view "$TARGET_PATH" "$RUNNER" phpcs phpcbf php-cs-fixer; then
+    m2_warn "the runner did not answer (${RUNNER}): no fixer was found, so nothing was fixed. Is the stack up?"
+fi
+RUN_TARGET="$LINT_RUN_TARGET"
 
 # Never touch these directories — anchored at the target, as the tools will see it. Free-floating
 # `*/var/*`-style globs matched a container's /var/www install root, so phpcbf fixed nothing and the
 # before/after counts both read 0. See exclude-lib.sh.
-EXCLUDE_PATTERN="$(lint_exclude_pattern "$TARGET_PATH" "$RUNNER")"
+EXCLUDE_PATTERN="$(lint_exclude_pattern "$RUN_TARGET" "$RUNNER")"
 
-# Resolve a tool path: prefer env override, then vendor/bin probe.
-_resolve_tool() {
-    local env_val="$1" bin_name="$2"
-    if [ -n "$env_val" ]; then
-        printf '%s' "$env_val"
-        return
-    fi
-    for candidate in "vendor/bin/${bin_name}" "src/vendor/bin/${bin_name}"; do
-        if [ -x "$candidate" ]; then
-            printf '%s' "$candidate"
-            return
-        fi
-    done
-}
-
-PHPCBF_BIN="$(_resolve_tool "$PHPCBF" phpcbf)"
-PHP_CS_FIXER_BIN="$(_resolve_tool "$PHP_CS_FIXER" php-cs-fixer)"
+PHPCS_BIN="$(lint_tool "" phpcs)"
+PHPCBF_BIN="$(lint_tool "$PHPCBF" phpcbf)"
+PHP_CS_FIXER_BIN="$(lint_tool "$PHP_CS_FIXER" php-cs-fixer)"
 
 # Safety guard: nothing below a directory named vendor is ever changed. The path as it was given, the place
 # it really points to, and the place a container sees all count. Prints the nested vendor/ directories,
 # relative to the target: the fixers leave them out.
 TARGET_ANCHOR="${EXCLUDE_PATTERN%%/vendor/\**}"
-NESTED_VENDOR="$(python3 -I - "$TARGET_PATH" "$TARGET_ANCHOR" <<'PY'
+NESTED_VENDOR="$(python3 -I - "$TARGET_PATH" "$TARGET_ANCHOR" "$RUN_TARGET" <<'PY'
 import os
 import sys
 
-target, anchor = sys.argv[1:3]
+target, anchor, run_target = sys.argv[1:4]
 
 
 def below_vendor(path):
@@ -81,7 +79,7 @@ def refuse(text):
     sys.exit(2)
 
 
-for place in (target, os.path.realpath(target), anchor):
+for place in (target, os.path.realpath(target), anchor, run_target):
     if below_vendor(place):
         refuse(f'{target}: it is below a vendor/ directory' + (f' ({place})' if place != target else ''))
 for directory, dirs, files in os.walk(target):
@@ -119,9 +117,8 @@ progress() {
 count_phpcs_violations() {
     local target="$1" out_file="$2"
     local count="" raw
-    if [ -n "$PHPCBF_BIN" ] || [ -x "vendor/bin/phpcs" ]; then
-        local phpcs_bin
-        phpcs_bin="$(_resolve_tool "" phpcs)"
+    if [ -n "$PHPCBF_BIN" ] || [ -n "$PHPCS_BIN" ]; then
+        local phpcs_bin="$PHPCS_BIN"
         if [ -n "$phpcs_bin" ]; then
             local run_cmd=()
             if [ -n "$RUNNER" ]; then
@@ -145,7 +142,7 @@ print(int(t["errors"]) + int(t["warnings"]))' 2>/dev/null <<< "$raw")"
     printf '%s' "${count:-null}" > "$out_file"
 }
 
-count_phpcs_violations "$TARGET_PATH" "$BEFORE_FILE"
+count_phpcs_violations "$RUN_TARGET" "$BEFORE_FILE"
 BEFORE_COUNT="$(cat "$BEFORE_FILE")"
 
 # ---------------------------------------------------------------------------
@@ -164,7 +161,7 @@ run_phpcbf() {
         run_cmd=($RUNNER)
     fi
     run_cmd+=("$PHPCBF_BIN" --standard=Magento2
-        "--ignore=${EXCLUDE_PATTERN}" "$TARGET_PATH")
+        "--ignore=${EXCLUDE_PATTERN}" "$RUN_TARGET")
 
     if [ "$DRY_RUN" = "1" ]; then
         progress "[dry-run] would run: ${run_cmd[*]}"
@@ -173,7 +170,7 @@ run_phpcbf() {
 
     progress "running phpcbf..."
     # phpcbf exits 1 when it fixes something — that is the success case; exit 2 = error.
-    "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 || {
+    "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 </dev/null || {
         local rc=$?
         if [ "$rc" -ge 2 ]; then
             m2_warn "phpcbf exited with error code $rc"
@@ -197,13 +194,13 @@ run_php_cs_fixer() {
         run_cmd=($RUNNER)
     fi
 
-    # Use project config if present; otherwise apply safe rules only.
-    if [ -f ".php-cs-fixer.dist.php" ] || [ -f ".php-cs-fixer.php" ]; then
-        run_cmd+=("$PHP_CS_FIXER_BIN" fix --diff --using-cache=no "$TARGET_PATH")
+    # Use project config if present where the fixer runs; otherwise apply safe rules only.
+    if lint_first_file "$RUNNER" ".php-cs-fixer.dist.php" ".php-cs-fixer.php" >/dev/null; then
+        run_cmd+=("$PHP_CS_FIXER_BIN" fix --diff --using-cache=no "$RUN_TARGET")
     else
         run_cmd+=("$PHP_CS_FIXER_BIN" fix --diff --using-cache=no
             "--rules=@PSR12,no_unused_imports,ordered_imports,trailing_comma_in_multiline,single_quote,no_extra_blank_lines"
-            "$TARGET_PATH")
+            "$RUN_TARGET")
     fi
 
     if [ "$DRY_RUN" = "1" ]; then
@@ -212,7 +209,7 @@ run_php_cs_fixer() {
     fi
 
     progress "running php-cs-fixer..."
-    "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 || {
+    "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 </dev/null || {
         local rc=$?
         # php-cs-fixer exits 8 when it fixed something; 0 = nothing to fix; others = error.
         if [ "$rc" -ne 0 ] && [ "$rc" -ne 8 ]; then
@@ -221,11 +218,23 @@ run_php_cs_fixer() {
     }
 }
 
+# A target that the container does not share: the fixers must work on the host's files, not on an
+# older copy in the container. Does nothing for a shared path or without a stack profile.
+if [ "$DRY_RUN" != "1" ] && { [ -n "$PHPCBF_BIN" ] || [ -n "$PHP_CS_FIXER_BIN" ]; }; then
+    m2_stack_push "$TARGET_PATH" \
+        || m2_usage_error "${TARGET_PATH} is not shared with the container and could not be copied into it: nothing was fixed"
+fi
+
 run_phpcbf
 run_php_cs_fixer
 
 # Count violations after fixing.
-count_phpcs_violations "$TARGET_PATH" "$AFTER_FILE"
+# A target that the container does not share: bring the fixed files back to the host.
+if [ "$DRY_RUN" != "1" ] && { [ -n "$PHPCBF_BIN" ] || [ -n "$PHP_CS_FIXER_BIN" ]; }; then
+    m2_stack_pull "$TARGET_PATH" || m2_warn "the fixed files of ${TARGET_PATH} are in the container only"
+fi
+
+count_phpcs_violations "$RUN_TARGET" "$AFTER_FILE"
 AFTER_COUNT="$(cat "$AFTER_FILE")"
 
 RESOLVED=null

@@ -12,6 +12,18 @@ skeletons are starting points; rename the class to match the module's convention
 than forcing a `RegressionTest` suffix. All paths are rooted at
 `{ctx.magento_root}/app/code/{Vendor}/{Module}/`.
 
+**Running the test.** Write the file with that host path. Run it from the project root, with the path as
+the runner sees it:
+
+```bash
+{ctx.runner} vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist app/code/{Vendor}/{Module}/Test/Unit/{...}Test.php
+```
+
+A container runner works in the Magento root, so the path has no `{ctx.magento_root}/`. Only with bare
+PHP and a Magento root other than `.` does every path start with `{ctx.magento_root}/`, the tool and the
+config included. Suites other than unit, and a config file that is missing:
+`test-generate/references/running-tests.md`.
+
 ## Class: Plugin / Interceptor Bug
 
 Test the plugin in isolation. Mock the target object and assert plugin behaviour.

@@ -280,6 +280,14 @@ or commit a per-project `.claude/m2.json`:
 A configured container that is not running falls through to detection by name, which takes
 only a container that belongs to this project. Changing any override busts the resolver cache automatically.
 
+**docker-magento needs none of this.** A [markshust/docker-magento](https://github.com/markshust/docker-magento)
+project is recognised from its files (`bin/clinotty` and a `markoshust/magento-*` image in `compose.yaml`). The
+runner is `bin/clinotty`, the Magento root is `src`, files outside the paths that the container shares with the host
+are copied with `bin/copytocontainer` and `bin/copyfromcontainer`, and coverage runs in the `phpfpm-xdebug` service.
+The containers must run: when they are stopped, the plugin says `bin/start` and does not use PHP on the host.
+What `doctor` shows, the overrides and the limits:
+[docs/configuration.md](docs/configuration.md#docker-magento-nothing-to-configure).
+
 ## Layout
 
 ```

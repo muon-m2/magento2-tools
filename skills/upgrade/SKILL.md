@@ -1,6 +1,6 @@
 ---
 name: upgrade
-version: 1.3.1
+version: 1.3.2
 description: >-
   Make a Magento 2 module work with a newer Magento, PHP or framework version: scan for
   deprecations and BC breaks, patch, test, report. Use to bump Magento or PHP support, update
@@ -24,6 +24,9 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
   it in `UPGRADE.md` so the consumer knows.
 - **Per-task commits.** Each Rector rule run, each manual edit, each BC-break note is its
   own commit. Reverting one shouldn't lose others.
+- **Paths behind the runner.** Run `{ctx.runner}` from the project root. A container runner works in the Magento
+  root: give it `app/code/{Vendor}/{Module}`, not `{ctx.magento_root}/app/code/…`, and ask it, not the host, whether a
+  tool or a config is there. All rules: `context/references/stack-profile.md`.
 - **Test before declare-done.** A passing test suite is the gate to Phase 7.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
 - **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section

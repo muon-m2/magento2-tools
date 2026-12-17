@@ -45,10 +45,13 @@ and the block renders the title through the template in the `frontend` area. It 
 `setUp()` guard that skips — with the exact reason — when the integration framework is not
 loaded; keep the guard. On Magento < 2.4.5 replace `#[AppArea('frontend')]` with the
 `@magentoAppArea frontend` annotation. Run it with
-`{ctx.runner} vendor/bin/phpunit -c dev/tests/integration/phpunit.xml {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration`;
-when `{ctx.magento_cli}` is null or `dev/tests/integration/etc/install-config-mysql.php` is
-absent, the test cannot run — say so in the report (the tiered fallback in
-`context/references/tdd-discipline.md`), never call it passed.
+`{ctx.runner} vendor/bin/phpunit -c dev/tests/integration/phpunit.xml app/code/{Vendor}/{Module}/Test/Integration`
+(`phpunit.xml.dist` when the project has no own config). The path has no root prefix: the command
+works in the Magento root. When `{ctx.magento_cli}` is null, or
+`{ctx.runner} test -e dev/tests/integration/etc/install-config-mysql.php` fails, the test cannot
+run — say so in the report (the tiered fallback in `context/references/tdd-discipline.md`), never
+call it passed. Ask the runner, not the host: a container may hold `dev/tests/` that the host has
+not. How that file gets there: `test-generate/references/running-tests.md`, "A config file is missing".
 
 **3B — Generate implementation (GREEN).** Replace the throwing bodies in
 `Block/Widget/{WidgetName}.php` with the real ones from the template and write the

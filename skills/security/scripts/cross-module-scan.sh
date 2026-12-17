@@ -4,7 +4,7 @@
 # Output: JSON array of finding objects.
 #
 # Usage: cross-module-scan.sh [<module-dir>]
-#   <module-dir>  default: app/code or src/app/code.
+#   <module-dir>  default: {magento_root of the context}/app/code, else app/code or src/app/code.
 #
 # Exits: 0 ok, findings included; 2 the scan did not run: not a directory, or no python3.
 
@@ -15,7 +15,15 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
-MODULE_DIR="${1:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+if [ -n "${1:-}" ]; then
+    MODULE_DIR="$1"
+elif [ -n "$CTX_ROOT" ]; then
+    MODULE_DIR="${CTX_ROOT%/}/app/code"; MODULE_DIR="${MODULE_DIR#./}"
+else
+    MODULE_DIR="$([[ -d app/code ]] && echo app/code || echo src/app/code)"
+fi
 [ -d "$MODULE_DIR" ] || m2_usage_error "no directory at ${MODULE_DIR}: the cross-module scan did NOT run"
 command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the cross-module scan did NOT run"
 

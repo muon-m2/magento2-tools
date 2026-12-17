@@ -1,6 +1,6 @@
 ---
 name: widget
-version: 1.1.0
+version: 1.1.1
 description: >-
   Add a Magento 2 CMS widget (etc/widget.xml, block with parameters, template, tests) to an
   existing module. Use for 'add a widget', or to insert X from Content > Widgets, the WYSIWYG

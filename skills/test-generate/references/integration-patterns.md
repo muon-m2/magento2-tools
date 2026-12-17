@@ -180,8 +180,12 @@ public function testDataPatchApplies(): void
 ## Running Integration Tests
 
 ```bash
-{ctx.runner} vendor/bin/phpunit -c dev/tests/integration/phpunit.xml {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration
+{ctx.runner} vendor/bin/phpunit -c dev/tests/integration/phpunit.xml app/code/{Vendor}/{Module}/Test/Integration
 ```
 
-The `phpunit.xml` for integration is at `dev/tests/integration/phpunit.xml` — different
-config from `dev/tests/unit/phpunit.xml`. Use the right one.
+The config for integration is `dev/tests/integration/phpunit.xml`, or `phpunit.xml.dist` there when the project has
+no own one. It is not the config of the unit tests. The suite also needs
+`dev/tests/integration/etc/install-config-mysql.php`.
+
+Before the first run read `references/running-tests.md`: why the path has no root prefix, how to check that the
+config is there, and how a config file reaches a container.

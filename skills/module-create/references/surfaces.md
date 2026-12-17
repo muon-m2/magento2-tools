@@ -380,11 +380,11 @@ Auto-included when `admin_ui` or `frontend_ui` surface is declared.
 After implementing user-facing strings, regenerate:
 
 ```bash
-docker compose exec -u magento php bin/magento i18n:collect-phrases \
-  app/code/{Vendor}/{ModuleName}/ -o app/code/{Vendor}/{ModuleName}/i18n/en_US.csv
+bash ${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/extract.sh {module_path} {module_path}/i18n/en_US.csv
 ```
 
-Review the output — `i18n:collect-phrases` overwrites the file; check for regressions.
+Run it from the project root, with the module's path on the host. It uses `{ctx.magento_cli} i18n:collect-phrases`
+when there is one and gives it the right path. Review the output: the file is overwritten; check for regressions.
 
 ---
 

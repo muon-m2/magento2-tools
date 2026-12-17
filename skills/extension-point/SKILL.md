@@ -1,6 +1,6 @@
 ---
 name: extension-point
-version: 1.2.0
+version: 1.2.1
 description: >-
   Change an *existing* Magento 2 class without editing it: a plugin (before/after/around
   interceptor), an observer, or a preference. Use to intercept a core or third-party method, react
@@ -89,6 +89,10 @@ import, so that PHPCS `Magento2` (ReferenceUsedNamesOnly) is satisfied. The FQCN
 
 Read the one for the mechanism: `references/plugin-types.md`, `references/observer-events.md`, or
 `references/preference-vs-plugin.md` (also when the choice is open). `references/area-scoping.md` when the area is not clear.
+
+Check the target method in the code the store runs. With a stack profile in the context, `vendor/` may be only in the
+container, or old on the host: read the class with `{ctx.runner} cat vendor/<package>/<file>`
+(`context/references/stack-profile.md`).
 
 ### Phase 2 — Plan (APPROVAL GATE)
 

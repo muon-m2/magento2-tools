@@ -2,12 +2,36 @@
 
 The `xdebug` mode verifies Xdebug configuration and surfaces common issues.
 
+## Where Xdebug runs
+
+`{xdebug}` below is `{ctx.stack_profile.xdebug_runner}` when the context has one, else `{ctx.runner}`.
+Run it from the project root.
+
+A stack with an `xdebug_runner` keeps Xdebug in a service of its own (`{ctx.stack_profile.xdebug_service}`):
+
+- The PHP service behind `{ctx.runner}` has **no** Xdebug, by design. An empty
+  `{ctx.runner} php -m | grep -i xdebug` is not a fault there. Do not install it into that service.
+- A web request reaches the Xdebug service only when it carries the `XDEBUG_SESSION` cookie. The web
+  server routes on that cookie, and on its value: the docker-magento web server sends only
+  `XDEBUG_SESSION=PHPSTORM` there. Set it with a browser extension (Xdebug helper, IDE key `PHPSTORM`) or
+  `curl -b XDEBUG_SESSION=PHPSTORM …`. Another value, or no cookie: the request runs in plain PHP, at
+  full speed, and no breakpoint is hit. The rule is in the web server config (`map $cookie_XDEBUG_SESSION`).
+- A CLI command is debugged by running it through `{xdebug}`: `{xdebug} bin/magento …`,
+  `{xdebug} vendor/bin/phpunit …`. Without a listening IDE each such command prints
+  "Xdebug: [Step Debug] Could not connect to debugging client" and runs on: that is no error.
+- There is nothing to toggle. Do not look for an on/off script and do not restart containers.
+- Is the service up: `docker compose ps {ctx.stack_profile.xdebug_service}`. If it is down, ask the user to
+  start the stack (`{ctx.stack_profile.start}`).
+
+`xdebug_runner` is `null` on a stack that has a profile: the Compose file defines no Xdebug service.
+Say so; do not check `{ctx.runner}` instead.
+
 ## Checklist
 
 ### 1. Xdebug installed
 
 ```bash
-{ctx.runner} php -m | grep -i xdebug
+{xdebug} php -m | grep -i xdebug
 ```
 
 If empty: Xdebug is not loaded. Install via the project's image build (PECL or PHP-FPM
@@ -16,7 +40,7 @@ config). Do not edit `/etc/php/conf.d` ad-hoc.
 ### 2. Xdebug mode
 
 ```bash
-{ctx.runner} php -r 'echo ini_get("xdebug.mode");'
+{xdebug} php -r 'echo ini_get("xdebug.mode");'
 ```
 
 Common modes:
@@ -34,8 +58,8 @@ xdebug.mode=develop,debug
 ### 3. Client connection
 
 ```bash
-{ctx.runner} php -r 'echo ini_get("xdebug.client_host");'
-{ctx.runner} php -r 'echo ini_get("xdebug.client_port");'
+{xdebug} php -r 'echo ini_get("xdebug.client_host");'
+{xdebug} php -r 'echo ini_get("xdebug.client_port");'
 ```
 
 - `client_host`: usually `host.docker.internal` for Docker on Mac/Windows, or the host's
@@ -51,18 +75,24 @@ The IDE must listen on the configured port:
 
 ### 5. Path mapping
 
-The container and host file paths differ. Configure path mapping in the IDE:
+The container and host file paths differ. Map the Magento root, not the project root:
 
-- Container: `/var/www/html/src/app/code/Acme/Module`
-- Host: `~/projects/example/src/app/code/Acme/Module`
+- Container: the working directory of the runner. `{ctx.stack_profile.container_root}` when the context
+  has it, else ask: `{xdebug} pwd` (often `/var/www/html`).
+- Host: `{project root}/{ctx.magento_root}`.
 
-PhpStorm: Settings → Languages → PHP → Servers → add mapping.
+PhpStorm: Settings → PHP → Servers → add the mapping. The server name must match `PHP_IDE_CONFIG`
+(`serverName=…`) of the Xdebug service, when that is set.
+
+A path outside `{ctx.stack_profile.synced_paths}`, such as `vendor/`, is only in the container. The IDE
+cannot step into code it has no copy of: bring the one package over,
+`{ctx.stack_profile.sync_from} vendor/<vendor>/<package>`. Never copy all of `vendor/` without asking.
 
 ## Common Issues
 
 | Symptom                        | Likely cause                                      |
 |--------------------------------|---------------------------------------------------|
-| Breakpoint never hits          | `XDEBUG_TRIGGER` cookie/header not set on request |
+| Breakpoint never hits          | No `XDEBUG_SESSION` cookie or `XDEBUG_TRIGGER` on the request; or the command ran through `{ctx.runner}` on a stack with a separate Xdebug service |
 | "Cannot find source file"      | Path mapping wrong                                |
 | Connection refused             | IDE not listening; or wrong port                  |
 | Slow page when Xdebug on       | Use `xdebug.mode=off` when not debugging          |
@@ -70,7 +100,7 @@ PhpStorm: Settings → Languages → PHP → Servers → add mapping.
 
 ## Toggling Xdebug
 
-Some projects have a Makefile target:
+Only where Xdebug is in the PHP service itself (no `xdebug_runner`). Some projects have a Makefile target:
 
 ```bash
 make xdebug-on
@@ -78,15 +108,18 @@ make xdebug-off
 ```
 
 Check `Makefile` for `xdebug-on:` and `xdebug-off:` rules. If present, prefer them over
-editing `php.ini` directly.
+editing `php.ini` directly. With an `xdebug_runner` there is no toggle: see "Where Xdebug runs".
 
 ## Coverage Mode
 
 For PHPUnit coverage:
 
 ```bash
-{ctx.runner} XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover var/log/coverage.xml
+{xdebug} env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover var/log/coverage.xml
 ```
+
+`env` is needed: a bare `XDEBUG_MODE=coverage` after a container runner is taken as the command name.
+With bare PHP (`{xdebug}` is empty) write `XDEBUG_MODE=coverage vendor/bin/phpunit …` in the Magento root.
 
 Don't enable coverage globally — it slows non-coverage runs.
 

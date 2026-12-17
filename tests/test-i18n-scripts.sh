@@ -99,7 +99,8 @@ cat > magento <<'M'
 #!/usr/bin/env bash
 echo "$*" >> calls
 echo 'Dictionary successfully processed.'
-[ -z "${STUB_WRITES:-}" ] || printf '%s\n' "$STUB_WRITES" > "shop/$4"
+# Bare PHP works in the project root, and Magento opens the -o file from there.
+[ -z "${STUB_WRITES:-}" ] || printf '%s\n' "$STUB_WRITES" > "$4"
 exit "${STUB_EXIT:-0}"
 M
 chmod +x magento
@@ -107,7 +108,7 @@ printf '{"magento_cli": "%s/magento", "runner_kind": "bare", "magento_root": "sh
 export CONTEXT_FILE="$WORK/ctx.json"
 run env STUB_WRITES='"Of the CLI","Of the CLI"' bash "$S/extract.sh" mod
 [ "$rc" = 0 ] && [ "$(cat out)" = '"Of the CLI","Of the CLI"' ] || fail "extract with the CLI: exit $rc, stdout: $(cat out)"
-grep -q '^i18n:collect-phrases mod -o ' calls || fail "extract called: $(cat calls)"
+grep -q '^i18n:collect-phrases mod -o shop/var/' calls || fail "extract called: $(cat calls)"
 # The CLI fails half way, or writes where the host cannot see it: the scan of the files takes over.
 run env STUB_WRITES='"half' STUB_EXIT=1 bash "$S/extract.sh" mod
 [ "$(tr -d '\r' < out)" = "$WANT" ] || fail "extract, the CLI failed: $(cat out)"

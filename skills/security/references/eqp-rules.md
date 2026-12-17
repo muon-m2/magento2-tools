@@ -15,14 +15,19 @@ Primary — the Magento coding standard via PHPCS (install `magento/magento-codi
 as a dev dependency, which registers the `Magento2` standard):
 
 ```bash
-{ctx.runner} vendor/bin/phpcs --standard=Magento2 {ctx.magento_root}/app/code/{Vendor}/{Module}
+{ctx.runner} vendor/bin/phpcs --standard=Magento2 {target}
 ```
+
+`{target}` is the module as the runner sees it. A container runner works in the Magento root:
+`app/code/{Vendor}/{Module}`, without `{ctx.magento_root}/`. Bare PHP works in the project root:
+`{ctx.magento_root}/app/code/{Vendor}/{Module}`, and the tool is `{ctx.magento_root}/vendor/bin/phpcs`.
+Whether a tool is installed is in `{ctx.tools}`: on a container stack `vendor/` may not be on the host.
 
 Complementary static analysis (run when present):
 
 ```bash
-{ctx.runner} vendor/bin/phpstan analyse {ctx.magento_root}/app/code/{Vendor}/{Module}
-{ctx.runner} vendor/bin/phpmd {ctx.magento_root}/app/code/{Vendor}/{Module} text cleancode,codesize
+{ctx.runner} vendor/bin/phpstan analyse {target}
+{ctx.runner} vendor/bin/phpmd {target} text cleancode,codesize
 ```
 
 Note: the older `magento/marketplace-eqp` (MEQP2) standard is archived/deprecated — the

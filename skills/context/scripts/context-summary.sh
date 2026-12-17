@@ -6,7 +6,8 @@
 #   --no-cache  resolve again even when the cache is still valid
 #
 # Run it from the project root. The first line names the project and the time; a value that could not be
-# resolved is null, with the reason when there is one. Tools are listed as found or null.
+# resolved is null, with the reason when there is one. Tools are listed as found or null. A recognised
+# development stack adds its profile and one line about what the container shares with the host.
 # The full document is saved to .claude/.cache/context.json by resolve-context.sh, which this script calls.
 # Without python3 it prints that whole document.
 #
@@ -55,12 +56,28 @@ for line in ("vendor vendor_lower magento_root module_dir docs_root execution_mo
              "edition magento_version distribution_version b2b_version",
              "php_version php_constraint framework_constraint", "runner runner_kind magento_cli composer"):
     print(*map(show, line.split()))
+profile = get("stack_profile")
+if isinstance(profile, dict):
+    names = ["stack_profile." + k for k in profile]
+    print(show("stack"), *map(show, names[:5]))
+    print(*map(show, names[5:]))
+    synced, start = profile.get("synced_paths"), profile.get("start") or "the containers"
+    if c.get("runner_kind") is None:
+        pass   # the reason of the null runner, printed below, says how to start it
+    elif synced is None:
+        print("stack: the mounts of the PHP service were not read, is it running? Start it with", start)
+    elif synced != ["."]:
+        print("stack: only synced_paths are shared with the container. Every other file of magento_root may be only there")
+else:
+    print(show("stack"))
 print(show("theme.frontend"), "(%s)" % (get("theme.frontend_source") or "no source"), show("theme.adminhtml"))
 breeze = get("theme.breeze") or {}
 print("theme.breeze:", json.dumps({k: v for k, v in breeze.items() if k in ("installed", "active", "parent")}))
 print("tools:", *(k + "=" + v for k, v in tools.items() if v))
 print("tools null:", ", ".join(k for k, v in tools.items() if not v) or "none")
 for key, reason in why.items():
-    if reason and get(key) is None:
+    if key == "theme.vendor":   # not a field: where the themes of vendor/ were read, when not on the host
+        print("themes in vendor/:", reason)
+    elif reason and get(key) is None:
         print(key, "is null:", reason)
 ' <<< "$DOC"

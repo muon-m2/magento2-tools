@@ -1,6 +1,6 @@
 ---
 name: webapi
-version: 1.1.0
+version: 1.1.1
 description: >-
   Add a Magento 2 REST API for an existing entity: webapi.xml, service contract, repository,
   SearchCriteria, auth scope per route, API tests. Use to add a REST endpoint or expose data over

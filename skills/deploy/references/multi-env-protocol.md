@@ -87,12 +87,13 @@ Detect environment-specific settings from `CLAUDE.md`:
 
 ```
 Deploy environments:
-  - local:    docker compose exec -u magento php
   - staging:  ssh deploy@staging.example.com 'cd /var/www && php'
   - production: ssh deploy@prod.example.com 'cd /var/www && php'
 ```
 
 Use these prefixes as the `runner` for that env, overriding the auto-detected context.
+`local` needs no line: it is `{ctx.runner}`, which the context resolves for Docker Compose, a
+recognised development stack or bare PHP. Add a `local:` line only to override that.
 
 If no per-environment config is found, the deploy uses the local runner for every
 environment — which is wrong for staging/prod. In that case, refuse to deploy to

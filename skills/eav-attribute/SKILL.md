@@ -1,6 +1,6 @@
 ---
 name: eav-attribute
-version: 1.4.0
+version: 1.4.1
 description: >-
   Add a product, customer, customer address or category attribute (EAV) to Magento 2 through an
   idempotent data patch, with scope, input type, source/backend/frontend models and form or grid
@@ -118,6 +118,7 @@ Plus companion templates as needed, each after its reference:
 - `php -l` on every generated file.
 - Run the Phase 3A test with `{ctx.runner} vendor/bin/phpunit` and confirm it now **passes**
   (it failed before 3B); run the affected module's suite to confirm nothing else broke.
+  Config, path form and what a container needs: `test-generate/references/running-tests.md`.
 - `composer validate` if composer.json was modified.
 - Verify dependencies in `getDependencies()` reference existing classes.
 - Stamp the license header on new PHP files:

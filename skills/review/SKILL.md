@@ -1,6 +1,6 @@
 ---
 name: review
-version: 2.6.0
+version: 2.6.1
 description: >-
   Review a Magento 2 module or diff for architecture, framework rules, security, code quality,
   PHPDoc and test coverage. Use to review, validate or assess code. Needs no running Magento. Full
@@ -71,7 +71,8 @@ Read the project's house rules, `.claude/m2/rules.md` in the project root, when 
 
 - Safe file-only commands first: PHP lint, XML lint, JSON and Composer validation, grep scans. Then, only if present:
   PHPCS, PHPMD, PHPStan, Psalm, PHPUnit, Rector dry-run, Semgrep.
-- `bash ${CLAUDE_SKILL_DIR}/scripts/static-tool-probe.sh <module-path>` lists the tools that are present, with a command for each.
+- `bash ${CLAUDE_SKILL_DIR}/scripts/static-tool-probe.sh <module-path>` lists the tools that are present. Run a command as
+  printed, from the project root.
 - `bash ${CLAUDE_SKILL_DIR}/scripts/collect-evidence.sh <module-path>` prints grep hits for risks and surfaces.
 - Never dump raw output into the conversation. Keep at most the 30 `file:line` references that need a closer look.
 - Read `references/static-analysis-tools.md` when a tool is missing or fails, to classify the failure.

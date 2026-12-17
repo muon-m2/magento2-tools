@@ -1,6 +1,6 @@
 ---
 name: context
-version: 1.17.1
+version: 1.18.0
 description: >-
   Resolve the Magento 2 project context once: vendor prefix, edition, Magento and PHP version,
   runner (Docker or bare PHP), Magento CLI, theme, quality tools. Library skill: the other
@@ -52,7 +52,7 @@ Without `python3` it prints the whole document.
 | Field | Reference |
 |-------|-----------|
 | `vendor` | `references/vendor-resolution.md` |
-| `runner`, `runner_kind`, `magento_cli`, `composer` | `references/runner-detection.md` |
+| `runner`, `runner_kind`, `magento_cli`, `composer`, `stack`, `stack_profile` | `references/runner-detection.md` |
 | `edition`, `*_version`, `*_constraint` | `references/version-resolution.md` |
 | `theme.*` | `references/theme-detection.md` |
 | `tools.*` | `references/tool-probe.md`; why one is missing: run `scripts/doctor.sh` |
@@ -61,6 +61,12 @@ Reading the values:
 
 - `magento_root` locates `app/code` and `app/etc`. `docs_root` is beside it, at the project root: never join the two.
 - `runner=""` is bare host PHP and is valid. `runner_kind=null` means that no PHP environment was found.
+- Run `runner` and `magento_cli` from the project root, without `cd`. A container runner works in the Magento root:
+  give it paths relative to that root, without `{magento_root}/`. Bare PHP gets paths from the project root.
+- `stack` set (docker-magento): work from `stack_profile`, never from the name. Unless `synced_paths` is `["."]`,
+  only those paths are shared with the container: `vendor/` and `bin/magento` are then only there (a copy on the
+  host may be old), so ask the runner whether a file exists; copy what you write elsewhere with `sync_to`, and get back with `sync_from` what a command
+  made there. Xdebug is only in `xdebug_runner`. A stack that is down gives `runner_kind=null`: start it with `start`.
 - `magento_version` is the Magento base that APIs and advisories compare with; `distribution_version` is the
   release that is installed. They differ on Mage-OS.
 - `theme.frontend` comes with its source in brackets: "unverified" means installed, not proven active.
@@ -74,8 +80,9 @@ runs nothing, and does not print it again. This also holds when one skill calls 
 
 Run the command again only when:
 
-- **an input changed** since the summary: `composer.lock`, `composer.json`, `CLAUDE.md` or `.claude/m2.json`, by an
-  edit, a Composer command, a branch switch or the user; or `M2_MAGENTO_ROOT` or `M2_PHP_CONTAINER`;
+- **an input changed** since the summary: `composer.lock`, `composer.json`, `CLAUDE.md`, `.claude/m2.json` or a
+  Compose file of the stack, by an edit, a Composer command, a branch switch or the user; or `M2_MAGENTO_ROOT` or
+  `M2_PHP_CONTAINER`;
 - **it is another project:** the path in the first line is not the current project root;
 - **the summary is gone**, for example after a compaction, or is older than 24 hours;
 - **a value proved wrong**, such as a runner that does not answer or a tool installed since. These are
@@ -89,7 +96,8 @@ Scripts do not reuse a summary: they call `resolve-context.sh` or read the JSON 
 ## Cache Invalidation
 
 The resolver returns the cached document only when its `cacheKey` matches: the sha256 of `composer.lock`,
-`composer.json`, `CLAUDE.md` and `.claude/m2.json`, and the values of `M2_MAGENTO_ROOT` and `M2_PHP_CONTAINER`.
+`composer.json`, `CLAUDE.md`, `.claude/m2.json` and the Compose files of a recognised stack, and the values of
+`M2_MAGENTO_ROOT` and `M2_PHP_CONTAINER`.
 A lifetime (default 24h; `M2_CACHE_TTL` seconds, `0` disables) bounds how long a key match can serve a stale
 *runner*, since runner availability is not part of the key. `--no-cache`, or deleting
 `.claude/.cache/context.json`, forces a refresh.

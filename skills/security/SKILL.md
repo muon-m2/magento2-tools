@@ -1,6 +1,6 @@
 ---
 name: security
-version: 2.2.0
+version: 2.2.1
 description: >-
   Security audit of a Magento 2 site or module: dependency CVEs (composer audit), Adobe patch
   state, leaked secrets, Marketplace EQP rules, cross-module patterns. Use for a security review
@@ -75,9 +75,9 @@ directly for every advisory in that registry: `VULNERABLE` becomes a finding,
 `PROTECTED` and `NOT_APPLICABLE` are nothing-to-do by Adobe's own definition, `UNKNOWN`
 carries no information worth a finding.
 
-**Pass `RUNNER={ctx.runner}`.** The tool is PHP and shells out to `patch(1)`, so on a
-Dockerised stack it only runs inside the app container. Existence is probed on the
-**host** (`vendor/` is bind-mounted); execution goes through the runner.
+**Pass `RUNNER={ctx.runner}`, from the project root.** The tool is PHP and shells out to `patch(1)`, so on a
+Dockerised stack it only runs inside the app container. A container runner is also asked whether the tool
+exists: `vendor/` may live only in the container. Without `RUNNER` the script takes the runner of the context.
 
 Two traps worth knowing when reading the output:
 
@@ -121,7 +121,8 @@ Beyond review's Tier 1 — see `references/security-checklist.md` for the full c
 Run the Magento coding standard — the publicly runnable part of the Marketplace Extension
 Quality Program (there is no `m2-coding-standard` / `magento-marketplace-eqp` binary):
 
-- `{ctx.runner} vendor/bin/phpcs --standard=Magento2 {target}` (install `magento/magento-coding-standard`)
+- `{ctx.runner} vendor/bin/phpcs --standard=Magento2 {target}` (install `magento/magento-coding-standard`).
+  `{target}` as the runner sees it: no `{ctx.magento_root}/` behind a container runner (`references/eqp-rules.md`)
 - optionally `vendor/bin/phpstan analyse {target}` and `vendor/bin/phpmd {target} text cleancode,codesize`
 
 If `phpcs` / the `Magento2` standard is not installed, skip this phase and report it
@@ -153,7 +154,8 @@ Cross-cutting checks, run by the Phase 7 script.
    It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
    output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
    read the message.
-   Without `RUNNER` the Adobe patch-state verdicts are missing, and `scanner_errors` says so (Phase 2).
+   Run it from the project root. When the runner does not answer, the Adobe patch-state verdicts are missing, and
+   `scanner_errors` says so (Phase 2).
 2. **Markdown**, written by you under the printed base name, for people to read next to the JSON:
    - Magento + PHP + edition + dependencies summary
    - Critical/High findings (top of report)

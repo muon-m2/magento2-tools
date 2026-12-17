@@ -81,7 +81,15 @@ If a path is unavailable, proceed from your Magento 2 expertise and note this in
    — only if the tool is available (`command -v`). Never install anything, never run `bin/magento`,
    never assume a running Magento instance.
 
-6. **Assemble the comprehension map** — structure it as described in the Output section below.
+6. **Code that is not on the host** — when `stack_profile` in `.claude/.cache/context.json` is not null, the PHP
+   container shares only part of the Magento root with the host. `vendor/` and Magento core may then be missing on
+   the host, or be an old copy. Read such a file through the runner, from the project root:
+   `<runner> cat vendor/<package>/<file>`, `<runner> grep -rn <pattern> vendor/<package>`. `<runner>` is `runner` in
+   that file, or the one in your brief. Behind it use only `cat`, `grep`, `ls`, `find` and `test`. No runner, or it
+   does not answer: go on with the host files and name in Open Questions what you could not read. Rules:
+   `${CLAUDE_PLUGIN_ROOT}/skills/context/references/stack-profile.md`.
+
+7. **Assemble the comprehension map** — structure it as described in the Output section below.
 
 ## Output (return as your final message — it is the result, not a chat reply)
 

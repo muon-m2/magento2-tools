@@ -29,7 +29,8 @@ the deprecation-map scan.
 
 ## Tool Detection
 
-Use `context`'s `tools` map. If a tool's path is `null`, skip its scanner pass.
+Use `context`'s `tools` map. If a tool's path is `null`, skip its scanner pass. The paths are as the runner sees
+them: do not test for `vendor/bin/…` on the host when `{ctx.runner}` is not empty.
 Record what was skipped in the scan report.
 
 ## Custom AST Scan
@@ -42,8 +43,12 @@ require "vendor/autoload.php";
 $parser = (new PhpParser\ParserFactory)->createForNewestSupportedVersion();
 $ast = $parser->parse(file_get_contents($argv[1]));
 // Walk and detect patterns from deprecation-map.md
-' {ctx.magento_root}/app/code/{Vendor}/{Module}/{File}.php
+' {module_run_path}/{File}.php
 ```
+
+`{module_run_path}` is the module as the runner sees it: `app/code/{Vendor}/{Module}` behind a container runner,
+which works in the Magento root, and `{ctx.magento_root}/app/code/{Vendor}/{Module}` for bare PHP. Run every
+command of this file from the project root (`context/references/stack-profile.md`).
 
 Or use a simple grep-based pre-scan (faster, less precise) to identify candidate files
 before AST inspection.
@@ -71,7 +76,7 @@ loosened.
 ```bash
 {ctx.runner} vendor/bin/phpcs --standard=PHPCompatibility \
     --runtime-set testVersion {target_php_version} \
-    {ctx.magento_root}/app/code/{Vendor}/{Module}
+    {module_run_path}
 ```
 
 Requires `phpcompatibility/php-compatibility` installed. Reports PHP-version-specific

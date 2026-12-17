@@ -1,6 +1,6 @@
 ---
 name: fix
-version: 1.5.0
+version: 1.5.1
 description: >-
   Fix a Magento 2 bug end to end: reproduce, root cause, approval, minimal patch with a regression
   test. Use when the user reports a defect, error, crash, exception, unexpected behaviour or

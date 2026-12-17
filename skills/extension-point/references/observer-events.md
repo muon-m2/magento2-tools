@@ -69,6 +69,9 @@ For a full list, search the Magento core with:
 grep -r "dispatch(" vendor/magento/ --include="*.php" | grep "'event_name'"
 ```
 
+Run it from the Magento root. When `vendor/` is only in the container, put `{ctx.runner}` before the first `grep`
+(`context/references/stack-profile.md`).
+
 ## Observer Naming Conventions
 
 Observer names in `events.xml` must be unique per area. Use the pattern:

@@ -7,8 +7,11 @@
 #   TARGET_MODULE       e.g. "Acme_OrderS3Export" or "site"
 #   TARGET_PATH         e.g. "src/app/code/Acme/OrderS3Export" or "."
 #   SCOPE               "module" | "site" | "vendor"  (default: module)
-#   COMPOSER_LOCK       default: src/composer.lock
-#   SCAN_ROOT           default: src/app/code  (cross-module scan)
+#   COMPOSER_LOCK       default: {magento_root of the context}/composer.lock, else composer.lock
+#                       or src/composer.lock
+#   SCAN_ROOT           default: {magento_root of the context}/app/code, else app/code or
+#                       src/app/code  (cross-module scan)
+#   CONTEXT_FILE        default: .claude/.cache/context.json
 #   SECRET_ROOT         default: SCAN_ROOT without /code, i.e. the app/ tree (secret scan,
 #                       so app/etc/env.php is covered)
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
@@ -16,9 +19,9 @@
 #                       redirect output into the Magento tree. See context/SKILL.md.
 #   OUTPUT_DIR          default: {DOCS_ROOT}/audits
 #   SKILL_VERSION       default: the version in SKILL.md
-#   RUNNER              Runner prefix for {MAGENTO_ROOT}/vendor/bin/patch-status, e.g.
-#                       "docker compose exec -T -u magento php" (default: "" — run on the
-#                       host). Forwarded to advisory-scan.sh via the environment.
+#   RUNNER, RUNNER_KIND {ctx.runner} and {ctx.runner_kind}, for vendor/bin/patch-status (default:
+#                       from CONTEXT_FILE; "" runs on the host). advisory-scan.sh reads them
+#                       from the environment. Run from the project root.
 #   PATCH_STATUS        "0" disables consulting vendor/bin/patch-status (default: "1";
 #                       legacy alias CVE_PATCH_STATUS is honoured).
 #
@@ -37,6 +40,14 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
+# The context knows the Magento root. The guess is for a run without one.
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+if [ -n "$CTX_ROOT" ]; then
+    CTX_ROOT="${CTX_ROOT%/}/"; CTX_ROOT="${CTX_ROOT#./}"
+    COMPOSER_LOCK="${COMPOSER_LOCK:-${CTX_ROOT}composer.lock}"
+    SCAN_ROOT="${SCAN_ROOT:-${CTX_ROOT}app/code}"
+fi
 COMPOSER_LOCK="${COMPOSER_LOCK:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}"
 SCAN_ROOT="${SCAN_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 # Secret scanning needs to reach app/etc/env.php (the crypt key), which sits OUTSIDE app/code.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# context/scripts/lib/common.sh: log format, exit codes, --help, version and context lookup.
+# context/scripts/lib/common.sh: log format, exit codes, --help, version and context lookup, runner paths and
+# stack sync.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not found"; exit 77; }
@@ -90,6 +91,156 @@ r="$(awk '/^version:/{print $2; exit}' skills/review/SKILL.md)"; c="$(awk '/^ver
 out="$(bash $SV review nope 2>/dev/null)"; rc=$?
 [ "$rc" -eq 1 ] && [ -z "$out" ] || fail "an unknown skill must exit 1 and print no partial list (rc=$rc, '$out')"
 bash $SV >/dev/null 2>&1; [ $? -eq 2 ] || fail "no arguments must be a usage error"
+
+# --- runner paths and stack sync
+# m2_runner_path gives the path that a command behind the runner sees, m2_stack_shared says whether the container
+# shares a path with the host, and m2_stack_push and m2_stack_pull copy only what is not shared, with the tool of
+# the stack, without reading the caller's stdin.
+LIB="$ROOT/skills/context/scripts/lib/common.sh"
+WORK="$(cd "$WORK" && pwd -P)"
+mkdir -p "$WORK/shop/src" "$WORK/shop/bin" "$WORK/shop/.claude/.cache"
+cd "$WORK/shop" || exit 1
+CONTEXT=".claude/.cache/context.json"
+export LOG="$WORK/log"
+
+# lib <env assignments…> -- <function> <argument…>: one call in a new shell. Prints "<stdout>|<exit code>".
+lib() {
+    local env=()
+    while [ "$1" != -- ]; do env+=("$1"); shift; done
+    shift
+    env -u RUNNER_KIND -u MAGENTO_ROOT -u CONTEXT_FILE ${env[@]+"${env[@]}"} \
+        bash -c 'source "$0"; out="$("$@" 2>>"$LOG.err")"; printf "%s|%s" "$out" "$?"' "$LIB" "$@"
+}
+is() { # is <label> <expected> <lib arguments…>
+    local label="$1" want="$2" got; shift 2
+    got="$(lib "$@")"
+    [ "$got" = "$want" ] || fail "${label}: got '${got}', expected '${want}'"
+}
+context() { printf '%s\n' "$1" > "$CONTEXT"; }
+
+# --- m2_runner_path: the root prefix goes for a container runner
+C="RUNNER_KIND=docker-compose MAGENTO_ROOT=src"
+# shellcheck disable=SC2086  # two assignments
+{
+is "module below the root"      'app/code/A/B|0'   $C -- m2_runner_path src/app/code/A/B
+is "the root itself"            '.|0'              $C -- m2_runner_path src
+is "the root with a slash"      '.|0'              $C -- m2_runner_path src/
+is "./ before the path"         'app/etc|0'        $C -- m2_runner_path ./src/app/etc
+is "absolute path below \$PWD"  'app/x.php|0'      $C -- m2_runner_path "$PWD/src/app/x.php"
+is "absolute root"              '.|0'              $C -- m2_runner_path "$PWD/src"
+is "outside the root"           '.docs/x|0'        $C -- m2_runner_path .docs/x
+is "absolute, outside"          '/etc/hosts|0'     $C -- m2_runner_path /etc/hosts
+is "a name that starts alike"   'srcx/a|0'         $C -- m2_runner_path srcx/a
+}
+is "root with ./ and a slash"   'app|0'            RUNNER_KIND=docker-exec MAGENTO_ROOT=./src/ -- m2_runner_path src/app
+is "custom runner"              'app|0'            RUNNER_KIND=custom MAGENTO_ROOT=src -- m2_runner_path src/app
+is "root ."                     'app/code/A|0'     RUNNER_KIND=docker-compose MAGENTO_ROOT=. -- m2_runner_path app/code/A
+is "root ., ./ before the path" 'app|0'            RUNNER_KIND=docker-compose MAGENTO_ROOT=. -- m2_runner_path ./app
+is "root ., absolute"           'app|0'            RUNNER_KIND=docker-compose MAGENTO_ROOT=. -- m2_runner_path "$PWD/app"
+is "root ., outside"            '/etc/hosts|0'     RUNNER_KIND=docker-compose MAGENTO_ROOT=. -- m2_runner_path /etc/hosts
+is "bare PHP"                   'src/app|0'        RUNNER_KIND=bare MAGENTO_ROOT=src -- m2_runner_path src/app
+is "no runner"                  'src/app|0'        RUNNER_KIND=null MAGENTO_ROOT=src -- m2_runner_path src/app
+rm -f "$CONTEXT"
+is "no context at all"          'src/app|0'        -- m2_runner_path src/app
+context '{"runner_kind": "docker-compose", "magento_root": "src"}'
+is "from the context"           'app|0'            -- m2_runner_path src/app
+is "the environment wins"       'src/app|0'        RUNNER_KIND=bare -- m2_runner_path src/app
+is "the root of the environment" 'www/app|0'       MAGENTO_ROOT=other -- m2_runner_path www/app
+context '{"runner_kind": null, "magento_root": "src"}'
+is "context without a runner"   'src/app|0'        -- m2_runner_path src/app
+context '{"runner_kind": "docker-compose", "magento_root": "src"}'
+cp "$CONTEXT" "$WORK/other.json"; rm "$CONTEXT"
+is "CONTEXT_FILE"               'app|0'            "CONTEXT_FILE=$WORK/other.json" -- m2_runner_path src/app
+
+# --- m2_stack_shared
+profile() { context "{\"runner_kind\": \"docker-compose\", \"magento_root\": \"src\", \"stack_profile\": $1}"; }
+rm -f "$CONTEXT"
+is "no context: shared"         '|0' -- m2_stack_shared vendor/acme
+context '{"magento_root": "src", "stack_profile": null}'
+is "no profile: shared"         '|0' -- m2_stack_shared vendor/acme
+echo 'not json' > "$CONTEXT"
+is "unreadable context: shared" '|0' -- m2_stack_shared vendor/acme
+profile '{"synced_paths": ["."]}'
+is "whole root"                 '|0' -- m2_stack_shared vendor/acme
+profile '{"synced_paths": null}'
+is "mounts unknown: not shared" '|1' -- m2_stack_shared app/code/A
+profile '{"synced_paths": []}'
+is "nothing shared"             '|1' -- m2_stack_shared app/code/A
+profile '{"synced_paths": ["app/code", "var", "composer.json"]}'
+is "the entry itself"           '|0' -- m2_stack_shared app/code
+is "below an entry"             '|0' -- m2_stack_shared app/code/Acme/Foo/etc/module.xml
+is "with the root prefix"       '|0' -- m2_stack_shared src/app/code/Acme
+is "absolute"                   '|0' -- m2_stack_shared "$PWD/src/var/log"
+is "a shared file"              '|0' -- m2_stack_shared composer.json
+is "whole components only"      '|1' -- m2_stack_shared app/codex
+is "whole components, a file"   '|1' -- m2_stack_shared composer.json.bak
+is "the parent of an entry"     '|1' -- m2_stack_shared app
+is "not in the list"            '|1' -- m2_stack_shared vendor/acme/pkg
+is "the root itself"            '|1' -- m2_stack_shared src
+
+# --- m2_stack_push and m2_stack_pull
+tool() { # tool <name>: a copy tool that logs its argument and whether it could read the caller's stdin
+    cat > "bin/$1" <<'TOOL'
+#!/usr/bin/env bash
+printf '%s %s\n' "$(basename "$0")" "$*" >> "$LOG"
+if IFS= read -r line; then echo "READ STDIN: $line" >> "$LOG"; fi
+[ "${1:-}" != vendor/broken ]
+TOOL
+    chmod +x "bin/$1"
+}
+tool copytocontainer; tool copyfromcontainer
+profile '{"synced_paths": ["app/code"], "sync_to": "bin/copytocontainer", "sync_from": "bin/copyfromcontainer"}'
+calls() { cat "$LOG" 2>/dev/null; }
+: > "$LOG"
+is "push: a shared path"        '|0' -- m2_stack_push src/app/code/Acme/Foo
+[ -z "$(calls)" ] || fail "push copied a shared path: $(calls)"
+is "push: not shared"           '|0' -- m2_stack_push src/vendor/acme/pkg phpstan.neon app/code/Acme "$PWD/src/pub/x.js"
+[ "$(calls)" = "copytocontainer vendor/acme/pkg
+copytocontainer phpstan.neon
+copytocontainer pub/x.js" ] || fail "push calls: $(calls)"
+: > "$LOG"
+is "pull"                       '|0' -- m2_stack_pull src/vendor/acme/pkg src/app/code/Acme
+[ "$(calls)" = "copyfromcontainer vendor/acme/pkg" ] || fail "pull calls: $(calls)"
+
+# The caller reads a list from stdin and copies each entry: the tool must not take the rest of the list.
+: > "$LOG"
+GOT="$(printf 'vendor/a\nvendor/b\nvendor/c\n' | bash -c 'source "$0"; while IFS= read -r p; do m2_stack_push "$p" 2>/dev/null; echo "seen $p"; done' "$LIB")"
+[ "$GOT" = "seen vendor/a
+seen vendor/b
+seen vendor/c" ] || fail "the copy tool drained the caller's stdin: $GOT"
+grep -q 'READ STDIN' "$LOG" && fail "the copy tool could read stdin: $(calls)"
+[ "$(grep -c . "$LOG")" = 3 ] || fail "three paths, calls: $(calls)"
+
+: > "$LOG"; : > "$LOG.err"
+is "a failed copy"              '|1' -- m2_stack_push vendor/broken vendor/fine
+[ "$(calls)" = "copytocontainer vendor/broken
+copytocontainer vendor/fine" ] || fail "a failed copy stops the rest: $(calls)"
+grep -q '^WARN: .*sync_to failed for vendor/broken' "$LOG.err" || fail "no warning for a failed copy: $(cat "$LOG.err")"
+: > "$LOG"; : > "$LOG.err"
+is "absolute, outside the root" '|1' -- m2_stack_push /etc/hosts
+[ -z "$(calls)" ] || fail "a path outside the root was copied: $(calls)"
+grep -q '^WARN: .*/etc/hosts is outside the Magento root' "$LOG.err" || fail "no warning for a path outside the root"
+
+: > "$LOG"; : > "$LOG.err"
+chmod -x bin/copytocontainer
+is "tool not executable"        '|1' -- m2_stack_push vendor/acme
+is "shared, tool not executable" '|0' -- m2_stack_push app/code/Acme
+profile '{"synced_paths": ["app/code"], "sync_to": null, "sync_from": "bin/gone"}'
+is "no tool in the profile"     '|1' -- m2_stack_push vendor/acme
+is "tool file missing"          '|1' -- m2_stack_pull vendor/acme
+[ "$(grep -c '^WARN: .*vendor/acme is not shared with the container, and the stack has no sync_' "$LOG.err")" = 3 ] \
+    || fail "a missing tool gives no warning: $(cat "$LOG.err")"
+[ -z "$(calls)" ] || fail "a missing tool still copied: $(calls)"
+chmod +x bin/copytocontainer
+
+context '{"magento_root": "src", "stack_profile": null}'
+is "no profile: push"           '|0' -- m2_stack_push vendor/acme
+rm "$CONTEXT"
+is "no context: pull"           '|0' -- m2_stack_pull vendor/acme
+[ -z "$(calls)" ] || fail "without a profile something was copied: $(calls)"
+profile '{"synced_paths": ["."], "sync_to": "bin/copytocontainer"}'
+is "whole root: push"           '|0' -- m2_stack_push vendor/acme bin/magento
+[ -z "$(calls)" ] || fail "a whole shared root was copied: $(calls)"
 
 [ "$FAIL" -eq 0 ] && echo "PASS: common.sh and skill-version.sh"
 exit "$FAIL"

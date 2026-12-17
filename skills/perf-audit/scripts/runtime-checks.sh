@@ -4,7 +4,9 @@
 # Inputs:
 #   MAGENTO_CLI   (default: from CONTEXT_FILE)
 #   CONTEXT_FILE  (default: .claude/.cache/context.json)
-#   REDIS_CLI     (optional, default: redis-cli)
+#   REDIS_CLI     (optional, default: redis-cli). When the host has none, PHP behind the runner asks
+#                 the Redis server of the default cache in app/etc/env.php
+#   RUNNER, RUNNER_KIND, MAGENTO_ROOT   (default: from CONTEXT_FILE) for that Redis probe
 #
 # Output: JSON ARRAY of finding objects (same schema as static-perf.sh), so that
 # build-findings.sh can merge runtime results the same way it merges static ones.
@@ -43,9 +45,42 @@ if [ -n "${MAGENTO_CLI:-}" ]; then
     QUEUE_OUT="$(eval "$MAGENTO_CLI queue:consumers:list" 2>/dev/null || true)"
 fi
 
+# Redis: redis-cli of the host when there is one. Else PHP asks the server that app/etc/env.php names
+# for the default cache, through the runner: in a container stack the cache is a service that only the
+# PHP container reaches by name, and the PHP image has the redis extension more often than redis-cli.
 REDIS_OUT=""
 if command -v "$REDIS_CLI" >/dev/null 2>&1; then
     REDIS_OUT="$($REDIS_CLI INFO stats 2>/dev/null | head -c 2000 || true)"
+else
+    m2_context_default RUNNER
+    m2_context_default RUNNER_KIND
+    m2_context_default MAGENTO_ROOT
+    case "${RUNNER_KIND:-}" in
+        bare|docker-compose|docker-exec|custom)
+            # shellcheck disable=SC2206  # RUNNER is a command prefix that word-splits into argv
+            redis_argv=($RUNNER php -r '
+                $e = @include $argv[1];
+                $o = is_array($e) ? ($e["cache"]["frontend"]["default"]["backend_options"] ?? null) : null;
+                if (!is_array($o) || empty($o["server"])) { fwrite(STDERR, "no Redis cache in app/etc/env.php"); exit(3); }
+                if (!class_exists("Redis")) { fwrite(STDERR, "PHP has no redis extension"); exit(4); }
+                try {
+                    $r = new Redis();
+                    $r->connect((string) $o["server"], (int) ($o["port"] ?? 6379), 3.0);
+                    if (!empty($o["password"])) { $r->auth((string) $o["password"]); }
+                    // The two counters of the hit rate first: the caller keeps a limited number of lines.
+                    $i = (array) $r->info("stats");
+                    $first = array_intersect_key($i, ["keyspace_hits" => 1, "keyspace_misses" => 1]);
+                    foreach ($first + array_slice(array_diff_key($i, $first), 0, 24, true) as $k => $v) { echo $k, ":", $v, "\n"; }
+                } catch (Throwable $t) { fwrite(STDERR, "Redis did not answer: " . get_class($t)); exit(5); }
+            ' "$(m2_runner_path "${MAGENTO_ROOT:-.}/app/etc/env.php")")
+            redis_err="$(mktemp "${TMPDIR:-/tmp}/runtime-redis.XXXXXX")"
+            REDIS_OUT="$("${redis_argv[@]}" </dev/null 2>"$redis_err" | head -c 2000 || true)"
+            if [ -z "$REDIS_OUT" ]; then
+                m2_skip "runtime-redis: ${REDIS_CLI} is not on the host, and PHP gave no Redis stats: $(head -c 200 "$redis_err" | tr '\n' ' ')"
+            fi
+            rm -f "$redis_err" ;;
+        *) m2_skip "runtime-redis: ${REDIS_CLI} is not on the host and the context has no PHP runner" ;;
+    esac
 fi
 
 IDX_OUT="$IDX_OUT" CACHE_OUT="$CACHE_OUT" QUEUE_OUT="$QUEUE_OUT" REDIS_OUT="$REDIS_OUT" python3 -I <<'PY'
@@ -73,7 +108,7 @@ PROBES = [
      'queue_consumer.xml consumers; flag declared-but-unregistered consumers.'),
     ('runtime-redis', 'cache', 'REDIS_OUT',
      'Redis stats snapshot (interpret manually)',
-     '`redis-cli INFO stats` output. Compute keyspace_hits / (hits+misses); flag '
+     'Redis `INFO stats` output. Compute keyspace_hits / (hits+misses); flag '
      'a low hit ratio on a warm cache.'),
 ]
 

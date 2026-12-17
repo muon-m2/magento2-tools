@@ -1,6 +1,6 @@
 ---
 name: breeze-compat
-version: 1.2.0
+version: 1.2.1
 description: >-
   Check whether a Magento 2 module works with Swissup Breeze. Read-only scan of RequireJS,
   Knockout, jQuery widgets and mixins; verdict: compatible, needs Better Compatibility, or needs

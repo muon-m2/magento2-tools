@@ -6,10 +6,16 @@
 #   ENV             local | staging | production (default: local)
 #   STRICT          1 to require PHPCS + PHPStan (default: 0)
 #   CONTEXT_FILE    project context (default: .claude/.cache/context.json)
-#   RUNNER          PHP runner prefix (default: from the context)
+#   RUNNER, RUNNER_KIND   PHP runner prefix and its kind (default: from the context)
 #   MAGENTO_CLI     Magento CLI invocation (default: from context)
-#   MODULE_DIR      module root (default: app/code, else src/app/code). A supplied module that is
-#                   not there is looked up in vendor/ and dev-packages/ — see MODULE_LOCATIONS
+#   MODULE_DIR      module root (default: app/code in the context's Magento root, else app/code,
+#                   else src/app/code). A supplied module that is not there is looked up in
+#                   vendor/ and dev-packages/ — see MODULE_LOCATIONS
+#
+# Run it from the project root. Files are read on the host with the host path. A command behind a
+# container runner gets the path without the Magento root, because the container works in that root.
+# Where the stack profile says that vendor/ is not shared with the host, the modules in vendor/ are
+# listed by the runner: the host has no vendor/ then, or an old copy.
 #   OUTPUT_FILE     where to write JSON summary (default: stdout only)
 #
 # Output:
@@ -30,6 +36,12 @@ m2_handle_help "$@"
 m2_require MODULES "e.g. 'Acme_OrderS3Export Acme_Catalog'"
 ENV="${ENV:-local}"
 STRICT="${STRICT:-0}"
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+CTX_ROOT="${CTX_ROOT%/}"; CTX_ROOT="${CTX_ROOT#./}"
+if [ -z "${MODULE_DIR:-}" ] && [ -n "$CTX_ROOT" ]; then
+    MODULE_DIR="${CTX_ROOT}/app/code"; MODULE_DIR="${MODULE_DIR#./}"
+fi
 MODULE_DIR="${MODULE_DIR:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
 m2_context_default RUNNER
@@ -58,7 +70,7 @@ runner_test_file() {
     if [ "$RUNNER_KIND" = "bare" ] || [ -z "$RUNNER" ]; then
         [ -f "$path" ]
     else
-        $RUNNER test -f "$path" 2>/dev/null
+        $RUNNER test -f "$path" </dev/null 2>/dev/null
     fi
 }
 
@@ -68,7 +80,7 @@ runner_test_dir() {
     if [ "$RUNNER_KIND" = "bare" ] || [ -z "$RUNNER" ]; then
         [ -d "$path" ]
     else
-        $RUNNER test -d "$path" 2>/dev/null
+        $RUNNER test -d "$path" </dev/null 2>/dev/null
     fi
 }
 
@@ -88,11 +100,11 @@ declare -a RESULTS
 # caller must pass required=false (i.e. the check is downgraded to optional).
 record() {
     local name="$1" required="$2" result="$3" note="$4"
-    # Sanitize note for safe JSON: escape quotes, collapse newlines and tabs to spaces.
+    # Sanitize note for safe JSON: escape backslashes (a PHP class name in a tool's output), then quotes.
+    note="${note//\\/\\\\}"
     note="${note//\"/\\\"}"
-    note="${note//$'\n'/ }"
-    note="${note//$'\r'/ }"
-    note="${note//$'\t'/ }"
+    # No control character is valid in a JSON string: newlines, tabs, and the colour codes of a tool.
+    note="$(printf '%s' "$note" | LC_ALL=C tr '\000-\037\177' ' ')"
     RESULTS+=("$(printf '{"name":"%s","required":%s,"result":"%s","note":"%s"}' \
         "$name" "$required" "$result" "$note")")
     if [ "$required" = "true" ] && { [ "$result" = "skipped" ] || [ "$result" = "fail" ]; }; then
@@ -133,6 +145,19 @@ case "$MODULE_DIR" in
     app/code)   MAGENTO_ROOT_FOR_DEPS="." ;;
     *)          MAGENTO_ROOT_FOR_DEPS="" ;;
 esac
+# The Magento root for m2_runner_path and m2_stack_shared: what MODULE_DIR implies, else the context.
+MAGENTO_ROOT="${MAGENTO_ROOT_FOR_DEPS:-${CTX_ROOT:-.}}"
+
+# in_container: commands go through a runner that works in the Magento root of a container.
+in_container() {
+    [ -n "$RUNNER" ] || return 1
+    case "$RUNNER_KIND" in docker-compose|docker-exec|custom) return 0 ;; *) return 1 ;; esac
+}
+
+# tool_bin <vendor/bin/…> — the tool as the runner sees it. Bare PHP works in the project root.
+tool_bin() {
+    if in_container || [ "$MAGENTO_ROOT" = "." ]; then printf '%s' "$1"; else printf '%s' "${MAGENTO_ROOT}/$1"; fi
+}
 
 # Where modules live beyond app/code. Two lookups only knew ${MODULE_DIR}/<Vendor>/<Module>:
 #   * the SUPPLIED modules — so a module installed with Composer (vendor/<vendor>/<package>), or
@@ -154,10 +179,37 @@ esac
 # Magento_* modules are listed only when supplied: the graph treats every Magento_* target as present.
 # One "<Module><TAB><dir><TAB><source>" line per module, written to a FILE rather than a variable —
 # on a large install the list can outgrow the kernel's size limit for one environment string.
+# Columns 4 and 5: "host" or "runner" (the directory exists only behind the runner, and is given as
+# the runner sees it), and a module.xml of that module that the host can read.
 MODULE_LOCATIONS_FILE="$(mktemp "${TMPDIR:-/tmp}/preflight-modules.XXXXXX")"
-trap 'rm -f "$CHECK_OUT" "$MODULE_LOCATIONS_FILE"' EXIT
+VENDOR_MIRROR="$(mktemp -d "${TMPDIR:-/tmp}/preflight-vendor.XXXXXX")"
+trap 'rm -rf "$CHECK_OUT" "$MODULE_LOCATIONS_FILE" "$VENDOR_MIRROR"' EXIT
+
+# vendor/ that the stack profile does not share is not read from the host. VENDOR_SOURCE: host, runner
+# (listed by the runner), or none (not looked up: VENDOR_NOTE says why, and every note about a module
+# that was not found carries it, so "not found" is never read as "not installed").
+VENDOR_SOURCE="host"
+VENDOR_NOTE=""
+if ! m2_stack_shared vendor; then
+    VENDOR_SOURCE="none"
+    if in_container; then
+        # shellcheck disable=SC2086,SC2016  # RUNNER is a command prefix; the script runs in the container
+        if $RUNNER sh -c 'for f in vendor/*/*/etc/module.xml vendor/*/*/src/etc/module.xml; do
+                [ -f "$f" ] || continue; printf "\n@@M2-FILE %s\n" "$f"; cat "$f"; done' \
+                </dev/null > "${VENDOR_MIRROR}/listing" 2>/dev/null; then
+            VENDOR_SOURCE="runner"
+        else
+            VENDOR_NOTE="vendor/ is not shared with the host and the runner '${RUNNER}' did not list it, so modules in vendor/ were NOT looked up"
+        fi
+    else
+        VENDOR_NOTE="vendor/ is not shared with the host and there is no container runner (runner_kind '${RUNNER_KIND}'), so modules in vendor/ were NOT looked up"
+    fi
+    [ -z "$VENDOR_NOTE" ] || m2_warn "$VENDOR_NOTE"
+fi
+
 if command -v python3 >/dev/null 2>&1; then
     MODULES="$MODULES" MODULE_DIR="$MODULE_DIR" MAGENTO_ROOT_FOR_DEPS="${MAGENTO_ROOT_FOR_DEPS:-.}" \
+        VENDOR_SOURCE="$VENDOR_SOURCE" VENDOR_MIRROR="$VENDOR_MIRROR" \
         python3 -I - > "$MODULE_LOCATIONS_FILE" <<'PY'
 import glob
 import os
@@ -168,12 +220,15 @@ mods = os.environ['MODULES'].split()
 mdir = os.environ['MODULE_DIR']
 roots = list(dict.fromkeys([os.environ.get('MAGENTO_ROOT_FOR_DEPS') or '.', '.', 'src']))
 
+vendor_source = os.environ.get('VENDOR_SOURCE', 'host')
+mirror = os.environ.get('VENDOR_MIRROR', '')
+
 found = {}
 for m in mods:
     d = os.path.join(mdir, m.replace('_', '/'))
     if os.path.isfile(os.path.join(d, 'registration.php')) \
             or os.path.isfile(os.path.join(d, 'etc', 'module.xml')):
-        found[m] = (d, 'app/code')
+        found[m] = (d, 'app/code', 'host', os.path.join(d, 'etc', 'module.xml'))
 
 
 def declared_name(module_xml):
@@ -189,20 +244,48 @@ def declared_name(module_xml):
     return node.get('name') if node is not None else None
 
 
+def runner_vendor():
+    """The module.xml files the runner listed: (path behind the runner, copy the host can read)."""
+    try:
+        with open(os.path.join(mirror, 'listing'), encoding='utf-8', errors='replace') as fh:
+            chunks = fh.read().split('\n@@M2-FILE ')[1:]
+    except OSError:
+        return
+    for number, chunk in enumerate(sorted(chunks)):
+        path, _, text = chunk.partition('\n')
+        path = path.strip()
+        if not re.fullmatch(r'vendor/[^/]+/[^/]+(/src)?/etc/module\.xml', path):
+            continue
+        copy = os.path.join(mirror, '%d.xml' % number)
+        with open(copy, 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        yield path, copy
+
+
+def take(module_xml, readable, source, where):
+    name = declared_name(readable)
+    if not name or name in found or (name.startswith('Magento_') and name not in mods):
+        return
+    module_root = os.path.dirname(os.path.dirname(module_xml))
+    found[name] = (os.path.normpath(module_root), source, where, readable)
+
+
+if vendor_source == 'runner':
+    for module_xml, copy in runner_vendor():
+        take(module_xml, copy, 'vendor', 'runner')
+
 for source, patterns in (
         ('vendor', ('vendor/*/*/etc/module.xml', 'vendor/*/*/src/etc/module.xml')),
         ('dev-packages', ('dev-packages/*/etc/module.xml', 'dev-packages/*/src/etc/module.xml'))):
+    if source == 'vendor' and vendor_source != 'host':
+        continue
     for root in roots:
         for pattern in patterns:
             for module_xml in sorted(glob.glob(os.path.join(root, pattern))):
-                name = declared_name(module_xml)
-                if not name or name in found or (name.startswith('Magento_') and name not in mods):
-                    continue
-                module_root = os.path.dirname(os.path.dirname(module_xml))
-                found[name] = (os.path.normpath(module_root), source)
+                take(module_xml, module_xml, source, 'host')
 
-for name, (module_root, source) in found.items():
-    print('%s\t%s\t%s' % (name, module_root, source))
+for name, row in found.items():
+    print('%s\t%s\t%s\t%s\t%s' % ((name,) + row))
 PY
 fi
 
@@ -219,29 +302,64 @@ module_origin() {
     awk -F'\t' -v m="$1" '$1 == m { print $3; exit }' "$MODULE_LOCATIONS_FILE"
 }
 
+# module_where <Module> — "runner" when its directory exists only behind the runner, else "host".
+module_where() {
+    local where
+    where="$(awk -F'\t' -v m="$1" '$1 == m { print $4; exit }' "$MODULE_LOCATIONS_FILE")"
+    printf '%s' "${where:-host}"
+}
+
+# module_runner_path <Module> [<sub path>] — the module's path for a command behind the runner.
+module_runner_path() {
+    local path
+    path="$(module_path "$1")${2:+/$2}"
+    if [ "$(module_where "$1")" = "runner" ]; then printf '%s' "$path"; else m2_runner_path "$path"; fi
+}
+
+# module_has_file <Module> <sub path> — asked where the module is.
+module_has_file() {
+    if [ "$(module_where "$1")" = "runner" ]; then
+        # shellcheck disable=SC2086
+        $RUNNER test -f "$(module_path "$1")/$2" </dev/null 2>/dev/null
+    else
+        [ -f "$(module_path "$1")/$2" ]
+    fi
+}
+
 # Required: module registration files exist
 for mod in $MODULES; do
     path="$(module_path "$mod")"
     origin="$(module_origin "$mod")"
-    if [ -f "${path}/registration.php" ]; then
+    [ "$(module_where "$mod")" = "runner" ] && origin="${origin}, in the container"
+    if module_has_file "$mod" registration.php; then
         record "module-registration:${mod}" "true" "pass" "${path}/registration.php exists (resolved from ${origin:-app/code})"
     elif [ -n "$origin" ]; then
         record "module-registration:${mod}" "true" "fail" "missing ${path}/registration.php (etc/module.xml resolved from ${origin})"
         FAILED=1
     else
-        record "module-registration:${mod}" "true" "fail" "missing ${path}/registration.php; no vendor/ or dev-packages/ package declares ${mod} in its etc/module.xml either"
+        record "module-registration:${mod}" "true" "fail" "missing ${path}/registration.php; no vendor/ or dev-packages/ package declares ${mod} in its etc/module.xml either${VENDOR_NOTE:+. ${VENDOR_NOTE}}"
         FAILED=1
     fi
 done
 
-# Optional but valuable: composer validate per module
-if command -v composer >/dev/null 2>&1; then
+# Optional but valuable: composer validate per module. Composer of the host reads the host path; a
+# host without one, or a module that only the container has, goes through the runner.
+HOST_COMPOSER=0
+command -v composer >/dev/null 2>&1 && HOST_COMPOSER=1
+if [ "$HOST_COMPOSER" = 1 ] || in_container; then
     for mod in $MODULES; do
         path="$(module_path "$mod")"
-        if [ -f "${path}/composer.json" ]; then
-            run_check "composer-validate:${mod}" "true" composer validate --no-check-publish "${path}/composer.json"
-        else
+        if ! module_has_file "$mod" composer.json; then
             record "composer-validate:${mod}" "false" "skipped" "no composer.json in ${path}"
+        elif [ "$HOST_COMPOSER" = 1 ] && [ "$(module_where "$mod")" = "host" ]; then
+            run_check "composer-validate:${mod}" "true" composer validate --no-check-publish "${path}/composer.json"
+        elif in_container; then
+            # shellcheck disable=SC2206
+            runner_argv=($RUNNER)
+            run_check "composer-validate:${mod}" "true" "${runner_argv[@]}" composer validate --no-check-publish \
+                "$(module_runner_path "$mod" composer.json)" </dev/null
+        else
+            record "composer-validate:${mod}" "false" "skipped" "the module is only in the container and there is no runner"
         fi
     done
 else
@@ -253,9 +371,9 @@ if command -v python3 >/dev/null 2>&1; then
     # MAGENTO_ROOT_FOR_DEPS (resolved above) locates app/etc/config.php for the enabled-state
     # check; MODULE_LOCATIONS_FILE says where modules outside app/code actually are.
     dep_out="$(MODULES="$MODULES" MODULE_DIR="$MODULE_DIR" MODULE_LOCATIONS_FILE="$MODULE_LOCATIONS_FILE" \
-        COMPOSER_LOCK="${COMPOSER_LOCK:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}" \
+        COMPOSER_LOCK="${COMPOSER_LOCK:-$([[ -f "${MAGENTO_ROOT}/composer.lock" ]] && echo "${MAGENTO_ROOT}/composer.lock" || { [[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock; })}" \
         MAGENTO_ROOT_FOR_DEPS="${MAGENTO_ROOT_FOR_DEPS:-.}" \
-        MAGENTO_CLI="$MAGENTO_CLI" \
+        MAGENTO_CLI="$MAGENTO_CLI" VENDOR_NOTE="$VENDOR_NOTE" \
         python3 -I - <<'PY' 2>&1
 """Validate the dependency graph implied by the supplied modules.
 
@@ -283,12 +401,15 @@ lock_path = os.environ.get('COMPOSER_LOCK', '')
 # Where the shell's resolver located modules: each SUPPLIED module (app/code, vendor/ or
 # dev-packages/), and every third-party module a vendor/ or dev-packages/ package declares.
 locations = {}
+readable_xml = {}   # module -> a module.xml the host can read, for a module that only the container has
 try:
     with open(os.environ.get('MODULE_LOCATIONS_FILE') or os.devnull, encoding='utf-8') as fh:
         for line in fh:
             parts = line.rstrip('\n').split('\t')
             if len(parts) >= 2:
                 locations[parts[0]] = parts[1]
+            if len(parts) >= 5 and parts[3] == 'runner':
+                readable_xml[parts[0]] = parts[4]
 except OSError:
     pass
 
@@ -296,6 +417,8 @@ except OSError:
 def module_xml_path(module_name):
     # Only a SUPPLIED module is read from where the resolver found it. A transitive dependency keeps
     # the MODULE_DIR lookup, so a vendor module stays a leaf of the graph, as documented below.
+    if module_name in mods and module_name in readable_xml:
+        return readable_xml[module_name]
     base = locations.get(module_name) if module_name in mods else None
     base = base or os.path.join(mdir, module_name.replace('_', '/'))
     return os.path.join(base, 'etc', 'module.xml')
@@ -427,6 +550,8 @@ if missing_targets:
     print("FAIL: missing <sequence> targets:")
     for parent, dep in missing_targets:
         print(f"  {parent} declares dependency on {dep}, which is not on disk or in composer.lock")
+    if os.environ.get('VENDOR_NOTE'):
+        print(f"  Note: {os.environ['VENDOR_NOTE']}.")
     sys.exit(1)
 
 # 3b. Enabled-state verification for external sequence targets.
@@ -583,10 +708,39 @@ fi
 # downgraded to non-required (skipped) when there are no unit tests or phpunit is absent.
 # Building Test/Unit paths for every module unconditionally (the old behaviour) made any
 # test-less module fail a *required* check and never deploy (DEP-7).
-PHPUNIT_BIN="vendor/bin/phpunit"
+# run_phpunit <cmd…> — the check passes when every test passed. PHPUnit also exits with 1 for a warning
+# or notice of its own (an extension without its config, a deprecated attribute) and then prints
+# "OK, but there were issues!": the tests are fine, and the note says what PHPUnit counted.
+run_phpunit() {
+    local exit_code=0 summary
+    "$@" >"$CHECK_OUT" 2>&1 || exit_code=$?
+    if [ "$exit_code" -eq 0 ]; then
+        record "phpunit-unit" "true" "pass" "exit 0"
+        return 0
+    fi
+    if grep -q 'OK, but there were issues!' "$CHECK_OUT" && ! grep -Eq 'FAILURES!|ERRORS!' "$CHECK_OUT"; then
+        summary="$(grep -E '^Tests: [0-9]+' "$CHECK_OUT" | tail -n 1)"
+        record "phpunit-unit" "true" "pass" "all tests passed; exit ${exit_code} is for PHPUnit's own warnings or notices: ${summary}"
+        return 0
+    fi
+    # A Test/Unit folder without a test, as a new module has it: the same state as no folder at all.
+    if grep -q '^No tests executed!' "$CHECK_OUT" && ! grep -Eq 'FAILURES!|ERRORS!' "$CHECK_OUT"; then
+        record "phpunit-unit" "false" "skipped" "Test/Unit holds no test (PHPUnit: No tests executed, exit ${exit_code})"
+        return 0
+    fi
+    record "phpunit-unit" "true" "fail" "exit ${exit_code}: $(head -c 500 "$CHECK_OUT" | tr -d '\n')"
+    return "$exit_code"
+}
+
+PHPUNIT_BIN="$(tool_bin vendor/bin/phpunit)"
+# Magento's unit-test config sets the bootstrap that creates factories and proxies on demand. Without it a
+# test that mocks a generated class fails although the code is fine.
+UNIT_CONFIG="$(tool_bin dev/tests/unit/phpunit.xml.dist)"
+unit_config=()
+if runner_available && runner_test_file "$UNIT_CONFIG"; then unit_config=(-c "$UNIT_CONFIG"); fi
 unit_paths=()
 for mod in $MODULES; do
-    unit_dir="$(module_path "$mod")/Test/Unit"
+    unit_dir="$(module_runner_path "$mod" Test/Unit)"
     if runner_test_dir "$unit_dir"; then unit_paths+=("$unit_dir"); fi
 done
 if [ ${#unit_paths[@]} -eq 0 ]; then
@@ -596,9 +750,9 @@ elif runner_available && runner_test_file "$PHPUNIT_BIN"; then
     if [ -n "$RUNNER" ]; then
         # shellcheck disable=SC2206  # intentional word-splitting of the runner prefix
         runner_argv=($RUNNER)
-        run_check "phpunit-unit" "true" "${runner_argv[@]}" "$PHPUNIT_BIN" --no-coverage "${unit_paths[@]}"
+        run_phpunit "${runner_argv[@]}" "$PHPUNIT_BIN" ${unit_config[@]+"${unit_config[@]}"} --no-coverage --colors=never "${unit_paths[@]}" </dev/null
     else
-        run_check "phpunit-unit" "true" "$PHPUNIT_BIN" --no-coverage "${unit_paths[@]}"
+        run_phpunit "$PHPUNIT_BIN" ${unit_config[@]+"${unit_config[@]}"} --no-coverage --colors=never "${unit_paths[@]}"
     fi
 else
     record "phpunit-unit" "false" "skipped" "phpunit not available (runner_kind='${RUNNER_KIND}', RUNNER='${RUNNER}') but Test/Unit dirs exist — install phpunit to run them"
@@ -610,7 +764,7 @@ fi
 # So pending-changes ⇒ PASS (with a note); only a real error or a downgrade / manual-action
 # state ⇒ FAIL. The old "any non-zero ⇒ fail" aborted every legitimate deploy (DEP-1).
 if [ -n "$MAGENTO_CLI" ]; then
-    if $MAGENTO_CLI setup:db:status >"$CHECK_OUT" 2>&1; then
+    if $MAGENTO_CLI setup:db:status </dev/null >"$CHECK_OUT" 2>&1; then
         record "db-status" "true" "pass" "no pending schema/data changes"
     else
         note="$(head -c 500 "$CHECK_OUT" | tr -d '\n')"
@@ -634,23 +788,23 @@ else
     record "db-status" "true" "fail" "magento CLI not available"
 fi
 
-# Required (production): composer install --dry-run
+# Required (production): composer install --dry-run. Composer of the host, told where the Magento root
+# is; a host without one asks the runner, which works in that root.
 if [ "$ENV" = "production" ]; then
-    if ! command -v composer >/dev/null 2>&1; then
-        record "composer-install-dryrun" "true" "fail" "composer not available on PATH"
+    composer_dir=""
+    for dir in "$MAGENTO_ROOT" . src; do
+        if [ -f "${dir}/composer.json" ]; then composer_dir="$dir"; break; fi
+    done
+    if [ -z "$composer_dir" ]; then
+        record "composer-install-dryrun" "true" "fail" "no composer.json found in ${MAGENTO_ROOT}, the project root or src/"
+    elif command -v composer >/dev/null 2>&1; then
+        run_check "composer-install-dryrun" "true" composer install --no-dev --optimize-autoloader --dry-run --working-dir="${composer_dir}"
+    elif in_container; then
+        # shellcheck disable=SC2206
+        runner_argv=($RUNNER)
+        run_check "composer-install-dryrun" "true" "${runner_argv[@]}" composer install --no-dev --optimize-autoloader --dry-run </dev/null
     else
-        # Pick whichever composer.json exists. Prefer the project root, fall back to src/.
-        composer_dir=""
-        if [ -f "composer.json" ]; then
-            composer_dir="."
-        elif [ -f "src/composer.json" ]; then
-            composer_dir="src"
-        fi
-        if [ -n "$composer_dir" ]; then
-            run_check "composer-install-dryrun" "true" composer install --no-dev --optimize-autoloader --dry-run --working-dir="${composer_dir}"
-        else
-            record "composer-install-dryrun" "true" "fail" "no composer.json found in project root or src/"
-        fi
+        record "composer-install-dryrun" "true" "fail" "composer not available on PATH"
     fi
 fi
 
@@ -658,6 +812,7 @@ fi
 if [ "$ENV" = "production" ]; then
     flag_dir="var"
     [ -d "src/var" ] && flag_dir="src/var"
+    [ -d "${MAGENTO_ROOT}/var" ] && flag_dir="${MAGENTO_ROOT}/var" && flag_dir="${flag_dir#./}"
     if [ -d "$flag_dir" ] && [ -w "$flag_dir" ]; then
         record "maintenance-writeable" "true" "pass" "$flag_dir is writeable"
     else
@@ -677,11 +832,11 @@ build_runner_argv() {
 
 # Optional strict: PHPCS
 if [ "$STRICT" = "1" ]; then
-    if runner_available && runner_test_file vendor/bin/phpcs; then
+    if runner_available && runner_test_file "$(tool_bin vendor/bin/phpcs)"; then
         paths=()
-        for mod in $MODULES; do paths+=("$(module_path "$mod")"); done
+        for mod in $MODULES; do paths+=("$(module_runner_path "$mod")"); done
         build_runner_argv
-        run_check "phpcs" "true" "${runner_argv[@]}" vendor/bin/phpcs --standard=Magento2 "${paths[@]}"
+        run_check "phpcs" "true" "${runner_argv[@]}" "$(tool_bin vendor/bin/phpcs)" --standard=Magento2 "${paths[@]}" </dev/null
     else
         record "phpcs" "true" "fail" "--strict set but phpcs not available"
         FAILED=1
@@ -690,11 +845,11 @@ fi
 
 # Optional strict: PHPStan
 if [ "$STRICT" = "1" ]; then
-    if runner_available && runner_test_file vendor/bin/phpstan; then
+    if runner_available && runner_test_file "$(tool_bin vendor/bin/phpstan)"; then
         paths=()
-        for mod in $MODULES; do paths+=("$(module_path "$mod")"); done
+        for mod in $MODULES; do paths+=("$(module_runner_path "$mod")"); done
         build_runner_argv
-        run_check "phpstan" "true" "${runner_argv[@]}" vendor/bin/phpstan analyse --level=8 "${paths[@]}"
+        run_check "phpstan" "true" "${runner_argv[@]}" "$(tool_bin vendor/bin/phpstan)" analyse --level=8 "${paths[@]}" </dev/null
     else
         record "phpstan" "true" "fail" "--strict set but phpstan not available"
         FAILED=1

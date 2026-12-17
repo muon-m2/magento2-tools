@@ -4,9 +4,12 @@
 # Usage: ./resolve-dep-constraint.sh <vendor/package> [project_root]
 #
 # Resolution order (first hit wins):
-#   1. `composer show <package>` — the installed version (host or dockerized php).
-#   2. <project_root>/composer.lock, then <project_root>/src/composer.lock.
-#   3. <project_root>/src/composer.json (or composer.json) `require` value — reused
+#   1. `composer show <package>` — the installed version. Composer is the context's `composer`
+#      ($CONTEXT_FILE, default .claude/.cache/context.json), which runs where vendor/ is: behind the
+#      runner on a Docker project. Without a context: the host's composer, else a running Compose
+#      service `php`.
+#   2. composer.lock in <project_root>, then in the context's Magento root, then in src/.
+#   3. composer.json in the same places, Magento root first — its `require` value is reused
 #      verbatim when it is already a bounded constraint.
 #
 # From a resolved X.Y.Z it prints `>=X.Y.0` (a stable, bounded floor; EQP rejects
@@ -45,13 +48,16 @@ floor_from_version() {
 # --- 1. composer show (installed version) ---
 if [[ "${NO_COMPOSER:-0}" != "1" ]]; then
     COMPOSER_CMD=""
-    if command -v composer >/dev/null 2>&1; then
+    if [[ -f "${CONTEXT_FILE:-.claude/.cache/context.json}" ]] && command -v python3 >/dev/null 2>&1; then
+        m2_context_default COMPOSER_CMD composer
+    elif command -v composer >/dev/null 2>&1; then
         COMPOSER_CMD="composer"
     elif command -v docker >/dev/null 2>&1 && grep -q running <<< "$(docker compose ps php 2>/dev/null)"; then
         COMPOSER_CMD="docker compose exec -T -u magento php composer"
     fi
     if [[ -n "$COMPOSER_CMD" ]]; then
-        ver="$($COMPOSER_CMD show "$pkg" 2>/dev/null \
+        # </dev/null: a container runner reads stdin, and a caller may feed a package list on it.
+        ver="$($COMPOSER_CMD show "$pkg" 2>/dev/null </dev/null \
             | grep -E '^versions' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
         f="$(floor_from_version "${ver:-}")"
         if [[ -n "$f" ]]; then printf '%s\n' "$f"; exit 0; fi
@@ -84,14 +90,19 @@ PY
     fi
 }
 
-for lock in "$root/composer.lock" "$root/src/composer.lock"; do
+# The Magento root of the context, when it is neither the project root nor src/.
+magento_root=""
+m2_context_default magento_root
+case "$magento_root" in ""|.|src|/*) magento_root="" ;; esac
+
+for lock in "$root/composer.lock" ${magento_root:+"$root/$magento_root/composer.lock"} "$root/src/composer.lock"; do
     ver="$(parse_lock_version "$lock" "$pkg" || true)"
     f="$(floor_from_version "${ver:-}")"
     if [[ -n "$f" ]]; then printf '%s\n' "$f"; exit 0; fi
 done
 
 # --- 3. existing require constraint in the project's composer.json ---
-for cj in "$root/src/composer.json" "$root/composer.json"; do
+for cj in ${magento_root:+"$root/$magento_root/composer.json"} "$root/src/composer.json" "$root/composer.json"; do
     [[ -f "$cj" ]] || continue
     if command -v python3 >/dev/null 2>&1; then
         existing="$(python3 -I - "$cj" "$pkg" <<'PY' || true

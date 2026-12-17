@@ -14,7 +14,7 @@ Never assume a tool exists; degrade explicitly.
 | Probe | How to detect | If missing |
 |-------|---------------|------------|
 | Base URL | `CLAUDE.md` line `Base URL:` → else `{magento} config:show web/secure/base_url` → else ask | Halt 6B with "no base URL — smoke cannot run". |
-| Admin URL fragment | `{runner} php -r "echo (require '{ctx.magento_root}/app/etc/env.php')['backend']['frontName'] ?? 'admin';"` (layout-aware path — bare `app/etc/env.php` is wrong in a `src/` layout) | Default `/admin` and warn. Pass it to the browser driver as `--admin-path=/<frontName>`. |
+| Admin URL fragment | `{runner} php -r "echo (require 'app/etc/env.php')['backend']['frontName'] ?? 'admin';"`. Behind a container runner the path has no root prefix. With bare PHP in a `src/` layout it is `{ctx.magento_root}/app/etc/env.php` | Default `/admin` and warn. Pass it to the browser driver as `--admin-path=/<frontName>`. |
 | Admin user | `CLAUDE.md` line `Smoke admin user:` → else env `M2_SMOKE_ADMIN_USER` → else prompt once | Halt S3 only; other suites continue. |
 | Admin password | env `M2_SMOKE_ADMIN_PASS` → else prompt once (echo suppressed). **Do NOT read the password from `CLAUDE.md`** — that file is committed; a password there leaks into version control. (A `Smoke admin pass:` line in CLAUDE.md, if present, must be ignored and the user warned.) | Halt S3 only. |
 | HTTP client | `{ctx.tools.curl}` (resolved by `context`) → fallback `{runner} php -r "echo function_exists('curl_init') ? 'php' : 'no';"` | Skip S2; record explicit limitation. |
@@ -100,6 +100,9 @@ every other `var/log/*.log`, and `var/report/**` — because Magento writes fail
 and two of them never touch `exception.log`. Run the scripts, do not read them. On exit `0` nothing more is
 needed. **On any other exit code read `references/error-signal-baseline.md` before you classify a signal**:
 level policy, attribution rules, all exit codes, allowlist, and how a fixed signal stays in the diff.
+
+Both scripts read `{ctx.magento_root}/var` on the host. With a stack profile whose `synced_paths` cover neither
+`var` nor `.`, the logs are only in the container: record S1 and S8 as not measurable, never as passed.
 
 ```bash
 # S1 — capture. Second arg is {ctx.magento_root}; omit to auto-resolve. Prints 2 lines;

@@ -62,14 +62,20 @@ that changes a public signature. Those need approval at Phase 3.
 ## Dry Run First
 
 ```
-{ctx.runner} vendor/bin/rector process --dry-run {ctx.magento_root}/app/code/{Vendor}/{Module}
+{ctx.runner} {ctx.tools.rector} process --dry-run {module_run_path}
 ```
 
 Review the diff. Apply when ready:
 
 ```
-{ctx.runner} vendor/bin/rector process {ctx.magento_root}/app/code/{Vendor}/{Module}
+{ctx.runner} {ctx.tools.rector} process {module_run_path}
 ```
+
+`{module_run_path}` is the module as the runner sees it. A container runner works in the Magento root:
+`app/code/{Vendor}/{Module}`. Bare PHP works in the project root: `{ctx.magento_root}/app/code/{Vendor}/{Module}`.
+Run the command from the project root. The diff names files as the runner sees them; edit them by their host path.
+Rector changes the files where it runs. On a project with a stack profile, a module outside `synced_paths` comes back to
+the host with `{ctx.stack_profile.sync_from} <path>` (`context/references/stack-profile.md`).
 
 ## Per-Rule Application
 
@@ -88,8 +94,14 @@ return RectorConfig::configure()
 ```
 
 ```
-{ctx.runner} vendor/bin/rector process --config rector.php
+{ctx.runner} {ctx.tools.rector} process --config rector.php
 ```
+
+Write the file to `{ctx.magento_root}/rector.php`. Bare PHP with another Magento root: `--config {ctx.magento_root}/rector.php`.
+On a project with a stack profile the Magento root is normally not in `synced_paths`, so the container does not get the file:
+copy it in with `{ctx.stack_profile.sync_to} rector.php` after each change, and at the end remove it on both sides
+(`{ctx.runner} rm -f rector.php`). Never overwrite a `rector.php` the project already has: ask the runner
+(`{ctx.runner} test -f rector.php`) and use another name with `--config`.
 
 Swap the single rule in `->withRules([...])` for the next one and re-run. A commit per
 single-rule run makes reverting one easier.

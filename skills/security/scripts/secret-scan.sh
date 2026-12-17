@@ -2,7 +2,8 @@
 # secret-scan.sh — find committed secrets.
 #
 # Usage: secret-scan.sh [<scan-path>]
-#   <scan-path>  default: the app/ tree, else src/app, app/code or src/app/code.
+#   <scan-path>  default: the app/ tree of the context's Magento root, else app, src/app, app/code
+#                or src/app/code.
 #
 # Strategy:
 #   1. Try gitleaks (preferred — purpose-built).
@@ -26,8 +27,12 @@ m2_handle_help "$@"
 # Secrets live OUTSIDE app/code too — most importantly the crypt key in app/etc/env.php. Default
 # to the whole `app/` tree (custom code + app/etc + design/i18n) so env.php is covered, but NOT
 # vendor/var/pub/generated (third-party noise). An explicit path argument still wins.
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
 if [ -n "${1:-}" ]; then
     SCAN_PATH="$1"
+elif [ -n "$CTX_ROOT" ] && [ -d "${CTX_ROOT%/}/app" ]; then
+    SCAN_PATH="${CTX_ROOT%/}/app"; SCAN_PATH="${SCAN_PATH#./}"
 elif [ -d app/etc ]; then
     SCAN_PATH="app"
 elif [ -d src/app/etc ]; then

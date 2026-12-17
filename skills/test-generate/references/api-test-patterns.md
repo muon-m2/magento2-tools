@@ -117,8 +117,11 @@ The base class includes a `getCustomerToken()` helper; reuse it.
 
 ```bash
 {ctx.runner} vendor/bin/phpunit -c dev/tests/api-functional/phpunit_rest.xml \
-    {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Api
+    app/code/{Vendor}/{Module}/Test/Api
 
 {ctx.runner} vendor/bin/phpunit -c dev/tests/api-functional/phpunit_graphql.xml \
-    {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Api/GraphQl
+    app/code/{Vendor}/{Module}/Test/Api/GraphQl
 ```
+
+Before the first run read `references/running-tests.md`: why the path has no root prefix, the `.dist` name of each
+config, and how to check that it is there.

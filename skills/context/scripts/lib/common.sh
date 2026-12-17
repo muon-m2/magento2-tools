@@ -26,6 +26,21 @@
 #   m2_context_default <VAR> [<key>]             set VAR from that context key (default: VAR in lower
 #                                                case) unless VAR has a value. VAR is empty afterwards
 #                                                when there is no context, no python3 or no value
+#   m2_runner_path <path>                        the path as a command behind the runner sees it. A
+#                                                container runner works in the Magento root, so the
+#                                                root prefix goes ("src/app/code/A/B" -> "app/code/A/B",
+#                                                the root itself -> "."). Unchanged for bare PHP, for a
+#                                                root of "." and for a path outside the root. Reads
+#                                                RUNNER_KIND and MAGENTO_ROOT, else the context
+#   m2_stack_shared <path>                       0 when the host and the PHP container share that path
+#                                                (relative to the Magento root, or with the root
+#                                                prefix), or when the project has no stack profile;
+#                                                1 when only one side has it
+#   m2_stack_push <path…>                        copy host paths that are not shared into the container
+#                                                (stack_profile.sync_to). Does nothing for a shared path
+#                                                or without a stack profile. Returns 1 when a copy failed,
+#                                                the stack has no copy tool, or a path is outside the root
+#   m2_stack_pull <path…>                        the same from the container to the host (sync_from)
 #
 # Log line: "LEVEL: script: message", or "LEVEL: [run id] script: message" when M2_RUN_ID is set.
 # Sourcing changes no shell option, so a caller keeps its own `set` line. Works in bash 3.2.
@@ -137,3 +152,103 @@ m2_context_default() {
     fi
     printf -v "$1" '%s' "$_value"
 }
+
+# --- Runner paths and stack sync ---
+# See context/references/stack-profile.md.
+
+# Path relative to the Magento root, or empty when the path lies outside it.
+_m2_root_relative() {
+    local path="${1%/}" root="${MAGENTO_ROOT:-}"
+    if [ -z "$root" ]; then m2_context_default MAGENTO_ROOT; root="${MAGENTO_ROOT:-.}"; fi
+    root="${root%/}"; root="${root#./}"; path="${path#./}"
+    case "$path" in "${PWD}"/*) path="${path#"${PWD}"/}" ;; "$PWD") path="." ;; esac
+    if [ -z "$root" ] || [ "$root" = "." ]; then
+        case "$path" in /*) return 0 ;; *) printf '%s\n' "${path:-.}" ;; esac
+        return 0
+    fi
+    case "$path" in
+        "$root") printf '.\n' ;;
+        "$root"/*) printf '%s\n' "${path#"$root"/}" ;;
+    esac
+}
+
+m2_runner_path() {
+    local relative
+    if [ -z "${RUNNER_KIND:-}" ]; then m2_context_default RUNNER_KIND; fi
+    case "${RUNNER_KIND:-}" in
+        docker-compose|docker-exec|custom)
+            relative="$(_m2_root_relative "$1")"
+            printf '%s\n' "${relative:-$1}" ;;
+        *) printf '%s\n' "$1" ;;
+    esac
+}
+
+# _m2_stack_query <field|shared> [<root-relative path>] — one profile field, or exit 0/1 for "shared".
+# Exit 3: the project has no stack profile.
+_m2_stack_query() {
+    local file="${CONTEXT_FILE:-.claude/.cache/context.json}"
+    if [ ! -f "$file" ] || ! command -v python3 >/dev/null 2>&1; then return 3; fi
+    python3 -I - "$file" "$@" <<'PY'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding='utf-8') as fh:
+        profile = json.load(fh).get('stack_profile')
+except (OSError, ValueError, AttributeError):
+    sys.exit(3)
+if not isinstance(profile, dict):
+    sys.exit(3)
+if sys.argv[2] != 'shared':
+    value = profile.get(sys.argv[2])
+    if isinstance(value, str) and value:
+        print(value)
+        sys.exit(0)
+    sys.exit(1)
+synced = profile.get('synced_paths')
+if not isinstance(synced, list):
+    sys.exit(1)
+path = sys.argv[3].strip('/') or '.'
+for entry in synced:
+    entry = str(entry).strip('/') or '.'
+    if entry == '.' or path == entry or path.startswith(entry + '/'):
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+m2_stack_shared() {
+    local relative rc
+    relative="$(_m2_root_relative "$1")"
+    _m2_stack_query shared "${relative:-$1}"; rc=$?
+    [ "$rc" -eq 3 ] && return 0
+    return "$rc"
+}
+
+# _m2_stack_copy <profile field> <path…>
+_m2_stack_copy() {
+    local field="$1" tool rc path relative bad=0; shift
+    tool="$(_m2_stack_query "$field")"; rc=$?
+    [ "$rc" -eq 3 ] && return 0
+    for path in "$@"; do
+        relative="$(_m2_root_relative "$path")"
+        # The copy tools take a path below the Magento root. An absolute path that is not below it has no
+        # place in the container.
+        case "${relative:-$path}" in
+            /*) m2_warn "${path} is outside the Magento root, so it is not copied"; bad=1; continue ;;
+        esac
+        relative="${relative:-$path}"
+        if m2_stack_shared "$relative"; then continue; fi
+        if [ -z "$tool" ] || [ ! -x "$tool" ]; then
+            m2_warn "${relative} is not shared with the container, and the stack has no ${field} tool"; bad=1; continue
+        fi
+        # The tool calls docker, which reads stdin: it must not drain the caller's.
+        if "$tool" "$relative" </dev/null >&2; then m2_info "${field}: ${relative}"; else
+            m2_warn "${field} failed for ${relative}"; bad=1
+        fi
+    done
+    return "$bad"
+}
+
+m2_stack_push() { _m2_stack_copy sync_to "$@"; }
+m2_stack_pull() { _m2_stack_copy sync_from "$@"; }

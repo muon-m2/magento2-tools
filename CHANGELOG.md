@@ -6,6 +6,44 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.1.0] — 2026-12-17 — docker-magento works with nothing to configure
+
+Projects built with [markshust/docker-magento](https://github.com/markshust/docker-magento) are recognised by the
+plugin itself. You set no runner, no container and no path, and you need no PHP on the host. Many of the path fixes also
+repair other Docker projects that keep Magento in `src/`. [Configuration](docs/configuration.md) has the details and
+the limits.
+
+### Added
+- **context:** a docker-magento project is recognised from `bin/clinotty` and the `markoshust/magento-*` images.
+  Commands run through `bin/clinotty` as the user of the image, and Magento is found in `src/`. The context has two
+  new fields, `stack` and `stack_profile`, with the services, the shared paths and the copy commands.
+- **context:** no PHP is needed on the host. Version, edition and theme are read without it. Paths the container
+  does not share with the host, such as `vendor/` and `bin/magento`, are read in the container, and an old copy on
+  the host is ignored.
+- **context:** when the stack is stopped, the plugin says so and names `bin/start`. It never takes the PHP of the
+  host in its place, and it notices by itself when the containers were started, stopped or mounted anew.
+- **doctor** shows the stack, the shared paths, a stopped stack, a `Docker user:` that the image does not have, and an
+  `app/code` folder you cannot write to.
+- **Files outside the shared paths:** a file a skill writes where the container does not see it is copied in with
+  `bin/copytocontainer`. The plugin never copies all of `vendor/` by itself.
+- **test-generate, feature, debug:** coverage and step debugging use the separate Xdebug service of the stack.
+  A new reference, `running-tests.md`, has the test commands for a container.
+- **docs:** "docker-magento: nothing to configure" in `docs/configuration.md`, linked from the README.
+
+### Fixed
+- **lint, review, upgrade, module-create, i18n:** tools behind a Docker runner get the path as the container sees
+  it, and findings keep the path on the host. Before, a project with Magento in `src/` passed host paths into the
+  container and found nothing.
+- **lint:** `run-analysis.sh` and `apply-fixes.sh` take the runner of the project context when none is passed.
+  Before, they looked for the tools on the host only.
+- **deploy:** pre-flight, pending work, snapshot and smoke tests work when only the container holds `vendor/` and
+  the database. The base URL comes from the store. A `Test/Unit` folder without a test is reported as skipped and no
+  longer stops the pre-flight.
+- **security, perf-audit, debug, breeze-compat:** scans and probes run in the container where the files or the
+  services are only there, such as the advisory scan and the Redis check.
+- **test-generate, feature, widget, webapi, eav-attribute, data-migration, extension-point:** test and CLI commands
+  in the instructions use paths relative to the Magento root behind a runner.
+
 ## [3.0.1] — 2026-12-17 — The PHP container you name is the one that is used
 
 Small corrections to 3.0.0. If you set a PHP container and also have a `Runner:` line in `CLAUDE.md` or a running

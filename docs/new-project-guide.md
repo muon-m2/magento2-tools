@@ -51,7 +51,12 @@ non-standard setups, commit a `.claude/m2.json`:
 { "php_container": "my-php-container", "magento_root": "src" }
 ```
 
-or export `M2_PHP_CONTAINER` / `M2_MAGENTO_ROOT` (env wins over file). A configured
+A [markshust/docker-magento](https://github.com/markshust/docker-magento) project is not such a
+setup. It is recognised from its files and needs neither of the two settings: skip this step, and
+start the containers with `bin/start` before Step 3. Details and limits:
+[Configuration](configuration.md#docker-magento-nothing-to-configure).
+
+For other setups you can also export `M2_PHP_CONTAINER` / `M2_MAGENTO_ROOT` (env wins over file). A configured
 container wins over a `Runner:` line in `CLAUDE.md`. One that is not running falls through to detection, and changing any
 override busts the resolver cache automatically.
 

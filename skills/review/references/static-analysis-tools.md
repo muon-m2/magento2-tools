@@ -2,6 +2,20 @@
 
 Use tools opportunistically. Missing tools are skipped checks, not module defects.
 
+## Where the commands run
+
+The commands below are written for bare PHP in the Magento root. When `{ctx.runner}` is not empty, PHP, Composer
+and everything in `vendor/bin` run behind it:
+
+- Put `{ctx.runner}` in front and run from the project root. Never `cd` first.
+- A container runner works in the Magento root. Give it `<module-path>` without `{ctx.magento_root}/`:
+  `app/code/Acme/Foo` for the host's `src/app/code/Acme/Foo`. Read and edit files with the host path.
+- Ask the runner whether a tool is there, not the host: the host may have no `vendor/`, or an old copy.
+  `scripts/static-tool-probe.sh` does this and prints each command ready to run.
+- A file that a command writes behind the runner is in the container. Take the result from stdout.
+
+The rules in full: `context/references/stack-profile.md`.
+
 ## Safe File-Only Checks
 
 ```bash
@@ -53,9 +67,9 @@ npm run typecheck
 Run only when a working Magento installation is clearly available and the user wants validation:
 
 ```bash
-bin/magento setup:di:compile
-bin/magento setup:db-declaration:generate-whitelist --module-name=<Vendor_Module>
-bin/magento i18n:collect-phrases <module-path> -o /tmp/<module>.csv
+{ctx.magento_cli} setup:di:compile
+{ctx.magento_cli} setup:db-declaration:generate-whitelist --module-name=<Vendor_Module>
+bash ${CLAUDE_PLUGIN_ROOT}/skills/i18n/scripts/extract.sh <module-path> <output-csv>   # runs i18n:collect-phrases
 ```
 
 Classify failures carefully:

@@ -7,7 +7,7 @@
 #   TARGET_MODULE   e.g. "Acme_Foo" (required)
 #   TARGET_PATH     e.g. "app/code/Acme/Foo" (required)
 #   SCOPE           "module" (default) | "site"
-#   SCAN_ROOT       default: app/code or src/app/code
+#   SCAN_ROOT       default: {magento_root of the context}/app/code, else app/code or src/app/code
 #   DOCS_ROOT       default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR      default: {DOCS_ROOT}/breeze-compat
 #   SKILL_VERSION   default: the version in SKILL.md
@@ -26,6 +26,13 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
+# The context knows the Magento root. The guess is for a run without one.
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+if [ -n "$CTX_ROOT" ]; then
+    CTX_ROOT="${CTX_ROOT%/}/"; CTX_ROOT="${CTX_ROOT#./}"
+    SCAN_ROOT="${SCAN_ROOT:-${CTX_ROOT}app/code}"
+fi
 SCAN_ROOT="${SCAN_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/breeze-compat}"

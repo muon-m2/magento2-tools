@@ -79,6 +79,13 @@ expertise and say so in the report.
    In a quick review check only Tier 1. When the brief says that Tier 3 is off, skip it.
 5. Classify each finding by the severity scale; a higher severity needs direct security/data-integrity
    evidence, not a theoretical risk.
+6. Code that is not on the host: when `stack_profile` in `.claude/.cache/context.json` is not null, the PHP
+   container shares only part of the Magento root with the host. `vendor/` and Magento core may then be missing on
+   the host, or be an old copy. Read such a file through the runner, from the project root:
+   `<runner> cat vendor/<package>/<file>`, `<runner> grep -rn <pattern> vendor/<package>`. `<runner>` is `runner` in
+   that file, or the one in your brief. Behind it use only `cat`, `grep`, `ls`, `find` and `test`. No runner, or it
+   does not answer: go on with the host files and name in the report what you could not read. Rules:
+   `${CLAUDE_PLUGIN_ROOT}/skills/context/references/stack-profile.md`.
 
 ## Output (return as your final message — it is the result, not a chat reply)
 

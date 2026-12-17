@@ -1,6 +1,6 @@
 ---
 name: deploy
-version: 1.6.0
+version: 1.6.1
 description: >-
   Deploy Magento 2 modules: pre-flight checks, ordered execution, smoke tests, rollback on
   failure. Use to deploy changes, enable a module, run setup:upgrade after a code change, or roll
@@ -47,7 +47,7 @@ requires `bin/magento`."
 
 ### Phase 1 — Pre-flight Validation
 
-Run **without modifying state**. Take `{timestamp}` (UTC, `YYYY-MM-DD-HHMMSS`) once here and use it in every file name
+Run **without modifying state**, from the project root (the scripts give the runner its own paths). Take `{timestamp}` (UTC, `YYYY-MM-DD-HHMMSS`) once here and use it in every file name
 of the run. Required by default:
 
 | Check                      | Command                                                         | When required               |
@@ -123,9 +123,9 @@ pre-approves it when `--env` is not `production`. Production needs the typed con
 
 Read `references/maintenance-mode.md` first when the plan enables maintenance mode.
 
-With `--snapshot`, or "yes" to the production prompt, first run, from the Magento root and with an
-absolute output path (add `--include-db` and `--include-vendor` as asked; it prints the archive path and the restore
-commands, and any exit code but 0 means there is no usable snapshot):
+With `--snapshot`, or "yes" to the production prompt, first run, from the project root (add `--include-db` and
+`--include-vendor` as asked; it prints the archive path and the restore commands, and any exit code but 0 means there
+is no usable snapshot; the DB dump runs behind `{ctx.runner}`):
 
 ```bash
 OUTPUT_BASENAME=deploy-{env}-{timestamp} bash ${CLAUDE_SKILL_DIR}/scripts/snapshot.sh {output_root}/deployments
@@ -158,9 +158,11 @@ paths and commands for manual completion.
 ### Phase 5 — Smoke Tests
 
 ```bash
-MODULES="{modules}" BASE_URL={host} MAGENTO_ROOT={ctx.magento_root} SINCE_TS={Phase 3 start, ISO 8601} \
+MODULES="{modules}" MAGENTO_ROOT={ctx.magento_root} SINCE_TS={Phase 3 start, ISO 8601} \
 bash ${CLAUDE_SKILL_DIR}/scripts/smoke.sh
 ```
+
+It reads the store's base URL from its configuration. Pass `BASE_URL=` only to test another address.
 
 It prints one result per check as JSON: module and DB status, the REST, GraphQL, admin, storefront, cron and queue
 surfaces, and new `var/report` files and log errors since the deploy. Exit 0 means that the checks ran, so read each

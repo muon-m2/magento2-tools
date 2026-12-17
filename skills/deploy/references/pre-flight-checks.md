@@ -3,6 +3,11 @@
 State-free checks run before any deploy command. Failure of a Required check aborts the
 deploy. Failure of an Optional check is logged and continues.
 
+Run `preflight.sh` from the project root. Where the stack profile says that `vendor/` is not shared with
+the host, it lists the modules in `vendor/` through the runner, and a check note says "in the
+container". A note with "NOT looked up" means that neither side could be read: the module may still be
+installed.
+
 ## Required (All Environments)
 
 ### Module registration
@@ -45,8 +50,12 @@ package sets `extra.magento.module-name`.
 ### Unit tests
 
 ```bash
-{runner} vendor/bin/phpunit {modules-test-unit-paths}
+{runner} vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist {modules-test-unit-paths}
 ```
+
+`-c` only when that file exists where the runner works: it sets the bootstrap that creates factories and
+proxies. Paths are as the runner sees them: behind a container runner they have no `{magento_root}/`,
+with bare PHP every path starts with it, the tool and the config included. `preflight.sh` does both.
 
 Required: all tests pass. Skipped/incomplete are allowed but reported.
 
