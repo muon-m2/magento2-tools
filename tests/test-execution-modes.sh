@@ -50,6 +50,15 @@ for skill in "${!DEFAULT[@]}"; do
     esac
 done
 
+# `audit` sends its reviewer agents without asking. A second rule that called them opt-in made runs
+# without a flag skip every reviewer.
+while IFS= read -r line; do
+    echo "FAIL: subagents need no separate authorization: $line"; FAIL=1
+done < <(grep -rniE 'dispatch needs authorization|opt-in authorization|subagents?( at once)? is opt-in|explicitly authorized and used|parallel \(explicit|ask once before phase 2' \
+    skills/audit skills/review skills/context/references/execution-modes.md docs README.md commands)
+grep -qF 'without asking first' skills/audit/SKILL.md \
+    || { echo "FAIL: audit/SKILL.md must say that the agents are dispatched without asking first"; FAIL=1; }
+
 # The RCA gate stays in the main conversation in either mode.
 grep -q 'approval gate below always runs in the main' skills/fix/SKILL.md \
     || { echo "FAIL: fix must pin the RCA gate to the main conversation"; FAIL=1; }

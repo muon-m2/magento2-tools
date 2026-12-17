@@ -2,12 +2,13 @@
 
 How `audit` fans the dimensions out, and the model tiers it applies.
 
-## Authorization
+## When
 
-Dispatching several read-only subagents at once is opt-in, exactly like
-`review`'s parallel review. Ask once before Phase 2 unless the user already
-requested parallel/fast execution. If declined, run the dimensions **sequentially** — the Phase 3
-consolidation is byte-for-byte identical either way, only slower.
+`agents` is the default of `audit`: dispatch without asking first. The agents are read-only, so there is
+nothing to approve. Run the dimensions **sequentially** in the main conversation only when the mode is
+`inline`: by `--inline`, by plain language, or by `execution_mode` in `.claude/m2.json`
+(`context/references/execution-modes.md`). When the harness cannot start subagents, do the same and say
+so in the report. The Phase 3 consolidation is identical either way.
 
 ## What runs as an agent vs a script
 

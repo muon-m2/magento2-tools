@@ -79,7 +79,7 @@ Verification:
 
 ## Parallel Review Subtasks
 
-Include this section only when subagents were explicitly authorized and used.
+Include this section only when subagents were used.
 
 | Subtask                | Model / Agent | Scope | Result Summary |
 |------------------------|---------------|-------|----------------|

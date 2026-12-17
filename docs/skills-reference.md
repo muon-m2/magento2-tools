@@ -21,7 +21,8 @@ on any invocation, with a per-project default from `"execution_mode"` in
 `.claude/m2.json`; with neither, `audit` fans out and the rest run `auto`. See [Configuration](configuration.md#execution-modes-agents-inline-auto).
 
 **Output root.** Every artifact-producing skill accepts `--docs-root={path}` to relocate
-its output from `.docs/` (see [Configuration](configuration.md#output-conventions)).
+its output from `.docs/` (see [Configuration](configuration.md#output-conventions)). A report never
+replaces an earlier one: the second run of a day is saved as `…-{date}-2`.
 
 ---
 
@@ -198,7 +199,7 @@ re-scans and never edits code. *audit finds; triage decides who fixes.*
 
 - **Invocation:** `[--from=<report.json|dir>] [--waivers=<path>] [--min-severity=<level>]
   [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>] [<Vendor>_<Module>]`.
-  `--from` defaults to the newest `.docs/audits/*-audit-*.json`.
+  `--from` defaults to the newest audit of the module in `.docs/audits/`.
 - **Phases:** context → ingest (JSON only; major `schemaVersion` mismatch is a hard error)
   → fingerprint + dedupe across dimensions → waivers → confidence filter → route
   (`scripts/build-plan.sh` calls `context/scripts/route-finding.sh` per finding)
@@ -230,7 +231,7 @@ batch; if the routing is wrong, fix the matrix and re-run `triage`.
 - **Invocation:** `[--from=<plan.json|audit.json>] [--batch=<owner,…>] [--dry-run]
   [--yes] [--no-closure] [--docs-root=<path>] [<Vendor>_<Module>]`. An audit document
   passed to `--from` is triaged inline first. `--from` defaults to the newest
-  `.docs/remediation/*-plan-*.json`.
+  plan in `.docs/remediation/`.
 - **Phases:** context + branch (`remediation/{slug}`; refuses to start on a dirty tree) →
   load and validate the plan → present a batch and take **one approval** → execute each
   finding through its owner, commit, run its `verification` → next batch →
@@ -308,8 +309,7 @@ emitters owned by the `context` hub.
   for changed-files-only; `--quick` for a Tier-1 pass; `--format=json|sarif`;
   `--no-tier-3`.
 - **Modes:** full (default for *audit*/*release-readiness*/*comprehensive*), quick
-  (<20 PHP files, no API/route surfaces), diff, optional parallel (explicit
-  authorization).
+  (<20 PHP files, no API/route surfaces), diff. Subagents in `agents` mode.
 - **Phases:** scope identification (aborts if module identity unresolvable) →
   architecture map → optional tool passes → quality/architecture review → report →
   fixes only on request (severity order, re-checked per fix).

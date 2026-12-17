@@ -1,8 +1,9 @@
 # Parallel Review
 
-Use parallel subagents only when `agents` mode is selected — by a `--agents` flag, plain
-language ("use parallel agents", "delegate"), or `execution_mode` in `.claude/m2.json` (`{ctx.execution_mode}`)
-(`context/references/execution-modes.md` is the selection contract). Parallel review is
+Use parallel subagents when the mode is `agents`: by a `--agents` flag, plain language ("use parallel
+agents", "delegate"), `execution_mode` in `.claude/m2.json` (`{ctx.execution_mode}`), or because `auto`,
+the default of `review`, resolved to it (`context/references/execution-modes.md` is the selection
+contract). No separate authorization is needed. Parallel review is
 useful for large modules, security-sensitive modules, or modules with many independent
 surfaces. It is not required for small modules.
 
