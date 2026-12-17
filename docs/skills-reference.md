@@ -178,13 +178,19 @@ deduplicated, severity-ranked report + one merged SARIF. The *inspect* counterpa
 `feature`. For a single dimension, invoke that dimension's skill directly.
 
 - **Invocation:** `[--scope=module|site] [--include=<dim,dim>] [--exclude=<dim,dim>]
-  [--release-readiness] <Vendor>_<Module>`.
+  [--release-readiness] [--compare[=<baseline.json>]] [--fail-on=<severity> [--new-only]]
+  <Vendor>_<Module>`.
 - **Phases:** context → dimension selection (surface-adaptive) → parallel fan-out (reviewer
   subagents + scripted `build-findings.sh` scanners) → consolidate (`scripts/consolidate.sh`:
   dedup by `file:line`+category+title, severity-rank, verdict/score) → consolidated report.
 - **Consolidation:** duplicates across dimensions collapse to one finding tagged with every
   dimension that raised it, keeping the highest severity; overall `PASS`/`CONDITIONAL`/`FAIL`
   verdict + score.
+- **History:** every audit adds a line to `.docs/findings/history.jsonl`, and the report shows the last five audits of
+  the module with score, counts, new and closed findings. `--compare` without a file takes the last audit. New and closed
+  are counted only between audits that ran the same dimensions.
+- **Threshold:** `--fail-on=high` ends with one `AUDIT GATE: PASS|FAIL|UNKNOWN` line. For a CI job see
+  [Configuration](configuration.md#audit-threshold).
 - **Outputs:** `.docs/audits/{Vendor}_{Module}-audit-{date}.md|.json|.sarif` (`outputKind=audit`);
   per-dimension artifacts remain under their own category dirs.
 - **Related:** dispatches `review` + every specialist audit; `triage` turns its

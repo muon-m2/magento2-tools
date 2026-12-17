@@ -4,7 +4,7 @@
 # Injects whichever of the audit's non-findings top-level fields META_FILE carries, between
 # JSON emission and SARIF so they land in JSON only. consolidate.sh supplies `audit_verdict`,
 # `audit_score` and `dimension_coverage`; compare-findings.sh supplies `closure`,
-# `verdict_delta`, `score_delta` and `baseline_report`. No-op when META_FILE is unset/missing.
+# `comparison`, `verdict_delta`, `score_delta` and `baseline_report`. No-op when META_FILE is unset/missing.
 #
 # Usage (invoked by emit-findings.sh):
 #   META_FILE=<meta.json> bash audit-verdict.sh <output-json-file>
@@ -34,7 +34,7 @@ with open(os.environ['META_FILE']) as fh:
 # consolidate.sh contributes the first three; compare-findings.sh the closure keys.
 # One hook, driven entirely by what META_FILE actually contains.
 for k in ('audit_verdict', 'audit_score', 'dimension_coverage',
-          'closure', 'verdict_delta', 'score_delta', 'baseline_report'):
+          'closure', 'comparison', 'verdict_delta', 'score_delta', 'baseline_report'):
     if k in meta:
         doc[k] = meta[k]
 with open(doc_path, 'w') as fh:

@@ -228,6 +228,7 @@ gate. They are always namespaced:
 | `/magento2-tools:test` | `test-generate` | Generate unit, integration, API, JS, or MFTF tests for a Magento 2 module |
 | `/magento2-tools:triage` | `triage` | Turn a findings report into an ordered, approvable remediation plan — who fixes what, in what order |
 | `/magento2-tools:upgrade` | `upgrade` | Detect BC breaks, deprecations, and required changes when upgrading a Magento 2 module to a new Magento/PHP version |
+| `/magento2-tools:usage` | `usage.sh` | Where the tokens of a session went — by skill, by subagent type, by file read |
 <!-- END GENERATED: commands -->
 
 Every command except `scaffold` is user-invoked only: you type `/magento2-tools:<name>`, and the model
@@ -282,11 +283,11 @@ detection. Changing any override busts the resolver cache automatically.
   plugin.json        # plugin manifest
   marketplace.json   # this repo doubles as its own marketplace ("muon-m2")
 skills/              # 36 skills (auto-discovered by Claude Code)
-commands/            # 21 /magento2-tools:<verb> shortcut commands (auto-discovered)
+commands/            # 22 /magento2-tools:<verb> shortcut commands (auto-discovered)
 agents/              # first-party read-only subagents: reviewer (per-dimension review) + explorer (code comprehension/tracing)
 hooks/               # .docs/ path guard (PreToolUse) + warn-only context-budget hook (UserPromptSubmit / Skill) + run tracker (Agent / after compaction)
 tests/               # contract test harness
-scripts/             # release-notes helper (used by .github/workflows/release.yml) + token-report.py (where a session's tokens went)
+scripts/             # release-notes helper (used by .github/workflows/release.yml) + usage.sh and token-report.py (where a session's tokens went)
 ```
 
 Bundled scripts are invoked from SKILL.md as `${CLAUDE_SKILL_DIR}/scripts/<name>` (own

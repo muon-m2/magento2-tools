@@ -18,8 +18,16 @@ for path in sorted(glob.glob('commands/*.md')):
     text = open(path, encoding='utf-8').read()
     name = os.path.basename(path)[:-3]
     hint = re.search(r'^argument-hint:\s*(.+)$', text, re.M).group(1)
-    skill = re.search(r'magento2-tools:([a-z0-9-]+)`', text).group(1)
     commands[name] = (text, hint)
+    script = re.search(r'\$\{CLAUDE_PLUGIN_ROOT\}/(\S+\.sh)', text)
+    skill = re.search(r'magento2-tools:([a-z0-9-]+)`', text)
+    if not skill and script:  # runs one script: its header comment is the documentation
+        header = re.match(r'(?:#.*\n)+', open(script.group(1), encoding='utf-8').read()).group(0)
+        for flag in sorted(set(re.findall(r'--[a-z][a-z-]*', hint))):
+            if not re.search(re.escape(flag) + r'(?![a-z-])', header):
+                problems.append(f'{path}: hint offers {flag}, which {script.group(1)} does not document')
+        continue
+    skill = skill.group(1)
     if name == 'scaffold':  # dispatcher: "--flags" is a placeholder for the target skill's own
         continue
     docs = ''.join(open(p, encoding='utf-8').read() for p in
