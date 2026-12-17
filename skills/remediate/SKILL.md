@@ -68,8 +68,9 @@ building new behaviour, this skill orchestrates closing known defects.
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`); capture `vendor`, `docs_root`, `runner` and `theme.breeze`.
 
-**Unfinished run.** Before anything else, look for one as `context/references/run-manifest.md` §"Find an unfinished run"
-says, and ask: continue, start fresh, or stop. An approval from another run, or of content that has changed, never counts.
+**Unfinished run.** First look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. The question
+names each gate that "continue" would confirm. Nothing else carries one over.
 A continued run works on the plan and the branch it was started with, not on the newest plan.
 
 Then resolve the working branch:

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import subprocess
 import sys
 import unicodedata
@@ -36,6 +37,9 @@ FORMAT = '%Y-%m-%dT%H:%M:%SZ'
 MAX_TEXT = 300        # characters of a free text: a manifest holds facts, not content
 MAX_FILES = 200       # uncommitted files whose content is recorded
 GIT_SECONDS = 10
+ABSENT = 'absent'     # in place of a hash: the file is gone
+# The only gates that Continue can confirm. All others, such as a deploy or a push, are asked every time.
+CARRIES = {'fix': r'rca', 'remediate': r'batch-\d+', 'upgrade': r'plan'}
 BUSY_SECONDS = 900    # a run written to this recently may still be working elsewhere
 
 
@@ -116,13 +120,40 @@ def seconds(start, end):
     return int((datetime.strptime(end, FORMAT) - datetime.strptime(start, FORMAT)).total_seconds())
 
 
-def digest(path):
-    """sha256 of a regular file, or None when there is none or it cannot be read."""
-    if not os.path.isfile(path):
+def open_regular(path):
+    """Descriptor of a regular file. Never follows a link in the last part, never waits for a pipe."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError('not a regular file')
+    return fd
+
+
+def inside(path, root):
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def digest(path, root=None):
+    """sha256 of a file, ABSENT when there is none, None when it exists but cannot be hashed.
+
+    None never means "unchanged": a directory, a nested repository, a pipe, an unreadable file, or a path that
+    leads out of `root` through a link. Without `root`: the project, or the output root when the caller put that
+    outside the project."""
+    if not os.path.lexists(path):
+        return ABSENT
+    real, sha = os.path.realpath(path), hashlib.sha256()
+    if root:
+        roots = [os.path.realpath(root)]
+    else:
+        roots = [os.path.realpath(os.getcwd())]
+        if not inside(os.path.abspath(os.environ['DOCS_ROOT']), os.getcwd()):
+            roots.append(os.path.realpath(os.environ['DOCS_ROOT']))
+    if not any(inside(real, r) for r in roots):
         return None
-    sha = hashlib.sha256()
     try:
-        with open(path, 'rb') as fh:
+        if os.path.islink(path):
+            sha.update(b'link\0' + os.fsencode(os.readlink(path)) + b'\0')
+        with os.fdopen(open_regular(real), 'rb') as fh:
             for block in iter(lambda: fh.read(1 << 20), b''):
                 sha.update(block)
     except OSError:
@@ -176,8 +207,12 @@ def code_state():
         state['reason'] = f'more than {MAX_FILES} uncommitted files'
         return state
     # A file name that is not valid UTF-8 cannot be stored as it is.
-    state['uncommitted'] = {p.encode('utf-8', 'replace').decode(): digest(os.path.join(root, p)) for p in paths}
+    state['uncommitted'] = {p.encode('utf-8', 'replace').decode(): digest(os.path.join(root, p), root) for p in paths}
     return state
+
+
+def some(names):
+    return ', '.join(names[:10]) + (f' and {len(names) - 10} more' if len(names) > 10 else '')
 
 
 def code_changes(old, new):
@@ -190,11 +225,13 @@ def code_changes(old, new):
             changed.append(f'{key} {str(old.get(key) or "none")[:60]} -> {str(new[key] or "none")[:60]}')
     before, after = old.get('uncommitted'), new['uncommitted']
     if isinstance(before, dict) and isinstance(after, dict):
-        names = sorted(n for n in before.keys() | after.keys()
-                       if n not in before or n not in after or before[n] != after[n])
+        both = before.keys() & after.keys()
+        unsure = sorted(n for n in both if before[n] is None or after[n] is None)
+        names = sorted((before.keys() ^ after.keys()) | {n for n in both if before[n] != after[n]} - set(unsure))
         if names:
-            more = f' and {len(names) - 10} more' if len(names) > 10 else ''
-            changed.append('uncommitted files: ' + ', '.join(names[:10]) + more)
+            changed.append('uncommitted files: ' + some(names))
+        if unsure:
+            unknown.append('cannot be hashed (a directory, nested repository, link or unreadable file): ' + some(unsure))
     else:
         unknown.append(old.get('reason') or new['reason'] or 'no file list')
     return changed, unknown
@@ -203,7 +240,7 @@ def code_changes(old, new):
 # --- reading runs ---------------------------------------------------------------------------------
 
 def load(path):
-    with open(path, encoding='utf-8') as fh:
+    with os.fdopen(open_regular(path), encoding='utf-8') as fh:
         doc = json.load(fh)
     if not isinstance(doc, dict):
         raise ValueError('not a JSON object')
@@ -238,7 +275,8 @@ def describe(doc):
     if doc.get('parentRunId'):
         lines.append(f"part of:  {doc['parentRunId']}")
     if phase:
-        lines.append(f"phase:    {phase.get('id')} {phase.get('status')}" + (f" ({phase['name']})" if phase.get('name') else ''))
+        name = f" ({phase['name']})" if phase.get('name') else ''
+        lines.append(f"phase:    {phase.get('id')} {phase.get('status')}{name}")
     else:
         lines.append('phase:    not recorded')
     if finished:
@@ -273,34 +311,71 @@ def list_open(skill, targets):
         found.append((str(doc.get('startedAt')), run_id, doc))
     for _, run_id, doc in sorted(found, key=lambda item: item[:2], reverse=True):
         print(run_id)
-        for line in describe(doc):
+        for line in describe(doc) + approvals(os.path.join(runs, f'{run_id}.json'), doc)[1]:
             print('  ' + clean(line))
 
 
 def file_state(entry):
     recorded = entry.get('sha256')
     current = digest(str(entry.get('path')))
-    if current is None:
+    if current == ABSENT:
         return 'missing'
-    if not recorded:
+    if current is None:
+        return 'not compared, it cannot be hashed'
+    if not recorded or recorded == ABSENT:
         return 'not compared, no hash was recorded'
     return 'unchanged' if recorded == current else 'CHANGED'
 
 
-def approval_state(entry):
-    """(holds, why). Only an approval whose content is provably the same still holds."""
+def distrust(path):
+    """Why the approvals in this manifest cannot even be offered, or None. A repository can bring a made-up one."""
+    try:
+        if os.lstat(path).st_uid != os.getuid():
+            return 'the manifest belongs to another user'
+        folder = os.path.dirname(os.path.realpath(path))
+        if git('-C', folder, 'rev-parse', '--show-toplevel').returncode != 0:
+            while not os.path.lexists(os.path.join(folder, '.git')):
+                if folder == os.path.dirname(folder):
+                    return None  # no repository
+                folder = os.path.dirname(folder)
+            return 'git cannot tell whether the manifest came with the repository'
+        tracked = git('-C', folder, 'ls-files', '--error-unmatch', '--', os.path.basename(path)).returncode
+        if tracked == 0:
+            return 'the manifest is tracked by git, so it may come from somebody else'
+        return None if tracked == 1 else 'git cannot tell whether the manifest came with the repository'
+    except (OSError, subprocess.SubprocessError):
+        return 'it cannot be checked whether the manifest came with the repository'
+
+
+def approval_state(skill, gate, entry, doubt):
+    """(can be confirmed, why). The manifest is never the approval: the user's Continue is, approval-gate.md."""
     files = rows(entry, 'files')
     if entry.get('decision') == 'rejected':
         return False, 'it was rejected'
     if entry.get('decision') != 'approved':
         return False, '--yes counts only for the call that had it'
+    if not re.fullmatch(CARRIES.get(skill, r'(?!)'), gate):
+        return False, 'this gate is asked every time'
+    if doubt:
+        return False, doubt
     if not files:
         return False, 'the run did not record what was approved'
     for item in files:
         state = file_state(item)
         if state != 'unchanged':
             return False, f"{item.get('path')}: {state}"
-    return True, 'unchanged: ' + ', '.join(str(f.get('path')) for f in files)
+    return True, f"approved {entry.get('at')}, covers " + ', '.join(f"{f.get('path')} (unchanged)" for f in files)
+
+
+def approvals(path, doc):
+    """(every approval can be confirmed, one line per gate). The last answer of a gate counts."""
+    gates = {str(a.get('gate')): a for a in rows(doc, 'approvals')}
+    doubt, fits, lines = distrust(path) if gates else None, True, []
+    for gate, entry in gates.items():
+        good, why = approval_state(str(doc.get('skill')), gate, entry, doubt)
+        fits = fits and good
+        lines.append(f"approval: {gate}: {'Continue confirms it' if good else 'ASK AGAIN'}, {why}")
+    return fits, lines
 
 
 def resume(doc):
@@ -313,10 +388,9 @@ def resume(doc):
         state = file_state(entry)
         fits = fits and state == 'unchanged'
         out.append(f"  file:     {entry.get('path')}: {state}")
-    for gate, entry in {str(a.get('gate')): a for a in rows(doc, 'approvals')}.items():
-        holds, why = approval_state(entry)
-        fits = fits and holds
-        out.append(f"  approval: {gate}: {'holds' if holds else 'ASK AGAIN'}, {why}")
+    good, lines = approvals(path, doc)
+    fits = fits and good
+    out += ['  ' + line for line in lines]
     changed, unknown = code_changes(doc.get('code'), code_state())
     fits = fits and not changed and not unknown
     out += [f'  code:     CHANGED since the last entry: {c}' for c in changed]
@@ -435,8 +509,8 @@ elif command == 'state':
 elif command == 'approval':
     files = [{'path': p, 'sha256': digest(p)} for p in options['file']]
     for entry in files:
-        if entry['sha256'] is None:
-            warn(f"{entry['path']} cannot be read, so this approval will not hold when the run is resumed")
+        if entry['sha256'] in (None, ABSENT):
+            warn(f"{entry['path']} cannot be hashed, so this gate will be asked again when the run is resumed")
     doc['approvals'].append({'gate': args['gate'], 'decision': args['decision'], 'at': now, 'files': files})
 elif command == 'subagent':
     doc['subagents'].append({'type': args['type'], 'model': options.get('model'),

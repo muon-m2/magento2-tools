@@ -6,7 +6,8 @@ run").
 ## Ask
 
 Show what `open` printed: target, age, phase, finished work and next step, for each run that matches. For `fix`, a run
-matches when it is about the same bug or finding. Say so when the last entry is so recent that another session may
+matches when it is about the same bug or finding. Name each `Continue confirms it` gate with its date and file, and say
+that continuing confirms it (the rule: `approval-gate.md`, "Continued runs"). Name the `ASK AGAIN` gates as still open. Say so when the last entry is so recent that another session may
 still be working on it. Then ask, and wait for the answer:
 
 | Answer | Do |
@@ -15,7 +16,7 @@ still be working on it. Then ask, and wait for the answer:
 | Start fresh | `finish <old run id> aborted --reason="started fresh"`, then `start` a new run. The old files, commits and branch stay, and you say where they are. Nothing that was approved in the old run is approved in the new one |
 | Stop | Change nothing. The run stays open |
 
-This question is no approval gate: "continue" approves no change.
+"Continue" confirms the gates you named, and nothing else.
 
 ## Continue
 
@@ -28,7 +29,7 @@ Tell the user what, before any other work. Exit 1 or 2: the state cannot be used
 
 | It prints | Do |
 |-----------|----|
-| `approval: … holds` | Do not ask again for what that file describes |
+| `approval: … Continue confirms it` | You named it in the question: do not ask again for what that file describes. You did not: ask |
 | `approval: … ASK AGAIN` | Run that gate again with the present content, before any work that it covers. Work that is already committed stays |
 | `file: … CHANGED` | Read the file again and use the new text |
 | `file: … missing` | Do the phase that writes it again |

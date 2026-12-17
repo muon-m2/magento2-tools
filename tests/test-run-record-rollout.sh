@@ -36,10 +36,17 @@ for name in RESUMES:
     if '§"Find an unfinished run"' not in phase0: bad.append(f'{name}: Phase 0 does not look for an unfinished run')
     for word in ('continue', 'start fresh', 'stop'):
         if word not in phase0: bad.append(f'{name}: Phase 0 does not offer "{word}"')
-    if not re.search(r'approval.{0,80}(another run|changed)', phase0, re.S): bad.append(f'{name}: Phase 0 does not say which approvals count')
+    if not re.search(r'names each gate that "continue" would confirm\. Nothing else', phase0): bad.append(f'{name}: Phase 0 does not say how a gate is carried over')
     if f'| `{name}` |' not in resume: bad.append(f'run-resume.md: no row for {name}')
 if 'Nothing that was approved in the old run' not in resume: bad.append('run-resume.md: a fresh start must not inherit approvals')
 if 'ASK AGAIN' not in resume: bad.append('run-resume.md: does not say what ASK AGAIN means')
+
+# The rule itself is in one place, the others point to it.
+gate = section(read(REF + 'approval-gate.md'), 'Continued runs')
+for part in ('never the approval', 'asked again', 'outside the working tree', 'called by another skill'):
+    if part not in ' '.join(gate.split()): bad.append(f'approval-gate.md, "Continued runs": nothing about "{part}"')
+for name, text in (('run-manifest.md', manifest), ('run-resume.md', resume)):
+    if '`approval-gate.md`, "Continued runs"' not in ' '.join(text.split()): bad.append(f'{name}: does not point to the rule')
 
 for b in bad: print('FAIL:', b)
 if bad: sys.exit(1)

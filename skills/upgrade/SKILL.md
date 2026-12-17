@@ -38,8 +38,9 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture current Magento + PHP versions, framework constraint,
 runner, tools (rector, phpstan, semgrep).
 
-**Unfinished run.** Before anything else, look for one as `context/references/run-manifest.md` §"Find an unfinished run"
-says, and ask: continue, start fresh, or stop. An approval from another run, or of content that has changed, never counts.
+**Unfinished run.** First look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. The question
+names each gate that "continue" would confirm. Nothing else carries one over.
 
 ### Phase 1 — Target Resolution
 

@@ -223,8 +223,8 @@ Decide once per project whether to commit `.docs/`:
 - **Commit it** — the team gets shared engineering memory: blueprints, RCAs, deploy
   history, audit baselines. (Feature folders are also what makes interrupted
   feature runs resumable across machines.)
-  `.docs/runs/` holds one JSON record per run, with branch, commit and file names but no code; ignore that
-  folder alone if you want only the reports in version control.
+  `.docs/runs/` holds one JSON record per run, with branch, commit and file names but no code. Better ignore
+  that folder: a run whose record is tracked by git can be continued, but every approval is asked again.
 - **Ignore it** — keep reports local; CI artifacts can still be uploaded from the
   generated JSON/SARIF files.
 

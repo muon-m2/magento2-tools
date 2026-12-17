@@ -18,9 +18,10 @@
 #   run-manifest.sh show <run id>                     prints the manifest
 #   run-manifest.sh open [<skill>] [--target=<text>]  lists unfinished runs, newest first. Prints nothing when
 #                                                     there is none. --target takes a comma-separated list and
-#                                                     matches a run that shares one entry
+#                                                     matches a run that shares one entry. Names each
+#                                                     approval that continuing would confirm
 #   run-manifest.sh resume <run id>                   prints where an unfinished run stopped, which of its files
-#                                                     changed and which approvals still hold; records the resume
+#                                                     changed and which gates must be asked again; records the resume
 #
 # Inputs (env vars):
 #   DOCS_ROOT   default: .docs. Manifests are written to {DOCS_ROOT}/runs/{run id}.json.

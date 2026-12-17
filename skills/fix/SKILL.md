@@ -62,8 +62,9 @@ Use the context document already in this conversation, else invoke `context` ("R
 `{ctx.magento_root}`, `{ctx.tools}`. If `magento_cli` is null, reproduction Phase 2 will
 be limited to static log analysis — note this up-front.
 
-**Unfinished run.** Before anything else, look for one as `context/references/run-manifest.md` §"Find an unfinished run"
-says, and ask: continue, start fresh, or stop. An approval from another run, or of content that has changed, never counts.
+**Unfinished run.** First look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. The question
+names each gate that "continue" would confirm. Nothing else carries one over.
 
 Then ensure work happens on a dedicated branch. If the current branch is the default
 (`main`) or a detached HEAD, create `bugfix/{slug}` before any commit. All per-phase

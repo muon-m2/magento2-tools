@@ -73,8 +73,9 @@ expansion (newly discovered bugs are filed, not absorbed), `vendor/` is never ed
 
 **Interrupted runs:** `fix`, `remediate` and `upgrade` look for an unfinished run of the same target when they
 start, show where it stopped, and ask whether to continue, start fresh or stop. When you continue, they compare the saved
-files and the code with what the run last recorded and tell you what changed. An approval counts only while the
-text you approved is unchanged; otherwise you are asked again.
+files and the code with what the run last recorded and tell you what changed. The question names each earlier approval that
+continuing would confirm. You are asked again when the text you approved has changed, when the run record is tracked by
+git, and always before a deploy or a push.
 
 **Edge cases worth knowing:** a fix that needs a `db_schema.xml` change is redirected to
 `feature --mode=extend`; a data repair (corrupted rows) stays

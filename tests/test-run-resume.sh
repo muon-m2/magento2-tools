@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # An interrupted run can be found and continued: `open` lists it, `resume` says where it stopped, what
-# changed on disk, and which approvals still hold. An approval holds only for unchanged content.
+# changed on disk, and which approvals the user could confirm by continuing. The manifest is never the approval.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not found"; exit 77; }
@@ -51,7 +51,7 @@ has "open" "$OUT" "red, green"; has "open" "$OUT" "run the suite"; has "a recent
 # --- everything as it was
 resume "$id"
 [ "$RC" -eq 0 ] || fail "resume of an untouched run: exit $RC: $OUT"
-has "untouched" "$OUT" "approval: rca: holds"; has "untouched" "$OUT" "code:     unchanged"
+has "untouched" "$OUT" "approval: rca: Continue confirms it"; has "untouched" "$OUT" "code:     unchanged"
 
 # --- the approved text changed: the gate must be asked again, and stays so until a new approval
 echo "another fix" > .docs/bug-fixes/total/rca.md
@@ -77,7 +77,7 @@ for case in "noproof approved" "flag auto --file=Total.php" "no rejected --file=
 done
 resume "$id"
 for gate in noproof flag no gone; do has "approval $gate" "$OUT" "approval: $gate: ASK AGAIN"; done
-has "rca beside them" "$OUT" "approval: rca: holds"
+has "rca beside them" "$OUT" "approval: rca: Continue confirms it"
 rm_ approval "$id" rca rejected; resume "$id"; has "the last decision counts" "$OUT" "approval: rca: ASK AGAIN"
 
 # --- the code changed
@@ -95,6 +95,71 @@ has "target list" "$(rm_ open upgrade --target=Acme_B)" "$id"
 (mkdir "$WORK/nogit" && cd "$WORK/nogit" && i="$(GIT_CEILING_DIRECTORIES="$WORK" rm_ start fix)" &&
     { out="$(GIT_CEILING_DIRECTORIES="$WORK" rm_ resume "$i")"; [ $? -eq 3 ]; } && printf '%s' "$out" | grep -q 'not compared: not a git repository') ||
     fail "without git the code must be reported as not compared"
+
+# --- what cannot be hashed is never "unchanged"
+git add . && git commit -qm three
+mkdir -p nested dir && git -C nested init -q . && echo a > dir/f
+git -C nested -c user.email=t@example.test -c user.name=T commit -q --allow-empty -m n
+ln -s dir dirlink; mkdir "$WORK/outside"; echo secret > "$WORK/outside/file"; ln -s "$WORK/outside/file" outlink
+mkfifo pipe; git rm -q Total.php
+id2="$(rm_ start upgrade --target=Acme_U)"
+resume "$id2"; [ "$RC" -eq 3 ] || fail "unhashable paths: exit $RC: $OUT"
+for p in nested dirlink outlink; do printf '%s\n' "$OUT" | grep 'code:     not compared' | grep -qF "$p" || fail "$p is not reported as not compared: $OUT"; done
+hasnt "a deleted file is known to be gone" "$(printf '%s\n' "$OUT" | grep 'not compared')" "Total.php"
+[ "$(field "$id2" 'd["code"]["uncommitted"]["Total.php"]')" = absent ] || fail "a deleted file has no marker of its own"
+echo back > Total.php; resume "$id2"; printf '%s\n' "$OUT" | grep 'CHANGED since' | grep -q Total.php || fail "a deleted file that came back: $OUT"
+rm_ finish "$id2" aborted --reason=test
+rm -rf nested dir dirlink outlink pipe; git checkout -q HEAD -- Total.php
+id2="$(rm_ start fix --target=links)"
+mkfifo .docs/pipe; ln -s "$WORK/outside/file" .docs/out.md
+python3 -I - "$RM" "$id2" <<'PY' || fail "a pipe blocks the script"
+import subprocess, sys
+for p in ('.docs/pipe', '.docs/out.md'):
+    subprocess.run(['bash', sys.argv[1], 'artifact', sys.argv[2], p], timeout=20, check=True)
+PY
+[ "$(field "$id2" '[a["sha256"] for a in d["artifacts"]]')" = "[None, None]" ] || fail "a link out of the project was followed"
+rm_ approval "$id2" rca approved --file=.docs/out.md 2>/dev/null
+resume "$id2"; has "approval of a link out of the project" "$OUT" "approval: rca: ASK AGAIN"
+rm .docs/pipe .docs/out.md; rm_ finish "$id2" aborted --reason=test
+mkfifo .docs/runs/20260104T000000Z-fix-abcdef.json; ln -s "$WORK/outside/file" .docs/runs/20260105T000000Z-fix-abcdef.json
+python3 -I - "$RM" <<'PY' || fail "open blocks on a pipe, or follows a link"
+import subprocess, sys
+r = subprocess.run(['bash', sys.argv[1], 'open'], timeout=20, capture_output=True, text=True)
+sys.exit(r.returncode != 0 or r.stderr.count('cannot read') != 2)
+PY
+rm .docs/runs/2026010[45]*
+
+# --- the manifest is not the approval: `open` names what Continue would confirm, with date and file
+echo ok > .docs/rca.md
+id3="$(rm_ start fix --target=trust)"; rm_ approval "$id3" rca approved --file=.docs/rca.md
+OUT="$(rm_ open fix --target=trust)"
+has "open names the gate" "$OUT" "approval: rca: Continue confirms it"; has "open names the file" "$OUT" ".docs/rca.md"
+has "open names the date" "$OUT" "$(field "$id3" 'd["approvals"][0]["at"]')"
+for gate in deploy push plan; do rm_ approval "$id3" "$gate" approved --file=.docs/rca.md; done
+d="$(rm_ start deploy --target=trust)"; rm_ approval "$d" plan approved --file=.docs/rca.md
+resume "$id3"; for gate in deploy push plan; do has "fix: gate $gate" "$OUT" "approval: $gate: ASK AGAIN"; done
+resume "$d"; has "a deploy approval" "$OUT" "approval: plan: ASK AGAIN"
+rm_ finish "$d" aborted --reason=test
+git add -f ".docs/runs/$id3.json"
+for OUT in "$(rm_ open fix --target=trust)" "$(rm_ resume "$id3")"; do
+    has "a manifest tracked by git" "$OUT" "approval: rca: ASK AGAIN"; hasnt "a manifest tracked by git" "$OUT" "Continue confirms"
+done
+git rm -q -f --cached ".docs/runs/$id3.json"
+OUT="$(rm_ open fix --target=trust)"; has "no longer tracked" "$OUT" "Continue confirms"
+python3 -I - "$(dirname "$RM")/lib/run_manifest.py" ".docs/runs/$id3.json" <<'PY' || fail "a manifest of another user is trusted"
+import os, runpy, sys
+script, path = sys.argv[1:]
+os.getuid = lambda: 12345
+os.environ.update(DOCS_ROOT='.docs', M2_PLUGIN_VERSION='x')
+sys.argv = [script, 'open', 'fix', '--target=trust']
+import contextlib, io
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    try: runpy.run_path(script, run_name='__main__')
+    except SystemExit: pass
+sys.exit('ASK AGAIN' not in out.getvalue() or 'Continue confirms' in out.getvalue())
+PY
+rm_ finish "$id3" aborted --reason=test
 
 # --- order, nested runs, finished runs, files of other versions
 sleep 1
