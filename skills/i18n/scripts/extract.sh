@@ -78,14 +78,17 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 3
 fi
 
-python3 -I - "$MODULE_PATH" "$OUTPUT" <<'PY'
+python3 -I -B - "${SCRIPT_DIR}/../../context/scripts/lib" "$MODULE_PATH" "$OUTPUT" <<'PY'
 import csv
 import os
 import re
 import sys
 
-base = sys.argv[1]
-out_path = sys.argv[2]
+sys.path.insert(0, sys.argv[1])
+import scan_walk  # noqa: E402
+
+base = sys.argv[2]
+out_path = sys.argv[3]
 
 # Quote-aware extraction (I18N-1).
 #
@@ -164,12 +167,8 @@ def collect(patterns, content):
             phrases.add(canonicalize(unescape(m.group(1))))
 
 
-for root, _, files in os.walk(base):
-    # Skip test code. Match a `Test` path SEGMENT (so files directly under a `Test/` dir
-    # are excluded too), not the `/Test/` substring which missed top-level Test dirs.
-    parts = root.replace('\\', '/').split('/')
-    if 'Test' in parts:
-        continue
+# Phrases of test code are left out.
+for root, files in scan_walk.walk(base, 'extract', skip=(), tests=False):
     for name in files:
         path = os.path.join(root, name)
         try:

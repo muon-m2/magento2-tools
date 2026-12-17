@@ -60,7 +60,8 @@ unavailable.
 Default: `{ctx.magento_root}/app/code/{Vendor}/`, `src/app/etc/env.php` (in git history only),
 `src/composer.json`, `src/composer.lock`, `.env.example`, every `etc/config.xml`.
 
-Exclude: `vendor/`, `pub/static/`, `var/`, `generated/`, `node_modules/`.
+Exclude: `vendor/`, `node_modules/`, and `pub/static/`, `var/` and `generated/` of the Magento root. Directories of
+these three names inside a module are scanned. `secret-scan.sh` names what it left out on stderr.
 
 ## False-Positive Handling
 

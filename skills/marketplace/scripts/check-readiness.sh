@@ -45,11 +45,14 @@ TARGET_MODULE="${TARGET_MODULE:-unknown_module}"
 TARGET_PATH="$TARGET_PATH" \
 TARGET_MODULE="$TARGET_MODULE" \
 PRIVATE_PACKAGE="${PRIVATE_PACKAGE:-0}" \
-python3 -I <<'PY'
+python3 -I -B - "${SCRIPT_DIR}/../../context/scripts/lib" <<'PY'
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, sys.argv[1])
+import scan_walk  # noqa: E402
 
 target_path = os.environ.get("TARGET_PATH", "").rstrip("/")
 target_module = os.environ.get("TARGET_MODULE", "unknown_module")
@@ -277,11 +280,9 @@ header_patterns = [
     re.compile(r'License', re.IGNORECASE),
 ]
 php_checked = 0
-for dirpath, dirnames, filenames in os.walk(target_path):
-    # Skip vendor, generated, and Test directories for the header check. Test code is
-    # excluded from the production package (see references/packaging.md archive.exclude),
-    # so a missing header there does not affect Marketplace readiness.
-    dirnames[:] = [d for d in dirnames if d not in ("vendor", "generated", "var", ".git", "node_modules", "Test", "test")]
+# Test code is excluded from the production package (see references/packaging.md archive.exclude),
+# so a missing header there does not affect Marketplace readiness.
+for dirpath, filenames in scan_walk.walk(target_path, "check-readiness", tests=False):
     for fname in filenames:
         if not fname.endswith(".php"):
             continue

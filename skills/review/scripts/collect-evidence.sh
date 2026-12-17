@@ -27,7 +27,7 @@ if command -v php >/dev/null 2>&1; then
     # `php -l` exits 255 on a syntax error; xargs treats 255 as a fatal stop and
     # would suppress every remaining file. Wrap the lint in a shell that prints
     # the error but always exits 0, so each file is linted and reported.
-    find "$module_path" -type f -name '*.php' -print0 \
+    find "${module_path%/}/" -type f -name '*.php' -print0 \
         | xargs -0 -n1 sh -c 'php -l "$1" 2>&1 || true' sh \
         | grep -v "^No syntax errors" || true
 else

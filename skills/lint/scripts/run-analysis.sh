@@ -107,7 +107,7 @@ done
 # files is a clean result only when there was nothing to scan. When the target is not visible from
 # here (a path that exists only inside a container) that cannot be ruled out, so 0 is reported.
 if [ -d "$TARGET_PATH" ]; then
-    if [ -n "$(find "$TARGET_PATH" -type f \( -name '*.php' -o -name '*.phtml' \) -print 2>/dev/null | head -n 1)" ]; then
+    if [ -n "$(find "${TARGET_PATH%/}/" -type f \( -name '*.php' -o -name '*.phtml' \) -print 2>/dev/null | head -n 1)" ]; then
         TARGET_HAS_PHP="yes"
     else
         TARGET_HAS_PHP="no"

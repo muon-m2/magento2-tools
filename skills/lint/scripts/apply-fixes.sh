@@ -16,7 +16,8 @@
 #   Prints before/after violation counts to stdout as JSON, and nothing else there.
 #
 # Exits: 0 ok, also when violations remain or a fixer reported an error (a WARN line says so);
-#        2 TARGET_PATH is missing or is inside vendor/.
+#        2 nothing was changed: TARGET_PATH is missing, is inside a vendor/ directory (also through .. or
+#        a link), or contains a link to one; or no python3.
 
 set -uo pipefail
 
@@ -26,6 +27,7 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 m2_require TARGET_PATH
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: nothing was fixed"
 
 RUNNER="${RUNNER:-}"
 PHPCBF="${PHPCBF:-}"
@@ -58,10 +60,45 @@ _resolve_tool() {
 PHPCBF_BIN="$(_resolve_tool "$PHPCBF" phpcbf)"
 PHP_CS_FIXER_BIN="$(_resolve_tool "$PHP_CS_FIXER" php-cs-fixer)"
 
-# Safety guard: TARGET_PATH must not be or contain vendor/.
-case "$TARGET_PATH" in
-    *vendor*) m2_usage_error "refusing to fix vendor/ path: $TARGET_PATH" ;;
-esac
+# Safety guard: nothing below a directory named vendor is ever changed. The path as it was given, the place
+# it really points to, and the place a container sees all count. Prints the nested vendor/ directories,
+# relative to the target: the fixers leave them out.
+TARGET_ANCHOR="${EXCLUDE_PATTERN%%/vendor/\**}"
+NESTED_VENDOR="$(python3 -I - "$TARGET_PATH" "$TARGET_ANCHOR" <<'PY'
+import os
+import sys
+
+target, anchor = sys.argv[1:3]
+
+
+def below_vendor(path):
+    return 'vendor' in path.split('/')
+
+
+def refuse(text):
+    print('FAIL: apply-fixes: refusing to fix ' + ''.join(c if c.isprintable() else '?' for c in text), file=sys.stderr)
+    sys.exit(2)
+
+
+for place in (target, os.path.realpath(target), anchor):
+    if below_vendor(place):
+        refuse(f'{target}: it is below a vendor/ directory' + (f' ({place})' if place != target else ''))
+for directory, dirs, files in os.walk(target):
+    for name in dirs + files:
+        path = os.path.join(directory, name)
+        if os.path.islink(path) and (name == 'vendor' or below_vendor(os.path.realpath(path))):
+            refuse(f'{target}: {path} is a link to a vendor/ directory. Fix the other modules one by one')
+    if 'vendor' in dirs:
+        dirs.remove('vendor')
+        print(os.path.relpath(os.path.join(directory, 'vendor'), target))
+    dirs[:] = [d for d in dirs if d not in ('node_modules', '.git')]
+PY
+)" || exit 2
+while IFS= read -r nested; do
+    [ -n "$nested" ] || continue
+    m2_info "left out: ${TARGET_PATH%/}/${nested}"
+    EXCLUDE_PATTERN="${EXCLUDE_PATTERN},${TARGET_ANCHOR}/${nested}/*"
+done <<< "$NESTED_VENDOR"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT

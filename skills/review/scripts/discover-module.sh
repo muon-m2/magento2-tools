@@ -55,11 +55,11 @@ done
 
 echo ""
 echo "== File counts =="
-find "$module_path" -type f | wc -l | awk '{print "files: " $1}'
-find "$module_path" -type f -name '*.php' | wc -l | awk '{print "php: " $1}'
-find "$module_path" -type f -name '*.xml' | wc -l | awk '{print "xml: " $1}'
-find "$module_path" -type f -name '*.phtml' | wc -l | awk '{print "phtml: " $1}'
-find "$module_path" -type f \( -name '*.js' -o -name '*.ts' -o -name '*.css' -o -name '*.less' \) | wc -l | awk '{print "frontend assets: " $1}'
+find "${module_path%/}/" -type f | wc -l | awk '{print "files: " $1}'
+find "${module_path%/}/" -type f -name '*.php' | wc -l | awk '{print "php: " $1}'
+find "${module_path%/}/" -type f -name '*.xml' | wc -l | awk '{print "xml: " $1}'
+find "${module_path%/}/" -type f -name '*.phtml' | wc -l | awk '{print "phtml: " $1}'
+find "${module_path%/}/" -type f \( -name '*.js' -o -name '*.ts' -o -name '*.css' -o -name '*.less' \) | wc -l | awk '{print "frontend assets: " $1}'
 
 echo ""
 echo "== PHP classes/interfaces =="
