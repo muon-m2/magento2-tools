@@ -13,7 +13,8 @@
 #   DRY_RUN        "1" to skip actual fixes (default: 0)
 #
 # Output:
-#   Prints before/after violation counts to stdout as JSON, and nothing else there.
+#   Prints before/after violation counts to stdout as JSON, and nothing else there. A count that could
+#   not be made, because phpcs is missing or failed, is null.
 #
 # Exits: 0 ok, also when violations remain or a fixer reported an error (a WARN line says so);
 #        2 nothing was changed: TARGET_PATH is missing, is inside a vendor/ directory (also through .. or
@@ -113,10 +114,11 @@ progress() {
     m2_info "$*"
 }
 
-# Count violations via phpcs before fixing.
+# Count violations via phpcs, into a file. "null" when there is no count: a 0 would read as "nothing to fix".
+# python3 reads the JSON, because in a Docker project the host may have no php.
 count_phpcs_violations() {
     local target="$1" out_file="$2"
-    local count=0
+    local count="" raw
     if [ -n "$PHPCBF_BIN" ] || [ -x "vendor/bin/phpcs" ]; then
         local phpcs_bin
         phpcs_bin="$(_resolve_tool "" phpcs)"
@@ -129,11 +131,18 @@ count_phpcs_violations() {
             run_cmd+=("$phpcs_bin" --standard=Magento2
                 "--ignore=${EXCLUDE_PATTERN}" "$target")
             # sed: phpcs prints DEPRECATED notices on stdout ahead of the JSON (see run-analysis.sh),
-            # which made json_decode fail and both the before and after counts read 0.
-            count=$("${run_cmd[@]}" --report=json 2>/dev/null | sed -n '/^{/,$p' | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo (int)(($d["totals"]["errors"]??0)+($d["totals"]["warnings"]??0));' 2>/dev/null || echo 0)
+            # which broke the parser and made both the before and after counts read 0.
+            raw="$("${run_cmd[@]}" --report=json 2>/dev/null </dev/null | sed -n '/^{/,$p')"
+            count="$(python3 -I -c '
+import json, sys
+t = json.load(sys.stdin)["totals"]
+print(int(t["errors"]) + int(t["warnings"]))' 2>/dev/null <<< "$raw")"
+            [ -n "$count" ] || m2_warn "phpcs gave no result, so the violations are not counted"
+        else
+            m2_skip "phpcs not found, so the violations are not counted"
         fi
     fi
-    printf '%d' "$count" > "$out_file"
+    printf '%s' "${count:-null}" > "$out_file"
 }
 
 count_phpcs_violations "$TARGET_PATH" "$BEFORE_FILE"
@@ -219,14 +228,15 @@ run_php_cs_fixer
 count_phpcs_violations "$TARGET_PATH" "$AFTER_FILE"
 AFTER_COUNT="$(cat "$AFTER_FILE")"
 
-RESOLVED=$(( BEFORE_COUNT - AFTER_COUNT ))
+RESOLVED=null
+if [ "$BEFORE_COUNT" != null ] && [ "$AFTER_COUNT" != null ]; then RESOLVED=$(( BEFORE_COUNT - AFTER_COUNT )); fi
 
 python3 -I - "$BEFORE_COUNT" "$AFTER_COUNT" "$RESOLVED" "$FIX_LOG" <<'PY'
 import json
 import sys
 
-before, after, resolved, log_path = \
-    int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
+before, after, resolved = (json.loads(x) for x in sys.argv[1:4])
+log_path = sys.argv[4]
 
 try:
     with open(log_path, encoding='utf-8', errors='replace') as fh:

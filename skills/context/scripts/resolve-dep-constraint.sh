@@ -47,7 +47,7 @@ if [[ "${NO_COMPOSER:-0}" != "1" ]]; then
     COMPOSER_CMD=""
     if command -v composer >/dev/null 2>&1; then
         COMPOSER_CMD="composer"
-    elif command -v docker >/dev/null 2>&1 && docker compose ps php 2>/dev/null | grep -q running; then
+    elif command -v docker >/dev/null 2>&1 && grep -q running <<< "$(docker compose ps php 2>/dev/null)"; then
         COMPOSER_CMD="docker compose exec -T -u magento php composer"
     fi
     if [[ -n "$COMPOSER_CMD" ]]; then

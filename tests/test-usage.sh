@@ -44,7 +44,7 @@ run() { # run <label> <exit code> <text> [VAR=value] <argument…> — from a fo
     case "${1:-}" in ID=*) id="${1#ID=}"; shift ;; esac
     (cd "$WORK/shop.dir/src" && CLAUDE_CODE_SESSION_ID="$id" bash "$USAGE" "$@") >"$WORK/out" 2>"$WORK/err"; rc=$?
     [ "$rc" = "$code" ] || fail "$label: exit $rc, expected $code: $(cat "$WORK/err")"
-    cat "$WORK/out" "$WORK/err" | grep -qF -- "$text" || fail "$label: no '$text' in: $(cat "$WORK/out" "$WORK/err")"
+    cat "$WORK/out" "$WORK/err" | grep -F -- "$text" >/dev/null || fail "$label: no '$text' in: $(cat "$WORK/out" "$WORK/err")"
 }
 
 run "the current session" 0 "session $OLD, the current session" ID="$OLD"

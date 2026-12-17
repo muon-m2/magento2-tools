@@ -51,7 +51,7 @@ FAIL=0
 PHP_RUNNER=""
 COMPOSER_CMD="composer"
 if command -v docker >/dev/null 2>&1 && \
-   docker compose ps php 2>/dev/null | grep -q "running"; then
+   grep -q "running" <<< "$(docker compose ps php 2>/dev/null)"; then
     PHP_RUNNER="docker compose exec -T -u magento php"
     COMPOSER_CMD="${PHP_RUNNER} composer"
 fi
@@ -303,7 +303,7 @@ vsay ""
 vsay "== Category 7: Security =="
 
 # Deprecated $block->escape* in templates
-if find "$module_path/" -name '*.phtml' | grep -q .; then
+if [[ -n "$(find "$module_path/" -name '*.phtml')" ]]; then
     block_escape=$(grep -RlnE --include='*.phtml' \
         '\$block->escape' "$module_path" 2>/dev/null || true)
     if [[ -n "$block_escape" ]]; then
@@ -373,7 +373,7 @@ if [[ -d "${module_path}/Service" ]]; then
     while IFS= read -r -d '' src; do
         basename="${src##*/}"
         testname="${basename%.php}Test.php"
-        if ! find "${module_path}/Test/Unit" -name "$testname" -print -quit 2>/dev/null | grep -q .; then
+        if [[ -z "$(find "${module_path}/Test/Unit" -name "$testname" -print -quit 2>/dev/null)" ]]; then
             warn "No unit test found for ${src#"$module_path/"} (expected Test/Unit/**/${testname})"
             service_missing=$((service_missing + 1))
         fi
@@ -388,7 +388,7 @@ if [[ -d "${module_path}/Model" ]]; then
     while IFS= read -r -d '' src; do
         basename="${src##*/}"
         testname="${basename%.php}Test.php"
-        if ! find "${module_path}/Test/Unit" -name "$testname" -print -quit 2>/dev/null | grep -q .; then
+        if [[ -z "$(find "${module_path}/Test/Unit" -name "$testname" -print -quit 2>/dev/null)" ]]; then
             warn "No unit test found for ${src#"$module_path/"} (expected Test/Unit/**/${testname})"
             repo_missing=$((repo_missing + 1))
         fi
@@ -398,7 +398,7 @@ fi
 
 # MFTF functional coverage when a UI surface is present (Marketplace weighs this).
 if [[ -d "${module_path}/view/adminhtml" || -d "${module_path}/view/frontend" ]]; then
-    if find "${module_path}/Test/Mftf" -name '*.xml' -print -quit 2>/dev/null | grep -q .; then
+    if [[ -n "$(find "${module_path}/Test/Mftf" -name '*.xml' -print -quit 2>/dev/null)" ]]; then
         ok "MFTF test present for UI surface"
     else
         warn "UI surface declared but no MFTF test under Test/Mftf/ (Marketplace functional coverage)"
@@ -464,7 +464,7 @@ vsay "== Composer validate =="
 if [[ -f "${module_path}/composer.json" ]]; then
     if $COMPOSER_CMD --version >/dev/null 2>&1; then
         result=$($COMPOSER_CMD validate --no-check-publish "${module_path}/composer.json" 2>&1 || true)
-        if echo "$result" | grep -qi "is valid"; then
+        if grep -qi "is valid" <<< "$result"; then
             ok "composer validate passed"
         else
             fail "composer validate failed: $result"
@@ -488,10 +488,9 @@ vsay "== Optional quality tools =="
 
 if [[ -f "vendor/bin/phpcs" ]]; then
     vsay "  Running phpcs (Magento2 standard)..."
-    phpcs_out=$(vendor/bin/phpcs --standard=Magento2 --report=summary \
-        "$module_path" 2>&1 || true)
-    if echo "$phpcs_out" | grep -q "ERROR"; then
-        warn "phpcs errors found — run vendor/bin/phpcs --standard=Magento2 ${module_path} for details"
+    # The exit code decides, not the words: it is also not 0 when the tool died. -n: errors only.
+    if ! vendor/bin/phpcs -n --standard=Magento2 --report=summary "$module_path" >/dev/null 2>&1; then
+        warn "phpcs errors found, or phpcs failed — run vendor/bin/phpcs --standard=Magento2 ${module_path} for details"
     else
         ok "phpcs Magento2 standard — no errors"
     fi
@@ -501,10 +500,8 @@ fi
 
 if [[ -f "vendor/bin/phpstan" ]]; then
     vsay "  Running phpstan..."
-    phpstan_out=$(vendor/bin/phpstan analyse --error-format=table \
-        "$module_path" 2>&1 || true)
-    if echo "$phpstan_out" | grep -qE "Error|error"; then
-        warn "phpstan errors found — run vendor/bin/phpstan analyse ${module_path} for details"
+    if ! vendor/bin/phpstan analyse --error-format=table "$module_path" >/dev/null 2>&1; then
+        warn "phpstan errors found, or phpstan failed — run vendor/bin/phpstan analyse ${module_path} for details"
     else
         ok "phpstan analysis passed"
     fi
