@@ -52,7 +52,7 @@ session, a crash, an explicit stop by the user. It must always contain:
 - The task dependency graph (Mermaid `graph LR`)
 - A **Current State** section listing every task as a checkbox (`- [ ]` pending / `- [x]` done).
 
-After each task completes in Phase 5, mark its checkbox `[x]` in `plan.md` and save immediately,
+After each task completes in Phase 5, mark its checkbox `[x]` and its graph node ✅ in `plan.md` and save immediately,
 then continue straight into the next task. `plan.md` exists so an **externally** interrupted run
 can be picked up — it is not a licence to interrupt the run yourself (Core Rules →
 **Continuous execution**).

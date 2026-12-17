@@ -196,7 +196,8 @@ At Count == 5 with unresolved Critical/High, halt and prompt the user per
 ```
 
 Update the `Status:` line to `In Progress` at the start of Phase 5 and to `Complete` at the end
-of Phase 7. Mark each task `[x]` and save `plan.md` after every completed task.
+of Phase 7. After every completed task, mark it `[x]`, put ✅ in front of its
+ID in the Task Dependency Graph, and save `plan.md`.
 
 ---
 
@@ -258,6 +259,21 @@ Rules:
 - Arrows show blocking direction (A → B means B cannot start until A is done).
 - Parallel tasks have no arrow between them.
 - Do not include the legend — the ID prefixes are self-explanatory.
+
+**Marking a finished task.** When a task's checkbox becomes `[x]`, put ✅ in front of the ID in that
+node's label, in the same edit:
+
+```mermaid
+graph LR
+    M1[✅ M1: Create {Vendor}_XyzCore] --> R1[R1: Review {Vendor}_XyzCore]
+```
+
+- Change only the label. The node ID before the bracket, the brackets, quotes and arrows stay as they are.
+- Mark each node once, where its label is defined. Nodes without a task (`FIX`, `HALT`) get no mark.
+- A graph without that node, such as a short `extend` plan, needs no change.
+- If a task is opened again (`[ ]`), remove its ✅ too.
+- `## Current State` decides what is done. When the two differ, correct the graph to match it; resume never
+  reads the graph.
 
 ---
 

@@ -22,7 +22,7 @@ unit tests.
 1. **Reconcile `## Current State`.** Before anything else, verify every Phase 5 task whose work
    is actually complete is marked `[x]` in `plan.md`. A run that reaches Phase 6 has finished
    all Phase 5 tasks, so any Phase 5 task still showing `- [ ]` here is missed bookkeeping, not
-   pending work: flip it to `- [x]` and save. This is a safety net for the Per-task completion
+   pending work: flip it to `- [x]`. Put a missing ✅ on the graph node of every `[x]` task, and save. This is a safety net for the Per-task completion
    protocol — it should already be a no-op.
 2. If `plan.md` is missing the `## Smoke Iterations` block (i.e. the plan was written before
    this skill version), append it with `Count: 0 / 5` and add the applicable `S*` task

@@ -138,17 +138,16 @@ Work through the approved tasks in dependency order; `Parallel: yes` tasks may r
 A task is **not done until its checkbox is flipped in `plan.md`.** Never defer this to Phase 6 or 7: an unchecked
 completed task breaks resume. Once a task's acceptance criteria are met, **before the next task**, in this order:
 
-1. Open `.docs/{FeatureName}/plan.md` and change this task's line in `## Current State`
-   from `- [ ] {ID}: …` to `- [x] {ID}: …`.
-2. Save `plan.md`, then read the line back to confirm the `[x]` landed. Without a line for this task, add
-   `- [x] {ID}: {Title}`.
+1. In `.docs/{FeatureName}/plan.md`, change `- [ ] {ID}: …` to `- [x] {ID}: …` in `## Current State` (no such line:
+   add it), and `{ID}: …` to `✅ {ID}: …` in the node's label in `## Task Dependency Graph` (no such node: skip).
+2. Save both in one edit, then read them back to confirm they landed.
 3. If per-task commits are enabled (see Core Rules), make the commit now.
 4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished. This is an order, not a pause.
 5. **Immediately begin the next unchecked task**, in the same turn, with no progress summary and no check-in. After the
    last one go straight into Phase 6.
 
-**"→ run the Per-task completion protocol"** in the task types means these five steps. With parallel tasks, run them once
-per task as each one finishes, not once for the wave.
+**"→ run the Per-task completion protocol"** in the task types means these five steps. With parallel tasks: once per
+task as it finishes, not once per wave.
 
 #### Fallback discipline (applies to every delegating task below)
 
