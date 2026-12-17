@@ -11,6 +11,8 @@
 # virtualType entries, are NOT chased. For inheritance-aware resolution that
 # matches the framework's compiled view, use `bin/magento dev:di:info`.
 #
+# Inputs (env vars, optional): CONTEXT_FILE, for the default module root.
+#
 # Exits: 0 ok; 2 usage or environment error.
 
 # `set -uo` (no -e) is deliberate: an unreadable di.xml / events.xml or a failing
@@ -46,9 +48,9 @@ fi
 # Detect the module root like the rest of this repo's scripts do: root-layout keeps
 # app/code at the repo root, src-layout under src/. A --root override (or the cached
 # module_dir) wins so unusual layouts aren't silently dropped (find errors are swallowed).
-CONTEXT_FILE=".claude/.cache/context.json"
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 if [ -z "$MODULE_ROOT" ] && [ -f "$CONTEXT_FILE" ]; then
-    MODULE_ROOT="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
+    MODULE_ROOT="$(m2_context_get module_dir)"
 fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
