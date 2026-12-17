@@ -58,7 +58,7 @@ MAGENTO_ROOT="${MAGENTO_ROOT:-}" \
 DATE="${DATE:-$(date -u +%Y-%m-%d)}" \
 ID_PREFIX="${ID_PREFIX:-quality}" \
 SEQ_START="${SEQ_START:-900}" \
-python3 - > "$FINDINGS_FILE" <<'PY'
+python3 -I - > "$FINDINGS_FILE" <<'PY'
 import json
 import os
 import re

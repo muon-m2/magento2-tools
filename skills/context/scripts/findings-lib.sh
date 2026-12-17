@@ -108,7 +108,7 @@ findings_scan() {
         echo "$name: scanner returned non-zero exit" >> "$err"
         echo "[]" > "$out"
         rc=1
-    elif ! python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
+    elif ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
         echo "$name: produced invalid JSON" >> "$err"
         echo "[]" > "$out"
         rc=1
@@ -127,7 +127,7 @@ findings_register() {
     if [ ! -f "$out" ]; then
         echo "[]" > "$out"
         echo "$name: findings file not produced" >> "$err"
-    elif ! python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
+    elif ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
         echo "$name: produced invalid JSON" >> "$err"
         echo "[]" > "$out"
     fi
@@ -154,7 +154,7 @@ findings_emit() {
         _pairs+=("${_FINDINGS_NAMES[$i]}" "${_FINDINGS_ERRS[$i]}")
     done
     SCANNER_ERRORS_FILE="${TMP_DIR}/scanner_errors.json"
-    python3 - "${_pairs[@]}" > "$SCANNER_ERRORS_FILE" <<'PY'
+    python3 -I - "${_pairs[@]}" > "$SCANNER_ERRORS_FILE" <<'PY'
 import json
 import os
 import sys
@@ -171,7 +171,7 @@ print(json.dumps(errors, indent=2))
 PY
 
     FINDINGS_FILE="${TMP_DIR}/findings.json"
-    python3 - "${_FINDINGS_OUTS[@]}" "$@" > "$FINDINGS_FILE" <<'PY'
+    python3 -I - "${_FINDINGS_OUTS[@]}" "$@" > "$FINDINGS_FILE" <<'PY'
 import json
 import sys
 

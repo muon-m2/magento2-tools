@@ -51,7 +51,7 @@ tool_name=""; file_path=""
     IFS= read -r -d '' tool_name || true
     IFS= read -r -d '' file_path || true
 } < <(
-    printf '%s' "$input" | CLAUDE_PROJECT_DIR="$project_root" python3 -c "$parser" 2>/dev/null || true
+    printf '%s' "$input" | CLAUDE_PROJECT_DIR="$project_root" python3 -I -c "$parser" 2>/dev/null || true
 )
 
 # Only governs file-writing tools.

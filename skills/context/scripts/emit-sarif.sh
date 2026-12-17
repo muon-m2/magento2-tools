@@ -22,7 +22,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-$(dirname "$JSON_FILE")}"
 BASE="$(basename "$JSON_FILE" .json)"
 OUTPUT_FILE="${OUTPUT_DIR}/${BASE}.sarif"
 
-JSON_FILE="$JSON_FILE" OUTPUT_FILE="$OUTPUT_FILE" python3 <<'PY' | tee "$OUTPUT_FILE"
+JSON_FILE="$JSON_FILE" OUTPUT_FILE="$OUTPUT_FILE" python3 -I <<'PY' | tee "$OUTPUT_FILE"
 import json
 import os
 import sys

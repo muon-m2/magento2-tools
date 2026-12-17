@@ -170,7 +170,7 @@ AFTER_COUNT="$(cat "$AFTER_FILE")"
 
 RESOLVED=$(( BEFORE_COUNT - AFTER_COUNT ))
 
-python3 - "$BEFORE_COUNT" "$AFTER_COUNT" "$RESOLVED" "$FIX_LOG" <<'PY'
+python3 -I - "$BEFORE_COUNT" "$AFTER_COUNT" "$RESOLVED" "$FIX_LOG" <<'PY'
 import json
 import sys
 

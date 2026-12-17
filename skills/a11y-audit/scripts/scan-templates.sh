@@ -51,7 +51,7 @@ TARGET_PATH="$TARGET_PATH" \
 TARGET_MODULE="$TARGET_MODULE" \
 THEME="$THEME" \
 EXTRA_SCAN_ROOTS="$EXTRA_SCAN_ROOTS" \
-python3 <<'PY'
+python3 -I <<'PY'
 import bisect
 import json
 import os

@@ -40,7 +40,7 @@ TARGET_MODULE="${TARGET_MODULE:-unknown_module}"
 TARGET_PATH="$TARGET_PATH" \
 TARGET_MODULE="$TARGET_MODULE" \
 PRIVATE_PACKAGE="${PRIVATE_PACKAGE:-0}" \
-python3 <<'PY'
+python3 -I <<'PY'
 import json
 import os
 import re

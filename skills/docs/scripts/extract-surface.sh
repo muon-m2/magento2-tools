@@ -52,7 +52,7 @@ if [ -z "$SURFACE_FILE" ]; then
     CREATED_SURFACE_FILE=1
 fi
 
-if ! python3 - "$MODULE_PATH" "$SURFACE_FILE" <<'PY'
+if ! python3 -I - "$MODULE_PATH" "$SURFACE_FILE" <<'PY'
 import json
 import os
 import re

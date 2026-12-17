@@ -15,7 +15,7 @@ set -uo pipefail
 OUTPUT_FILE="${1:?usage: compute-readiness-score.sh <output-json-file>}"
 [ -f "$OUTPUT_FILE" ] || exit 0
 
-python3 - "$OUTPUT_FILE" <<'PY'
+python3 -I - "$OUTPUT_FILE" <<'PY'
 import json
 import sys
 

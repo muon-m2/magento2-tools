@@ -92,7 +92,7 @@ SARIF_OUTPUT="${OUTPUT_DIR}/${OUTPUT_BASENAME}.sarif"
 if [ -f "$EMIT_SARIF" ] && [ -f "$OUTPUT_FILE" ]; then
     SARIF_ERR="$(mktemp)"
     if ! bash "$EMIT_SARIF" "$OUTPUT_FILE" > "$SARIF_OUTPUT" 2> "$SARIF_ERR"; then
-        python3 - "$OUTPUT_FILE" "$SARIF_ERR" <<'PY'
+        python3 -I - "$OUTPUT_FILE" "$SARIF_ERR" <<'PY'
 import json, os, sys
 doc_path, err_path = sys.argv[1], sys.argv[2]
 try:

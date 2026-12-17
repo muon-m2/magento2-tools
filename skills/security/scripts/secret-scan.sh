@@ -33,7 +33,7 @@ SCRIPT_DIR="$(dirname "$0")"
 # top-level `tests/`, or a JS *.test|spec file. Paths are relative to the scan root, so a root
 # that itself sits under tests/ is unaffected.
 _downgrade_test_hits() {
-    python3 -c '
+    python3 -I -c '
 import json, os, re, sys
 root = os.path.abspath(sys.argv[1])
 JS_TEST = re.compile(r"\.(test|spec)\.(m?js|ts)$")
@@ -80,7 +80,7 @@ if command -v gitleaks >/dev/null 2>&1; then
         --report-path="$GL_REPORT" --source="$SCAN_PATH" >/dev/null 2>"$GL_ERR"
     gl_rc=$?
     if [ "$gl_rc" -le 1 ]; then
-        python3 -c '
+        python3 -I -c '
 import json, sys
 try:
     data = json.load(open(sys.argv[1]))
@@ -110,7 +110,7 @@ fi
 
 if command -v trufflehog >/dev/null 2>&1; then
     trufflehog filesystem --json "$SCAN_PATH" 2>/dev/null \
-        | python3 -c '
+        | python3 -I -c '
 import json, sys
 out = []
 for i, line in enumerate(sys.stdin):
@@ -137,7 +137,7 @@ print(json.dumps(out, indent=2))
 fi
 
 # Regex fallback
-python3 - "$SCAN_PATH" <<'PY' | _downgrade_test_hits
+python3 -I - "$SCAN_PATH" <<'PY' | _downgrade_test_hits
 import json
 import os
 import re

@@ -31,7 +31,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 0
 fi
 
-python3 - "$TARGET" <<'PY'
+python3 -I - "$TARGET" <<'PY'
 import os
 import re
 import sys

@@ -29,9 +29,9 @@ CONTEXT_FILE=".claude/.cache/context.json"
 # docker layout) and copy it back to $OUTPUT on the host afterwards. For bare PHP the
 # var/ path is already on the host, so the copy is a no-op-ish local move.
 if [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')")"
-    RUNNER_KIND="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('runner_kind') or 'null')")"
-    MAGENTO_ROOT="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_root') or '.')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')")"
+    RUNNER_KIND="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('runner_kind') or 'null')")"
+    MAGENTO_ROOT="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_root') or '.')")"
     if [ -n "$MAGENTO_CLI" ]; then
         # argv discipline: word-split the CLI prefix into an array instead of re-splitting
         # via eval (which mangles paths containing spaces/globs). Mirrors deploy preflight.
@@ -68,7 +68,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 3
 fi
 
-python3 - "$MODULE_PATH" "$OUTPUT" <<'PY'
+python3 -I - "$MODULE_PATH" "$OUTPUT" <<'PY'
 import csv
 import os
 import re

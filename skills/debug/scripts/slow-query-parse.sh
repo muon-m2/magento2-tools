@@ -14,7 +14,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 3
 fi
 
-python3 - "$LOG" <<'PY'
+python3 -I - "$LOG" <<'PY'
 import json
 import re
 import sys

@@ -21,7 +21,7 @@ command -v python3 >/dev/null 2>&1 || { echo "release-notes: python3 required" >
 
 # 1. both manifests must be at <version> — matched by the plugin's NAME (not "any entry"),
 #    mirroring tests/test-plugin-marketplace-sync.sh.
-verdict="$(python3 - "$ROOT" "$VERSION" <<'PY'
+verdict="$(python3 -I - "$ROOT" "$VERSION" <<'PY'
 import json, os, sys
 root, want = sys.argv[1], sys.argv[2]
 def load(rel):

@@ -47,7 +47,7 @@ if [ "$INCLUDE_RUNTIME" = "1" ]; then
         # Distinguish "ran but produced no findings" (e.g. every probe tool absent) from
         # "found problems" so the report never conflates "scanner didn't run" with
         # "scanner found nothing".
-        if ! python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,list) and d else 1)" "${TMP_DIR}/runtime-checks.json" 2>/dev/null; then
+        if ! python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,list) and d else 1)" "${TMP_DIR}/runtime-checks.json" 2>/dev/null; then
             echo "runtime-checks: INCLUDE_RUNTIME=1 but no runtime findings were produced (probe tools likely unavailable — this is not the same as a clean result)" >> "${TMP_DIR}/runtime-checks.err"
         fi
     else

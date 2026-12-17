@@ -28,7 +28,7 @@ FQCN="${1:?usage: di-walk.sh <fqcn> [--root=<module-dir>]}"
 
 CONTEXT_FILE=".claude/.cache/context.json"
 if [ -z "$MODULE_ROOT" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MODULE_ROOT="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
+    MODULE_ROOT="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
 fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
@@ -51,7 +51,7 @@ if [ "${#EXISTING_ROOTS[@]}" -eq 0 ]; then
 fi
 FILES="$(find "${EXISTING_ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
 
-FQCN="$FQCN" FILES="$FILES" python3 <<'PY'
+FQCN="$FQCN" FILES="$FILES" python3 -I <<'PY'
 import json
 import os
 import re

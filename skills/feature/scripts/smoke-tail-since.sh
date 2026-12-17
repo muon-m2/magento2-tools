@@ -155,7 +155,7 @@ command -v python3 >/dev/null 2>&1 || degrade "python3 not available."
 grep -q '^\[logs\]' "${BASELINE}" || degrade "baseline has no [logs] section (captured by an older smoke-baseline.sh)."
 
 set +e
-python3 - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" <<'PY'
+python3 -I - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" <<'PY'
 import json
 import os
 import re

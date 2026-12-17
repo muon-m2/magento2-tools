@@ -75,7 +75,7 @@ META_FILE="${TMP_DIR}/audit-meta.json"
 FINDINGS_FILE="$FINDINGS_FILE" \
 SCANNER_ERRORS_FILE="$SCANNER_ERRORS_FILE" \
 META_FILE="$META_FILE" \
-python3 - "${INPUTS[@]}" <<'PY'
+python3 -I - "${INPUTS[@]}" <<'PY'
 import json, os, sys
 
 SEV_RANK = {'critical': 4, 'high': 3, 'medium': 2, 'low': 1, 'info': 0}

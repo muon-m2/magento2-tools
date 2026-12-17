@@ -15,7 +15,7 @@ set -uo pipefail
 
 CONTEXT_FILE=".claude/.cache/context.json"
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
 fi
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
@@ -47,7 +47,7 @@ if command -v "$REDIS_CLI" >/dev/null 2>&1; then
     REDIS_OUT="$($REDIS_CLI INFO stats 2>/dev/null | head -c 2000 || true)"
 fi
 
-IDX_OUT="$IDX_OUT" CACHE_OUT="$CACHE_OUT" QUEUE_OUT="$QUEUE_OUT" REDIS_OUT="$REDIS_OUT" python3 <<'PY'
+IDX_OUT="$IDX_OUT" CACHE_OUT="$CACHE_OUT" QUEUE_OUT="$QUEUE_OUT" REDIS_OUT="$REDIS_OUT" python3 -I <<'PY'
 import json
 import os
 import sys

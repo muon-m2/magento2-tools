@@ -151,7 +151,8 @@ def is_test(path):
     return rel.startswith(('Test/', 'tests/')) or '/Test/' in rel or '/tests/' in rel
 PY
 export LINT_TARGET_ANCHOR="$TARGET_ANCHOR" LINT_TARGET_PATH="$TARGET_PATH" LINT_INCLUDE_TESTS
-export PYTHONPATH="${TMP_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+# python3 -I ignores PYTHONPATH, so each parser adds this directory itself.
+export LINT_PARSER_LIB="$TMP_DIR"
 
 # strip_json_preamble <raw-file> <err-file> <tool> — drop anything a tool printed on stdout ahead of
 # its JSON document, and note that it did. Without this the file is not JSON, the parser falls back
@@ -196,10 +197,12 @@ run_phpcs() {
     # violation. Drop everything before the first line that starts an object.
     strip_json_preamble "$raw_file" "$PHPCS_ERR" phpcs
 
-    if python3 - "$raw_file" "$TARGET_PATH" "$TARGET_HAS_PHP" "$DEGRADED" > "$PHPCS_OUT" 2>> "$PHPCS_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$TARGET_PATH" "$TARGET_HAS_PHP" "$DEGRADED" > "$PHPCS_OUT" 2>> "$PHPCS_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PARSER_LIB'])
 from lint_testpath import INCLUDE, is_test
 
 raw_path, target, has_php, degraded = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
@@ -327,10 +330,12 @@ run_phpstan() {
     # phpstan exits 1 when errors found — expected.
     "${run_cmd[@]}" > "$raw_file" 2> "$PHPSTAN_ERR" || true
 
-    if python3 - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PARSER_LIB'])
 from lint_testpath import is_test
 
 raw_path, degraded = sys.argv[1], int(sys.argv[2])
@@ -464,10 +469,12 @@ run_phpmd() {
     # is what keeps it from excluding the target itself.
     strip_json_preamble "$raw_file" "$PHPMD_ERR" phpmd
 
-    if python3 - "$raw_file" "$DEGRADED" "${TMP_DIR}/phpmd.dropped" > "$PHPMD_OUT" 2>> "$PHPMD_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" "${TMP_DIR}/phpmd.dropped" > "$PHPMD_OUT" 2>> "$PHPMD_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PARSER_LIB'])
 from lint_testpath import INCLUDE, is_test
 
 raw_path, degraded, dropped_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -595,7 +602,7 @@ run_rector_dry() {
     # rector --dry-run exits non-zero when changes are proposed.
     "${run_cmd[@]}" > "$raw_file" 2> "$RECTOR_ERR" || true
 
-    if python3 - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
 import json
 import sys
 
@@ -681,7 +688,7 @@ completeness was NOT checked; invoke per module to cover it" >&2
     # "checked and clean" from "not checked". The other scanners write to *_ERR temp files instead,
     # which forward_tool_errors() streams to this same stderr once every pass has run; writing here
     # directly is equivalent, just without a temp file to relay.
-    if ! python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$SURFACE_OUT" 2>/dev/null; then
+    if ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$SURFACE_OUT" 2>/dev/null; then
         echo "run-analysis/surface-invariants: produced invalid JSON — surface completeness \
 findings were dropped" >&2
         echo "[]" > "$SURFACE_OUT"
@@ -732,7 +739,7 @@ forward_tool_errors
 if [ -n "${TOOLS_FILE:-}" ]; then
     STATUS_PHPCS="$STATUS_PHPCS" STATUS_PHPSTAN="$STATUS_PHPSTAN" STATUS_PHPMD="$STATUS_PHPMD" \
     STATUS_RECTOR="$STATUS_RECTOR" STATUS_SURFACE="$STATUS_SURFACE" \
-        python3 - "$TOOLS_FILE" <<'PY'
+        python3 -I - "$TOOLS_FILE" <<'PY'
 import json
 import os
 import sys
@@ -752,7 +759,7 @@ fi
 # What was deliberately left out, so an omitted Test/ never reads as a clean one.
 if [ -n "${SKIPPED_FILE:-}" ]; then
     STATUS_PHPMD="$STATUS_PHPMD" STATUS_PHPSTAN="$STATUS_PHPSTAN" \
-        python3 - "$SKIPPED_FILE" "${TMP_DIR}/phpmd.dropped" "${TMP_DIR}/phpstan.dropped" <<'PY'
+        python3 -I - "$SKIPPED_FILE" "${TMP_DIR}/phpmd.dropped" "${TMP_DIR}/phpstan.dropped" <<'PY'
 import json
 import os
 import sys
@@ -783,7 +790,7 @@ if [ -z "${FINDINGS_FILE:-}" ]; then
     FINDINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/run-analysis-findings.XXXXXX")"
 fi
 
-python3 - "$PHPCS_OUT" "$PHPSTAN_OUT" "$PHPMD_OUT" "$RECTOR_OUT" "$SURFACE_OUT" > "$FINDINGS_FILE" <<'PY'
+python3 -I - "$PHPCS_OUT" "$PHPSTAN_OUT" "$PHPMD_OUT" "$RECTOR_OUT" "$SURFACE_OUT" > "$FINDINGS_FILE" <<'PY'
 import json
 import sys
 

@@ -152,5 +152,5 @@ else:
 print(json.dumps(out))
 PY
 
-printf '%s' "$input" | python3 -c "$program" 2>/dev/null || true
+printf '%s' "$input" | python3 -I -c "$program" 2>/dev/null || true
 exit 0

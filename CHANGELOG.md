@@ -6,6 +6,17 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project
+
+### Security
+- **Code execution from a planted file:** both hooks and most scripts started Python with the
+  current directory on its import path. A file such as `json.py` in the root of a project ran when
+  a hook or script ran there. The hooks run unasked, so opening an untrusted project and typing one
+  of this plugin's commands was enough. Python now always starts isolated (`python3 -I`), and a
+  contract test enforces it. All earlier versions that ship these hooks or scripts are affected.
+
+Skill versions are unchanged: every skill takes the same input and writes the same reports.
+
 ## [2.4.2] — 2026-12-16 — Broken admin forms and hooks that failed open
 
 ### Fixed

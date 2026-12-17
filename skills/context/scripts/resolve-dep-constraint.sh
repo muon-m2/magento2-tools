@@ -60,7 +60,7 @@ parse_lock_version() { # <lockfile> <package>
     local lock="$1" p="$2"
     [[ -f "$lock" ]] || return 1
     if command -v python3 >/dev/null 2>&1; then
-        python3 - "$lock" "$p" <<'PY' || return 1
+        python3 -I - "$lock" "$p" <<'PY' || return 1
 import json, sys
 lock, pkg = sys.argv[1], sys.argv[2]
 try:
@@ -91,7 +91,7 @@ done
 for cj in "$root/src/composer.json" "$root/composer.json"; do
     [[ -f "$cj" ]] || continue
     if command -v python3 >/dev/null 2>&1; then
-        existing="$(python3 - "$cj" "$pkg" <<'PY' || true
+        existing="$(python3 -I - "$cj" "$pkg" <<'PY' || true
 import json, sys
 cj, pkg = sys.argv[1], sys.argv[2]
 try:
