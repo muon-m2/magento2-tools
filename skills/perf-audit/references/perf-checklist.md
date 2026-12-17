@@ -60,14 +60,14 @@ Static-pattern catalogue for Phase 2.
 | Cron without setPageSize | Cron `execute()` iterating a collection without `setPageSize` |
 | Queue consumer single-message | Consumer `process()` taking one message at a time when batching is feasible |
 
-## Other (`other`)
+## Other patterns
 
-| Pattern | Detection |
-|---------|-----------|
-| Heavy GraphQL resolver without batch | Resolver not implementing `BatchResolverInterface` for list contexts |
-| `usort` in render loop | `usort` called inside `getList`/`getProducts` |
-| Image processing in render path | `imagecreatefrom*` in Block / ViewModel |
-| Synchronous email send in storefront | `transportBuilder->getTransport()->sendMessage()` in storefront flow |
+| Pattern | Category | Detection |
+|---------|----------|-----------|
+| Heavy GraphQL resolver without batch | `n_plus_one` | Resolver not implementing `BatchResolverInterface` for list contexts |
+| `usort` in render loop | `cache` | `usort` called inside `getList`/`getProducts` |
+| Image processing in render path | `cache` | `imagecreatefrom*` in Block / ViewModel |
+| Synchronous email send in storefront | `storefront-http` | `transportBuilder->getTransport()->sendMessage()` in storefront flow |
 
 ## False-Positive Suppression
 

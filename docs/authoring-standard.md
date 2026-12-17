@@ -61,7 +61,7 @@ Enforced by `tests/test-skill-consistency.sh`. The rules themselves are in
 | Report name | `artifact-layout.md` | Has a registry row and uses that name in Outputs |
 | Run report | `run-report.md` | Cites it, if the skill is a generator |
 | Severity | `severity.md` | Uses the five shared levels. Another grading, such as the Marketplace tier, is a tag |
-| Finding | `finding-shape.md` | Points there to write a finding, to `findings-schema.md` only for an emitter. A new category needs a row in `fix-routing.md` |
+| Finding | `finding-shape.md` | Points there to write a finding, to `findings-schema.md` only for an emitter. A new category or rule id needs a row in `fix-routing.md` and an entry in `context/rules/{skill}.json` |
 | Subagents | `execution-modes.md` | Names the dimension and the `model` of each dispatch. The task brief step is only there |
 
 ## Shell scripts

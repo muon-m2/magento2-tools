@@ -143,7 +143,7 @@ completed task breaks resume. Once a task's acceptance criteria are met, **befor
 2. Save both in one edit, then read them back to confirm they landed.
 3. If per-task commits are on, make the commit now.
 4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished.
-5. **Immediately begin the next unchecked task**, in the same turn, with no progress summary and no check-in; after the
+5. **Immediately begin the next unchecked task**, in the same turn, without a progress summary or check-in; after the
    last, Phase 6.
 
 **"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task, not

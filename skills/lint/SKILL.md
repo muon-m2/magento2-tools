@@ -65,7 +65,7 @@ bash ${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh
 It prints the path of a JSON file with the findings, writes the status of each scanner to `TOOLS_FILE`, and warns on stderr
 about a scanner that checked nothing. It also runs the
 **surface-invariant** rules (`category: surface`), which need no external tool: they find a surface that is incomplete as a
-set, such as a queue topic without a publisher. Read `references/surface-invariants.md` to explain one. None is
+set, such as a queue topic without a publisher. To explain one, run `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/explain-rule.sh <subcategory>`. None is
 auto-fixable.
 
 Present the fix plan in the form `approval-gate.md` gives, and also show:
@@ -152,7 +152,7 @@ Deprecated: `--diff <ref>`, use `--diff=<ref>`. Start the reply with `WARN: … 
 ## Reference Files
 
 - `references/tool-matrix.md` — Phase 2, to run one tool by hand.
-- `references/surface-invariants.md` — Phase 2, for a `surface` finding: what rules SI-01…SI-12 assert.
+- `references/surface-invariants.md` — only when the surface scan is degraded, or to add a rule.
 - `references/autofix-safety.md` — Phase 2, when it is unclear whether a transform is safe.
 - `references/ci-integration.md` — only when the user wants this as a CI gate.
 

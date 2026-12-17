@@ -28,6 +28,8 @@ skill; and the same work for fewer tokens.
 - **Wiring lookup:** `context/scripts/wiring-query.sh` shows which plugins, observers, preferences and other
   declarations touch a class, event, table, route, layout handle, topic or module. Its index checks itself
   against the files on every call, and a gap is reported.
+- **Rule lookup:** `review --explain=<rule-id>` explains the rule behind a finding of any audit skill: what it asks,
+  why, a correct example and the skill that fixes it.
 - **Task brief:** `context/scripts/task-brief.sh` summarises a module for a subagent: files, extension points,
   dependents and risks.
 - **Theme presets** for Luma, Hyva, Breeze and custom themes, with project corrections in `.claude/m2/themes/`.

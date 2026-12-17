@@ -100,7 +100,7 @@ with no match yields `owner=unrouted`, which is an explicit bucket, never a sile
 | `complexity`, `type` | `lint` | `batch` |
 | `surface` | by `subcategory` rule id, below | `batch` |
 
-`surface` findings carry the rule id in `subcategory` (`lint/references/surface-invariants.md`):
+`surface` findings carry the rule id in `subcategory` (`explain-rule.sh <id>` explains it):
 
 | Rule | Owner |
 |---|---|

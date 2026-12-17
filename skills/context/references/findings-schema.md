@@ -115,7 +115,7 @@ The producers that run as scripts only. The others are in `finding-shape.md`. A 
 `refactoring` (rector safe/review transforms) |
 `surface` (cross-file completeness invariants — an individually-valid file set that is
 incomplete as a surface; `subcategory` carries the rule id `SI-nn`, see
-`lint/references/surface-invariants.md`)
+`context/scripts/explain-rule.sh` explains it)
 
 ### breeze-compat
 

@@ -51,8 +51,8 @@ collection / file inventory when you only need files located, not judged. If `re
 unavailable in the session, fall back to `subagent_type: 'claude'` and give it the path of the plugin's
 `agents/reviewer.md` to follow. Pass the module path and the dimension in the prompt, whether the run is
 quick or without Tier 3, and the path of `.claude/m2/rules.md` when the project has one. Each subagent
-must receive a self-contained brief — it has no access to the parent conversation. Put the output of
-`task-brief.sh` in it, as "Subagent dispatch" in `context/references/execution-modes.md` describes.
+must receive a self-contained brief — it has no access to the parent conversation. Give it the path
+of the task brief, as "Subagent dispatch" in `context/references/execution-modes.md` describes.
 
 For the **inventory / comprehension step** (understanding the module's execution paths, extension
 points, and cross-module dependencies before judging them), prefer

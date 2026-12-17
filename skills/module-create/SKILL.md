@@ -3,8 +3,8 @@ name: module-create
 version: 1.11.1
 description: >-
   Create a new Magento 2 module, extension or package under the project's vendor namespace, empty
-  or with surfaces such as tables, repository, admin grid, API. Use to create, scaffold or build a
-  module. One surface for an existing module: admin-form, graphql and the like; a feature: feature.
+  or with tables, repository, admin grid, API. Use to create, scaffold or build a module. One surface
+  for an existing module: admin-form, graphql, eav-attribute and the like; a feature: feature.
 ---
 
 # Magento 2 Module Create
