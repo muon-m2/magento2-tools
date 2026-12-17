@@ -117,6 +117,16 @@ continue one that was interrupted, and say what is missing in your setup. Old fl
 ### Fixed
 - **triage** after `audit` routes the findings to the skills that fix them. It listed all of them as "unrouted", so
   `remediate` had nothing to do.
+- **deploy:** the last step of a plan file that ends without a line break was skipped, and the deploy reported success.
+  A plan without any step, and `--include-vendor` without a `vendor/`, now stop. The step log is always valid JSON.
+- **deploy smoke test** could call an enabled module missing, or a current database outdated, when Magento printed a
+  lot. The same cause made `module-create` call long phpcs and phpstan error output clean.
+- **i18n:** a second sync deleted the translations kept in `<locale>.obsolete.csv`. They stay, and come back when the
+  phrase returns. An extraction that finds nothing no longer empties the locale file.
+- **lint:** the counts before and after the fixes were 0 when phpcs could not run. They are now real, or `null`.
+- **admin-form, admin-listing:** files that could not be checked, because a tool is missing, are no longer called OK.
+- **module-create** stops at an unknown surface name. It used to ignore it.
+- **debug slow-queries:** the header of the server start no longer ends up in a query.
 - **Copyright header:** generators add it only to new files. Adding one file to an existing module also changed its
   other PHP files, and could put your name on files of another company.
 - **Waivers** with an expiry date but no reason or author never expired. An expiry that is no date no longer counts.

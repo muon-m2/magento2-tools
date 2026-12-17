@@ -14,7 +14,7 @@ Translation extraction + merge for a module.
 ## Core Rules
 
 - **Never overwrite existing translations.** Sync adds new phrases, preserves existing
-  values. Removed phrases move to a commented "obsolete" section, NOT deleted.
+  values. Removed phrases move to `<locale>.obsolete.csv`, NOT deleted.
 - **Placeholder consistency.** `%1`, `%2` count in source must match each target locale.
   Mismatches surface as findings.
 - **CSV validity always.** Output CSVs are UTF-8 and parseable by Magento's translation
