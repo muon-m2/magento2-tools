@@ -45,7 +45,8 @@ a11y-audit/scripts/scan-templates.sh|$MODULE
 marketplace/scripts/check-readiness.sh|$MODULE
 breeze-compat/scripts/static-scan.sh|$MODULE
 perf-audit/scripts/static-perf.sh|$MODULE
-perf-audit/scripts/runtime-checks.sh|"
+perf-audit/scripts/runtime-checks.sh|
+perf-audit/scripts/fpc-probe.sh|https://shop.example.com/"
 
 while IFS='|' read -r script arg; do
     expect_not_run "$script without python3" env PATH="$NOPY" bash "$ROOT/skills/$script" ${arg:+"$arg"} </dev/null

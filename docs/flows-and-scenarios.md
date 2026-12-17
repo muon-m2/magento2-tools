@@ -330,8 +330,8 @@ flowchart LR
         S6[Cross-module<br/>dual preferences, cycles, duplicate cron]
     end
     subgraph performance [perf-audit phases]
-        T2[Static pass<br/>N+1, full collections, cache identities,<br/>constructor work, un-batched cron/consumers]
-        T3[Runtime pass — opt-in<br/>indexers, caches, queue backlog, slow log, Redis]
+        T2[Static pass<br/>N+1, full collections, cache identities,<br/>pages outside the full-page cache, constructor work, un-batched cron/consumers]
+        T3[Runtime pass — opt-in<br/>indexers, caches, queue backlog, slow log, Redis,<br/>full-page cache of the pages in --url]
         T4[Blackfire/Tideways — optional]
     end
     S2 & S3 & S4 & S5 & S6 --> BF1[build-findings.sh]
@@ -551,8 +551,9 @@ tests under each module's `Test/` tree, translations under each module's `i18n/`
 
 1. `/magento2-tools:security --scope=site` — CVEs, secrets, anonymous
    endpoints, cross-module collisions. SARIF goes to Code Scanning.
-2. `/magento2-tools:perf-audit --runtime --scope=site` — static N+1 and
-   caching findings plus live indexer/queue/cache/slow-log checks.
+2. `/magento2-tools:perf-audit --runtime --scope=site --url=<home>,<category>,<product>` — static
+   N+1 and caching findings, live indexer/queue/cache/slow-log checks, and whether these pages
+   come from the full-page cache.
 3. `/magento2-tools:triage` turns both documents into one ordered plan: every finding
    fingerprinted, waiver-checked, routed (dependency CVEs → `upgrade`, code defects →
    `fix`, a leaked key → a human action), batched in dependency order. **You approve it.**

@@ -7,8 +7,10 @@
 #   TARGET_MODULE       e.g. "Acme_OrderS3Export" or "site"
 #   TARGET_PATH         e.g. "src/app/code/Acme/OrderS3Export" or "."
 #   SCOPE               "module" | "site"  (default: module)
-#   SCAN_ROOT           default: src/app/code
+#   SCAN_ROOT           default: src/app/code. Site scope also scans the app/design next to it.
 #   INCLUDE_RUNTIME     "1" to include runtime-checks.sh output (default: off)
+#   FPC_URLS            public pages for fpc-probe.sh, comma-separated. Needs INCLUDE_RUNTIME=1
+#   FPC_INSECURE        "1": fpc-probe.sh accepts a certificate that is not trusted
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/audits
 #   SKILL_VERSION       default: the version in SKILL.md
@@ -39,14 +41,18 @@ source "${SCRIPT_DIR}/../../context/scripts/findings-lib.sh"
 findings_init
 
 # Scan the module subtree when scoped to a single module; only widen to SCAN_ROOT for a
-# site-wide audit. Scanning all of SCAN_ROOT for a single-module run would both slow the
+# site-wide audit, together with the themes in app/design. Scanning all of SCAN_ROOT for a single-module run would both slow the
 # scan and attribute other modules' findings to this target.
 if [ "$SCOPE" = "site" ]; then
-    STATIC_SCAN_TARGET="$SCAN_ROOT"
+    STATIC_SCAN_TARGETS=("$SCAN_ROOT")
+    DESIGN_ROOT="$(dirname "$SCAN_ROOT")/design"
+    if [ "$(basename "$SCAN_ROOT")" = code ] && [ -d "$DESIGN_ROOT" ]; then
+        STATIC_SCAN_TARGETS+=("$DESIGN_ROOT")
+    fi
 else
-    STATIC_SCAN_TARGET="$TARGET_PATH"
+    STATIC_SCAN_TARGETS=("$TARGET_PATH")
 fi
-findings_scan static-perf "${SCRIPT_DIR}/static-perf.sh" "$STATIC_SCAN_TARGET" || true
+findings_scan static-perf "${SCRIPT_DIR}/static-perf.sh" "${STATIC_SCAN_TARGETS[@]}" || true
 
 if [ "$INCLUDE_RUNTIME" = "1" ]; then
     if [ -f "${SCRIPT_DIR}/runtime-checks.sh" ]; then
@@ -62,6 +68,19 @@ if [ "$INCLUDE_RUNTIME" = "1" ]; then
         echo "runtime-checks: INCLUDE_RUNTIME=1 but ${SCRIPT_DIR}/runtime-checks.sh not found" > "${TMP_DIR}/runtime-checks.err"
         findings_register runtime-checks "${TMP_DIR}/runtime-checks.json" "${TMP_DIR}/runtime-checks.err"
     fi
+fi
+
+# The only check that sends requests to a store: never without both --runtime and --url.
+if [ "$INCLUDE_RUNTIME" = "1" ] && [ -n "${FPC_URLS:-}" ]; then
+    findings_scan fpc-probe "${SCRIPT_DIR}/fpc-probe.sh" "$FPC_URLS" || true
+elif [ "$INCLUDE_RUNTIME" = "1" ] || [ -n "${FPC_URLS:-}" ]; then
+    echo "[]" > "${TMP_DIR}/fpc-probe.json"
+    if [ "$INCLUDE_RUNTIME" = "1" ]; then
+        m2_skip "fpc-probe did NOT run, no page was given (--url)" 2> "${TMP_DIR}/fpc-probe.err"
+    else
+        m2_warn "fpc-probe did NOT run, --url needs --runtime" 2> "${TMP_DIR}/fpc-probe.err"
+    fi
+    findings_register fpc-probe "${TMP_DIR}/fpc-probe.json" "${TMP_DIR}/fpc-probe.err"
 fi
 
 SKILL_NAME="perf-audit"
