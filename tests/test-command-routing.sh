@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test-command-routing.sh — every commands/*.md must be a well-formed thin pass-through to a
-# real skill, and the set must be exactly the 21 expected shortcuts. Every command except
+# real skill, and the set must be exactly the 22 expected shortcuts. Every command except
 # the scaffold dispatcher must be user-only (disable-model-invocation: true) so the Skill
 # tool reaches the skill, not the command stub.
 set -uo pipefail
@@ -11,6 +11,7 @@ FAIL=0
 
 # expected: command verb -> target skill
 EXPECTED="context:context
+doctor:context
 snapshot:debug
 review:review
 security:security
@@ -79,5 +80,5 @@ for f in "$CMD_DIR"/*.md; do
 done
 
 [ "$FAIL" -eq 0 ] || { echo "RESULT: FAIL"; exit 1; }
-echo "command routing: 21 commands valid, well-formed, routed to real skills"
+echo "command routing: 22 commands valid, well-formed, routed to real skills"
 exit 0

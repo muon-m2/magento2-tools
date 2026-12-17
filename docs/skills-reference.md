@@ -54,7 +54,10 @@ rarely invoked directly.
   `feature`, `data-migration`, and `eav-attribute`).
 - **Scripts:** `scripts/context-summary.sh` (resolve and print the values), `scripts/resolve-context.sh`
   (the whole JSON, for scripts), `scripts/wiring-query.sh` (who touches a class, event, table, route, layout
-  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/probe-tools.sh`.
+  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/doctor.sh` (below),
+  `scripts/magerun.sh` (four read-only magerun2 commands).
+- **Doctor:** `/magento2-tools:doctor` prints one page about the setup: runner, tools, cache, overrides, hooks. See
+  [Configuration](configuration.md#check-the-setup-doctor).
 
 ---
 
@@ -482,6 +485,8 @@ di:compile/static-deploy; snapshot offered (use `--include-db` for non-lossy
 
 - **Invocation:** `[--env=local|staging|production] [--strict] [--yes] [--snapshot]
   [--full] [--dry-run] [--i-know-what-im-doing] --module=<Vendor>_<Module>[,…]`.
+- **Pending work:** before you approve, the plan shows what Magento still has to do (`setup:upgrade`, configuration
+  import, new queue consumers, missing compiled code) and what could not be checked.
 - **Outputs:** `.docs/deployments/deploy-{env}-{timestamp}.md|.json` (+ snapshot tarball).
 - **Related:** called by `feature` (D*), `fix` (Phase 6), `upgrade`,
   release (`--dry-run --strict`).

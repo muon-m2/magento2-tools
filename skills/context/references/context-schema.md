@@ -12,7 +12,7 @@ that the summary leaves out.
   "skill": "context",
   "skillVersion": "{version}",
   "resolvedAt": "2026-05-26T14:30:00Z",
-  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:2",
+  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:3",
 
   "vendor": "Acme",
   "vendor_lower": "acme",
@@ -68,6 +68,7 @@ that the summary leaves out.
     "pa11y": null,
     "gh": "gh",
     "curl": "curl",
+    "magerun2": "n98-magerun2",
     "headless_browser": null
   },
 

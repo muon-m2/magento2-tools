@@ -12,6 +12,10 @@ Skill versions:
 
 All required checks passed. Optional checks (strict mode): {skipped|run}.
 
+## Pending Work
+
+{output of pending.sh, as printed}
+
 ## Steps
 
 ```

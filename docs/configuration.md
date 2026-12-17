@@ -40,6 +40,22 @@ short-circuits only when the key is byte-identical and the cache is fresh (defau
 - Changing any override (env var, `m2.json`, `CLAUDE.md`) busts the cache automatically.
 - Recommended: add `.claude/.cache/` to `.gitignore` — the cache is per-machine.
 
+### Check the setup: doctor
+
+`/magento2-tools:doctor` prints one page: which runner was chosen and why, where each tool was found or why it is
+missing and how to get it, the age of the cache and what changed since, whether `.claude/m2.json` and `.claude/m2/` are
+valid, and whether the hooks work. It changes nothing.
+
+In CI, accept the problems of now once and fail only on new ones:
+
+```bash
+bash <plugin>/skills/context/scripts/doctor.sh --baseline   # writes .claude/m2/doctor-baseline.json, commit it
+bash <plugin>/skills/context/scripts/doctor.sh --check      # exit 1 only for a problem that is not in it
+```
+
+Run both in the same environment: a laptop and a CI machine have different tools. Details:
+[doctor.md](../skills/context/references/doctor.md).
+
 ## Environment variables
 
 Env vars win over `.claude/m2.json`:
@@ -48,6 +64,7 @@ Env vars win over `.claude/m2.json`:
 |----------|---------|--------|
 | `M2_PHP_CONTAINER` | auto-detect | Name of the running PHP container. If the named container isn't running, detection falls through to generic name patterns, and takes only a container that mounts this project or whose Compose project lives in it. |
 | `M2_MAGENTO_ROOT` | auto-detect (`.` or `src`) | Magento root inside the repo. |
+| `M2_CHECK_TIMEOUT` | `60` | Seconds that `doctor`, the pending-work check of `deploy` and magerun2 wait for one command. |
 | `M2_CACHE_TTL` | `86400` (24h) | Context cache TTL in seconds; `0` disables caching. |
 | `MAGENTO2_FI_PER_TASK_COMMITS` | unset | `1` enables per-task git commits in `feature`. |
 | `MAGENTO2_FI_TDD` | unset | `1` turns on **test-first (TDD) mode** in `feature`: behaviour-bearing `M*`/`X*` tasks are implemented test-first (write the failing test, watch it fail, then the minimal code). Off by default; `spike` mode always exempt. |
@@ -95,6 +112,7 @@ Optional files for what `m2.json` cannot express. Commit them.
 | `.claude/m2/rules.md` | House rules in prose. Generators follow them and `review` checks them |
 | `.claude/m2/templates/{skill}/{file}` | Used in place of the plugin template with the same file name |
 | `.claude/m2/themes/{family}.json`, `{Vendor}_{Theme}.json` | Corrects what the plugin knows about your storefront theme, such as its build command. See below |
+| `.claude/m2/doctor-baseline.json` | Known setup problems, written by `doctor --baseline` |
 | `.claude/m2/waivers.yml` | Waivers, see [Waivers](#waivers--docsfindingswaiversyml) |
 
 They change what is generated or checked. They never skip an approval or a security check.

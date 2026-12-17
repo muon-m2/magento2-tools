@@ -141,6 +141,23 @@ Always optional. Useful pre-upgrade to verify no required fixes are pending.
 
 Optional. Warn if any High or Critical severity advisory matches a declared dependency.
 
+## Pending work
+
+`scripts/pending.sh` reports, it checks nothing off and stops nothing. It describes the installation that the Magento
+CLI of the context reaches. For a deploy to another server, run it there.
+
+| Item | Read with | PENDING means | Covered by |
+|------|-----------|---------------|------------|
+| database | `setup:db:status`, exit code 2 | Schema or data patches wait | `setup:upgrade`. Not when the code is older than the database: stop and ask |
+| configuration | `app:config:status`, exit code 2 | `config.php` or `env.php` changed since the last import | `setup:upgrade` |
+| queue consumers | `queue:consumers:list`, and `etc/queue_consumer.xml` of the modules | Magento does not know a consumer of these modules yet | Start it after the deploy |
+| generated code | `deploy:mode:show` and `generated/metadata/global.php` | Production mode, and nothing is compiled | `setup:di:compile` |
+| static content | `deploy:mode:show` and `pub/static/deployed_version.txt` | Production mode, and nothing is deployed | `setup:static-content:deploy` |
+
+UNKNOWN: the command failed or took too long. The reason is on stderr, because it can name the user and host of the
+database: do not copy it into a report. Whether existing generated code and static content match the code cannot be
+told from outside, so the production plan always builds both.
+
 ## Reporting Pre-Flight Results
 
 Emit to `{output_root}/deployments/deploy-{env}-{timestamp}-preflight.json`:
