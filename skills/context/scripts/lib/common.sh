@@ -15,6 +15,8 @@
 #   m2_skill_version [<skill>]                   version from that skill's SKILL.md frontmatter;
 #                                                default: the skill that owns the calling script
 #   m2_plugin_version                            version from .claude-plugin/plugin.json
+#   m2_end_line <file>                           add a final newline to a file that lacks one, before
+#                                                appending a line to another program's output
 #   m2_context_get <key>                         one top-level value from the context JSON
 #                                                ($CONTEXT_FILE, default .claude/.cache/context.json)
 #
@@ -69,6 +71,10 @@ m2_plugin_version() {
         "${_M2_PLUGIN_ROOT}/.claude-plugin/plugin.json" 2>/dev/null | head -1)"
     if [ -z "$version" ]; then m2_fail "no version in .claude-plugin/plugin.json"; return 1; fi
     printf '%s\n' "$version"
+}
+
+m2_end_line() {
+    if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then echo >> "$1"; fi
 }
 
 # Prints nothing for a null or absent key. Returns 1 when the context cannot be read, so

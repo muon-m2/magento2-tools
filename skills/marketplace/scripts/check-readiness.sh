@@ -12,7 +12,7 @@
 #   JSON array of finding objects written to stdout.
 #   Never installs anything, never modifies files.
 #
-# Exits: 0 ok, findings included; 2 TARGET_PATH is missing.
+# Exits: 0 ok, findings included; 2 the checks did not run: no TARGET_PATH, or no python3.
 
 set -uo pipefail
 
@@ -26,10 +26,7 @@ m2_require TARGET_PATH "pass as env var or \$1"
 
 TARGET_MODULE="${TARGET_MODULE:-}"
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "[]"
-    exit 0
-fi
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the readiness checks did NOT run"
 
 # ---------------------------------------------------------------------------
 # Derive module name from etc/module.xml if not provided.

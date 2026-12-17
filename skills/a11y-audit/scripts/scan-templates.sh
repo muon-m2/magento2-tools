@@ -20,7 +20,7 @@
 #   JSON array of finding objects written to stdout.
 #   Never installs anything, never modifies files.
 #
-# Exits: 0 ok, findings included; 2 TARGET_PATH is missing.
+# Exits: 0 ok, findings included; 2 the scan did not run: no TARGET_PATH, not a directory, or no python3.
 
 set -uo pipefail
 
@@ -36,10 +36,8 @@ TARGET_MODULE="${TARGET_MODULE:-}"
 THEME="${THEME:-}"
 EXTRA_SCAN_ROOTS="${EXTRA_SCAN_ROOTS:-}"
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "[]"
-    exit 0
-fi
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the accessibility scan did NOT run"
+[ -d "$TARGET_PATH" ] || m2_usage_error "no directory at ${TARGET_PATH}: the accessibility scan did NOT run"
 
 # ---------------------------------------------------------------------------
 # Derive module name from etc/module.xml if not provided.

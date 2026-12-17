@@ -93,10 +93,10 @@ extend or reuse. State the justification of every anonymous route. Then wait for
 
 - `Api/{Entity}RepositoryInterface.php` (CRUD + custom-action signatures).
 - `Api/Data/{Entity}Interface.php`, `Api/Data/{Entity}SearchResultsInterface.php`.
-- `Model/{Entity}Repository.php` (full implementation).
+- `Model/{Entity}Repository.php` (full implementation), `Model/{Entity}SearchResults.php`.
 - `etc/webapi.xml` (routes + per-route `<resources>`), appended if the file exists.
 - `etc/di.xml` — three preferences: `{Entity}Interface` → model, `{Entity}RepositoryInterface`
-  → repository, `{Entity}SearchResultsInterface` → `Magento\Framework\Api\SearchResults`.
+  → repository, `{Entity}SearchResultsInterface` → `Model\{Entity}SearchResults`.
 - `etc/acl.xml` — the resource tree the routes reference.
 - `Test/Api/{Entity}RepositoryTest.php` (`WebapiAbstract` functional test).
 
@@ -152,6 +152,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Api/Data/{Entity}Interface.php       # new
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Api/Data/{Entity}SearchResultsInterface.php  # new
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Model/{Entity}Repository.php         # new
+{ctx.magento_root}/app/code/{Vendor}/{Module}/Model/{Entity}SearchResults.php      # new
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Api/{Entity}RepositoryTest.php  # new
 
 {output_root}/webapi/{Vendor}_{Module}-webapi-{entity}-{date}.md
@@ -186,6 +187,7 @@ run's reports collect under its folder.
 - `templates/service-contract-interface.php`
 - `templates/data-interface.php`
 - `templates/search-results-interface.php`
+- `templates/search-results.php`
 - `templates/repository.php`
 - `templates/webapi.xml`
 - `templates/di.xml`

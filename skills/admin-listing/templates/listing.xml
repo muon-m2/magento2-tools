@@ -81,11 +81,10 @@
                 <indexField>{entity}_id</indexField>
             </settings>
         </selectionsColumn>
-        <column name="{entity}_id">
+        <column name="{entity}_id" sortOrder="10">
             <settings>
                 <filter>textRange</filter>
                 <label translate="true">ID</label>
-                <sortOrder>10</sortOrder>
             </settings>
         </column>
         <!--

@@ -13,6 +13,8 @@
 #   2. runs POST_JSON_HOOK (if set) with the JSON path — lets a skill inject extra
 #      top-level fields (marketplace readiness score, security cve-status) BEFORE SARIF
 #      so the injected fields land in JSON only, matching the prior per-skill behaviour.
+#      A failed hook does not stop the run: the document is put back as it was before the hook,
+#      and the exit code says so.
 #   3. runs emit-sarif.sh → writes the .sarif sibling, appending a `scanner_errors`
 #      record when SARIF emission fails (never aborts the run).
 #   4. echoes the final JSON document to stdout for callers that read it.
@@ -31,7 +33,9 @@
 #   DATE                 default: today (UTC); passed to resolve-basename.sh.
 #   POST_JSON_HOOK       optional script path, invoked as `bash $POST_JSON_HOOK $JSON_FILE`.
 #
-# Exits: 0 ok; 2 usage or environment error; 4 the JSON document could not be produced.
+# Exits: 0 ok; 2 usage or environment error; 4 the JSON document could not be produced; 5 the
+#   document was written, but POST_JSON_HOOK failed, so the fields the hook adds are missing. The
+#   failure is also in the document's scanner_errors, as `post-json-hook`.
 
 set -uo pipefail
 
@@ -87,35 +91,54 @@ if [ ! -f "$OUTPUT_FILE" ]; then
     exit 4
 fi
 
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+# record_error <scanner> <stderr-file> <fallback-message> — append to the document's scanner_errors.
+record_error() {
+    python3 -I - "$OUTPUT_FILE" "$@" <<'PY' || m2_warn "could not record the $1 failure in $OUTPUT_FILE"
+import json
+import sys
+
+doc_path, scanner, err_path, fallback = sys.argv[1:5]
+with open(err_path, encoding="utf-8", errors="replace") as fh:
+    err = fh.read().strip()
+with open(doc_path, encoding="utf-8") as fh:
+    doc = json.load(fh)
+doc.setdefault("scanner_errors", []).append({"scanner": scanner, "stderr": err or fallback})
+with open(doc_path, "w", encoding="utf-8") as fh:
+    json.dump(doc, fh, indent=2, ensure_ascii=False)
+PY
+}
+
 # Per-skill post-JSON injection (runs before SARIF so injected fields propagate to JSON only).
-if [ -n "${POST_JSON_HOOK:-}" ] && [ -f "$POST_JSON_HOOK" ] && [ -f "$OUTPUT_FILE" ]; then
-    bash "$POST_JSON_HOOK" "$OUTPUT_FILE" || true
+# The hook rewrites the document in place, so keep a copy: one that dies half way must not take the
+# findings with it.
+EXIT_CODE=0
+if [ -n "${POST_JSON_HOOK:-}" ]; then
+    HOOK_ERR="${TMP_DIR}/hook.err"
+    cp "$OUTPUT_FILE" "${TMP_DIR}/before-hook.json"
+    bash "$POST_JSON_HOOK" "$OUTPUT_FILE" 2> "$HOOK_ERR"
+    hook_rc=$?
+    cat "$HOOK_ERR" >&2
+    if [ "$hook_rc" -ne 0 ]; then
+        EXIT_CODE=5
+        cp "${TMP_DIR}/before-hook.json" "$OUTPUT_FILE"
+        m2_fail "POST_JSON_HOOK $(basename "$POST_JSON_HOOK") failed (exit ${hook_rc}): ${OUTPUT_FILE}" \
+            "was written without the fields it adds"
+        record_error post-json-hook "$HOOK_ERR" "$(basename "$POST_JSON_HOOK") exited ${hook_rc}"
+    fi
 fi
 
 # SARIF alongside JSON; on failure, record it under scanner_errors rather than aborting.
 SARIF_OUTPUT="${OUTPUT_DIR}/${OUTPUT_BASENAME}.sarif"
 if [ -f "$EMIT_SARIF" ] && [ -f "$OUTPUT_FILE" ]; then
-    SARIF_ERR="$(mktemp)"
+    SARIF_ERR="${TMP_DIR}/sarif.err"
     if ! bash "$EMIT_SARIF" "$OUTPUT_FILE" > "$SARIF_OUTPUT" 2> "$SARIF_ERR"; then
-        python3 -I - "$OUTPUT_FILE" "$SARIF_ERR" <<'PY'
-import json, os, sys
-doc_path, err_path = sys.argv[1], sys.argv[2]
-try:
-    with open(doc_path) as fh:
-        doc = json.load(fh)
-    err = open(err_path).read().strip() if os.path.exists(err_path) else ""
-    doc.setdefault("scanner_errors", []).append({
-        "scanner": "emit-sarif",
-        "stderr": err or "emit-sarif.sh failed with non-zero exit",
-    })
-    with open(doc_path, "w") as fh:
-        json.dump(doc, fh, indent=2)
-except Exception:
-    pass
-PY
+        record_error emit-sarif "$SARIF_ERR" "emit-sarif.sh failed with non-zero exit"
     fi
-    rm -f "$SARIF_ERR"
 fi
 
 # Echo the final JSON document for callers that read stdout.
 cat "$OUTPUT_FILE"
+exit "$EXIT_CODE"

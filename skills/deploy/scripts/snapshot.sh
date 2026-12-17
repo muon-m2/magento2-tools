@@ -135,12 +135,14 @@ if [ "$INCLUDE_DB" = "1" ]; then
         exit 1
     fi
 
+    DUMP_ERR="$(mktemp "${TMPDIR:-/tmp}/snapshot-mysqldump.XXXXXX")"
+    trap 'rm -f "$DUMP_ERR"' EXIT
     # --single-transaction: consistent InnoDB dump without locking.
     # --no-tablespaces: avoids the PROCESS privilege requirement on MySQL 8.
     if ! MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --quick --no-tablespaces \
-            -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" 2>/tmp/mysqldump.err \
+            -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" 2>"$DUMP_ERR" \
             | gzip > "$DB_OUT"; then
-        m2_fail "mysqldump failed: $(head -c 300 /tmp/mysqldump.err | tr -d '\n')"
+        m2_fail "mysqldump failed: $(head -c 300 "$DUMP_ERR" | tr -d '\n')"
         m2_fail "(Docker note: the DB host '${DB_HOST}' is often only reachable from" \
             "inside the compose network — dump from the db container instead.)"
         rm -f "$DB_OUT"

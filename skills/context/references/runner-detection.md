@@ -36,6 +36,9 @@ mode — read `runner_kind` instead.
     - `.claude/m2.json` `"php_container"` key, if present.
     - Otherwise generic name patterns: `magento.*php`, `m2.*php`, any `<name>-php`
       (optionally suffixed `-1`), or a bare `php` container. No project name is hardcoded.
+      The container must also belong to this project: it mounts the project, or its Compose project
+      lives there. Others are ignored with a warning, because a command in another project's
+      container would change the wrong store.
     - A configured container that is not running falls through to the patterns.
     - Matched → `runner = "docker exec -i {container}"`, `runner_kind = "docker-exec"`.
 

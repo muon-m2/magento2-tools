@@ -296,6 +296,41 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
     fi
 fi
 
+# project_containers <name>… — print the containers that belong to this project: one that mounts the
+# project, a folder in it or a parent of it, or whose Compose project lives in such a folder. A name
+# alone proves nothing, and a command in another project's container would change the wrong store.
+project_containers() {
+    [[ $# -gt 0 ]] && command -v python3 >/dev/null 2>&1 || return 0
+    docker inspect --format '{{json .}}' "$@" 2>/dev/null | python3 -I -c '
+import json, os, sys
+
+# Docker Desktop puts a prefix before the host path.
+PREFIXES = ("/host_mnt", "/run/desktop/mnt/host")
+project = os.path.realpath(os.getcwd())
+
+
+def related(path):
+    for prefix in PREFIXES:
+        if path.startswith(prefix + "/"):
+            path = path[len(prefix):]
+    if not os.path.isabs(path) or path == "/":
+        return False
+    path = os.path.realpath(path)
+    return os.path.commonpath([project, path]) in (project, path)
+
+
+for line in sys.stdin:
+    if not line.strip():
+        continue
+    c = json.loads(line)
+    labels = (c.get("Config") or {}).get("Labels") or {}
+    paths = [m.get("Source") or "" for m in c.get("Mounts") or []]
+    paths.append(labels.get("com.docker.compose.project.working_dir") or "")
+    if any(related(p) for p in paths):
+        print(c["Name"].lstrip("/"))
+'
+}
+
 # Bare docker exec for a known container.
 # Resolution order (most specific wins): M2_PHP_CONTAINER env var >
 # .claude/m2.json "php_container" > generic name patterns. A configured container
@@ -317,11 +352,21 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
     fi
     # Generic fallback patterns — match magento*/m2* php containers, any "<name>-php"
     # (optionally suffixed "-1"), or a bare "php" container, without naming any project.
+    # Only a container of this project qualifies.
     if [[ -z "$container" ]]; then
-        container=$(docker ps --format '{{.Names}}' 2>/dev/null \
-            | grep -E '(magento.*php|m2.*php|.*-php([_-][0-9]+)?$|^php([_-][0-9]+)?$)' \
-            | head -1 || echo "")
-        [[ -n "$container" ]] && container_src="docker ps name pattern"
+        candidates=()
+        while IFS= read -r name; do candidates+=("$name"); done < <(
+            docker ps --format '{{.Names}}' 2>/dev/null \
+                | grep -E '(magento.*php|m2.*php|.*-php([_-][0-9]+)?$|^php([_-][0-9]+)?$)' || true)
+        if [[ ${#candidates[@]} -gt 0 ]]; then
+            container="$(project_containers "${candidates[@]}" | head -1 || true)"
+            if [[ -n "$container" ]]; then
+                container_src="docker ps name pattern"
+            else
+                m2_warn "ignored ${candidates[*]}: not a container of this project." \
+                    "If it is, set M2_PHP_CONTAINER or php_container in .claude/m2.json"
+            fi
+        fi
     fi
     if [[ -n "$container" ]]; then
         RUNNER="docker exec -i ${container}"

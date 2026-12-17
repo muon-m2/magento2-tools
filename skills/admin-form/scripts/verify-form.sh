@@ -20,9 +20,9 @@ fail=0
 
 if command -v xmllint >/dev/null 2>&1; then
     while IFS= read -r xml; do
-        if ! xmllint --noout "$xml" 2>/tmp/xmllint.err; then
+        if ! out="$(xmllint --noout "$xml" 2>&1)"; then
             echo "XML INVALID: $xml"
-            sed 's/^/    /' /tmp/xmllint.err
+            printf '%s\n' "$out" | sed 's/^/    /'
             fail=1
         fi
     done < <(find "$MODULE_ROOT" \

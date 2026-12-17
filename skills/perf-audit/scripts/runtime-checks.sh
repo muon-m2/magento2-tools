@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# runtime-checks.sh — runtime probes for indexer / cache / queue / DB.
+# runtime-checks.sh — runtime probes for indexer / cache / queue / Redis.
 #
 # Inputs:
-#   MAGENTO_CLI  (default: from .claude/.cache/context.json)
-#   REDIS_CLI    (optional, default: redis-cli)
+#   MAGENTO_CLI   (default: from CONTEXT_FILE)
+#   CONTEXT_FILE  (default: .claude/.cache/context.json)
+#   REDIS_CLI     (optional, default: redis-cli)
 #
 # Output: JSON ARRAY of finding objects (same schema as static-perf.sh), so that
 # build-findings.sh can merge runtime results the same way it merges static ones.
@@ -11,7 +12,7 @@
 # can interpret it. When a probe tool is absent, the array is empty (no findings) —
 # build-findings.sh records "didn't run" separately via stderr.
 #
-# Exits: 0 ok; 2 python3 not found.
+# Exits: 0 ok; 2 python3 not found, so no probe ran.
 
 set -uo pipefail
 
@@ -20,18 +21,14 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
-CONTEXT_FILE=".claude/.cache/context.json"
-if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the runtime probes did NOT run"
+
+CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
+if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ]; then
+    MAGENTO_CLI="$(m2_context_get magento_cli)"
 fi
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
-
-if ! command -v python3 >/dev/null 2>&1; then
-    m2_fail "python3 not found; cannot build findings"
-    echo "[]"
-    exit 2
-fi
 
 # Indexer status
 IDX_OUT=""

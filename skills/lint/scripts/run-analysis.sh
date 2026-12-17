@@ -30,7 +30,8 @@
 #   Prints FINDINGS_FILE path to stdout for callers that chain into build-findings.sh.
 #   Messages go to stderr as "LEVEL: run-analysis: <tool>: …"; build-findings.sh records them.
 #
-# Exits: 0 ok, findings included and degraded scanners too; 2 TARGET_PATH is missing.
+# Exits: 0 ok, findings included and degraded scanners too; 2 nothing ran: no TARGET_PATH, or no
+#   python3.
 
 set -uo pipefail
 
@@ -44,6 +45,7 @@ source "${SCRIPT_DIR}/exclude-lib.sh"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
 m2_require TARGET_PATH "pass as env var or \$1"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: static analysis did NOT run"
 
 SCOPE="${SCOPE:-module}"
 RUNNER="${RUNNER:-}"
@@ -195,6 +197,7 @@ run_phpcs() {
 
     # phpcs exits 1 when violations found — that is expected; capture output regardless.
     "${run_cmd[@]}" > "$raw_file" 2> "$PHPCS_ERR" || true
+    m2_end_line "$PHPCS_ERR"
 
     # PHP_CodeSniffer writes deprecation notices to STDOUT, ahead of the --report=json payload:
     #   DEPRECATED: Support for custom tokenizers will be removed in PHP_CodeSniffer 4.0.
@@ -336,6 +339,7 @@ run_phpstan() {
 
     # phpstan exits 1 when errors found — expected.
     "${run_cmd[@]}" > "$raw_file" 2> "$PHPSTAN_ERR" || true
+    m2_end_line "$PHPSTAN_ERR"
 
     if python3 -I - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
 import json
@@ -457,6 +461,7 @@ run_phpmd() {
 
     # phpmd exits 2 when violations found (non-zero).
     "${run_cmd[@]}" > "$raw_file" 2> "$PHPMD_ERR" || true
+    m2_end_line "$PHPMD_ERR"
 
     # Which rules judged the module is provenance the report must carry: with a module ruleset the
     # findings reflect the rules that module chose for itself, not the built-in set. Appended
@@ -608,6 +613,7 @@ run_rector_dry() {
 
     # rector --dry-run exits non-zero when changes are proposed.
     "${run_cmd[@]}" > "$raw_file" 2> "$RECTOR_ERR" || true
+    m2_end_line "$RECTOR_ERR"
 
     if python3 -I - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
 import json

@@ -11,7 +11,8 @@
 #   SMOKE_CURL_INSECURE
 #                 1 to skip TLS certificate verification for any host (default: skipped only
 #                 for https on localhost, *.localhost, *.test and loopback addresses)
-#   SINCE_TS      deploy start, ISO 8601 or epoch seconds (default: a 15-minute window)
+#   SINCE_TS      deploy start, ISO 8601 (UTC when it names no timezone) or epoch seconds
+#                 (default: a 15-minute window)
 #   OUTPUT_FILE   where to write JSON summary
 #
 # Output:
@@ -202,9 +203,11 @@ def resolve_root():
 
 
 def parse_ts(text):
+    """Aware datetime, or None. Magento's logger writes UTC, so no timezone means UTC."""
     text = text.strip()
     try:
-        return datetime.fromisoformat(text.replace('Z', '+00:00'))
+        ts = datetime.fromisoformat(text.replace('Z', '+00:00'))
+        return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
     except ValueError:
         pass
     for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%dT%H:%M:%S'):

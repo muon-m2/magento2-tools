@@ -193,7 +193,7 @@ pass this to collect a run's artifacts under one folder.
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/static-perf.sh` — static pattern scan over module sources.
-- `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` — bin/magento + redis-cli + mysql probes.
+- `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` — bin/magento (indexer, cache, queue) and redis-cli probes.
 - `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregate scanner output; emit JSON + SARIF via the
   shared `context/scripts/emit-findings.sh` pipeline. Structurally identical to
   `security/scripts/build-findings.sh`.
