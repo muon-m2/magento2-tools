@@ -4,7 +4,7 @@
  * Target: {Vendor}/{Module}/Controller/Adminhtml/{Entity}/Save.php
  *
  * A standard UI form posts FLAT field data — getPostValue() returns [{entity}_id, ...fields].
- * Do NOT unwrap a data/general key. Empty id is normalised to null before save. On failure the
+ * Do NOT unwrap a data/general key. Only EDITABLE_FIELDS reach the entity. On failure the
  * input is stashed in the data persistor, under the key the form DataProvider reads, so the form
  * repopulates.
  */
@@ -31,6 +31,11 @@ class Save extends Action implements HttpPostActionInterface
     public const ADMIN_RESOURCE = '{Vendor}_{Module}::{entity}';
 
     /**
+     * Fields that the form may write. Any other posted key is ignored.
+     */
+    private const EDITABLE_FIELDS = ['title', 'is_active', 'content'];
+
+    /**
      * @param \Magento\Backend\App\Action\Context $context
      * @param \Magento\Framework\Data\Form\FormKey\Validator $formKeyValidator
      * @param \{Vendor}\{Module}\Api\{Entity}RepositoryInterface $repository
@@ -50,7 +55,8 @@ class Save extends Action implements HttpPostActionInterface
     /**
      * Persist the submitted form data.
      *
-     * A posted id loads the existing record, so the save updates it instead of inserting a duplicate.
+     * A posted id only selects the record to load, so the save updates it instead of inserting a
+     * duplicate. Columns that the form does not have keep their values.
      * "Save and Continue Edit" posts a `back` parameter and returns to the saved record.
      *
      * @return \Magento\Framework\Controller\Result\Redirect
@@ -75,7 +81,7 @@ class Save extends Action implements HttpPostActionInterface
         try {
             /** @var \{Vendor}\{Module}\Model\{Entity} $entity */
             $entity = $id ? $this->repository->getById($id) : $this->entityFactory->create();
-            $entity->setData($data);
+            $entity->addData(array_intersect_key($data, array_flip(self::EDITABLE_FIELDS)));
             $this->repository->save($entity);
 
             $this->messageManager->addSuccessMessage(__('You saved the {Entity}.'));

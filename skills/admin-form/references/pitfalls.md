@@ -6,7 +6,8 @@ row is a real failure mode (community + core issue tracker [S16]) the templates 
 | Symptom | Root cause | Fix |
 |---------|-----------|-----|
 | **Blank form** (fields render, no data on Edit) | The five-name **naming contract** disagrees, or `getData()` not keyed by id | Make namespace / provider / dataSource / dataProvider / `<uiComponent>` all `{entity}_form*`; return `[$id => [...]]`. See form-xml-anatomy.md, dataprovider-patterns.md |
-| **Save creates empty/garbage rows** | Posted data unwrapped wrongly, or empty id not nulled | UI form posts **flat**; `setData($post)` directly; set empty `{entity}_id` to `null`. See controllers-and-routing.md |
+| **Save creates empty/garbage rows** | Posted data unwrapped wrongly, or empty id not nulled | UI form posts **flat**: read the keys directly, and create a new entity when `{entity}_id` is empty. See controllers-and-routing.md |
+| **One field never saves**, no error | It is not in `EDITABLE_FIELDS` of `Save.php` | Add it. The list holds exactly the form's fields, without the id. See controllers-and-routing.md |
 | **Page error on load** | Form `<button>` references a Block class that doesn't exist | Generate `GenericButton` + every referenced button block |
 | **New screen / failed save loses input** | No data persistor | Inject `DataPersistorInterface`; Save `set()` on error, DataProvider `get()`+`clear()` |
 | **`xmllint` fails on acl.xml** | `translate` attribute on `<resource>` | Remove it; `translate` is valid only on `menu.xml` `<add>` |

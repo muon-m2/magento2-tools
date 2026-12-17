@@ -193,7 +193,8 @@ every file above, in this order, before you fill the other tokens:
 | `{Vendor}_{Module}::{entity}` | `{Vendor}_{ModuleName}::main` |
 
 The `title`, `is_active` and `content` fields in `form.xml` and the columns in `listing.xml` are samples.
-Write the fields of `etc/db_schema.xml` in their place, each in the pattern of its type.
+Write the fields of `etc/db_schema.xml` in their place, each in the pattern of its type. Put the same form
+fields, without the id, into `EDITABLE_FIELDS` of `Save.php`: it drops every posted key that is not listed.
 
 **Rules for every admin controller:**
 
@@ -293,6 +294,10 @@ Write the fields of `etc/db_schema.xml` in their place, each in the pattern of i
 - Resolvers implement `\Magento\Framework\GraphQl\Query\ResolverInterface`.
 - Batch resolvers implement `\Magento\Framework\GraphQl\Query\Resolver\BatchResolverInterface`.
 - Validate store scope and auth in every resolver.
+- A mutation that loads a record by id (`Save` with `input.id`, `Delete`) must check that the record belongs
+  to `$context->getUserId()` before it changes it. A logged-in customer is not enough: the id comes from the
+  request. When the entity has no owner column, allow admin only, see `graphql/references/auth-patterns.md`.
+- Copy `input` fields one by one through setters, never with `setData($args['input'])`.
 - Mutations live in `Model/Resolver/Mutation/`.
 - Avoid N+1 queries — use batch loading where the schema allows multiple items.
 
