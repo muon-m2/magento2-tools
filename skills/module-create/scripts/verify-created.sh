@@ -17,6 +17,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=../../context/scripts/lib/common.sh
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+# shellcheck source=../../context/scripts/lib/lint.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/lint.sh"
 m2_handle_help "$@"
 
 VERBOSE="${VERBOSE:-0}"
@@ -39,13 +41,14 @@ FAIL=0
 
 # Prefer containerized PHP/Composer when a running php service is available.
 # Falls back to host binaries when Docker is unavailable or the container is not running.
-PHP_CMD="php"
+PHP_RUNNER=""
 COMPOSER_CMD="composer"
 if command -v docker >/dev/null 2>&1 && \
    docker compose ps php 2>/dev/null | grep -q "running"; then
-    PHP_CMD="docker compose exec -T -u magento php php"
-    COMPOSER_CMD="docker compose exec -T -u magento php composer"
+    PHP_RUNNER="docker compose exec -T -u magento php"
+    COMPOSER_CMD="${PHP_RUNNER} composer"
 fi
+PHP_CMD="${PHP_RUNNER:+$PHP_RUNNER }php"
 
 vsay() { [[ "$VERBOSE" == "1" ]] && echo "$@"; return 0; }
 ok()   { PASS=$((PASS + 1)); [[ "$VERBOSE" == "1" ]] && printf "  ✓  %s\n" "$1"; return 0; }
@@ -203,20 +206,17 @@ vsay ""
 vsay "== Category 4: PHP coding standards =="
 
 # PHP syntax check (uses containerized PHP when available, falls back to host)
-if $PHP_CMD -v >/dev/null 2>&1; then
-    syntax_errors=0
-    while IFS= read -r -d '' file; do
-        # </dev/null: PHP_CMD may be `docker compose exec -T …`, which reads stdin — and stdin here is
-        # the find list feeding this loop, so the first check swallowed every remaining file name and
-        # "All PHP files pass syntax check" was printed after checking one.
-        result=$($PHP_CMD -l "$file" 2>&1 </dev/null || true)
-        if ! echo "$result" | grep -q "No syntax errors"; then
-            fail "PHP syntax error: ${file#"$module_path/"}"
-            printf "     %s\n" "$result"
-            syntax_errors=$((syntax_errors + 1))
-        fi
-    done < <(find "$module_path" -type f -name '*.php' -print0)
-    [[ $syntax_errors -eq 0 ]] && ok "All PHP files pass syntax check"
+php_syntax_error() {
+    fail "PHP syntax error: ${1#"$module_path/"}"
+    printf "     %s\n" "$2"
+}
+if $PHP_CMD -v >/dev/null 2>&1 </dev/null; then
+    php_files=()
+    while IFS= read -r -d '' file; do php_files+=("$file"); done \
+        < <(find "$module_path" -type f -name '*.php' -print0)
+    if [[ ${#php_files[@]} -eq 0 ]] || m2_lint_php php_syntax_error "$PHP_RUNNER" "${php_files[@]}"; then
+        ok "All PHP files pass syntax check"
+    fi
 else
     warn "php not available — PHP syntax check skipped"
 fi

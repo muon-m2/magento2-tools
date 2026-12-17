@@ -23,10 +23,7 @@ m2_handle_help "$@"
 
 command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the runtime probes did NOT run"
 
-CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
-if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ]; then
-    MAGENTO_CLI="$(m2_context_get magento_cli)"
-fi
+m2_context_default MAGENTO_CLI
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
 
