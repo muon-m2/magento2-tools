@@ -181,6 +181,9 @@ Skills read your project's `CLAUDE.md` for these lines:
 | Line | Read by | Effect |
 |------|---------|--------|
 | `Vendor prefix: **Acme**` | context resolver (and `feature` fallback) | Vendor for all generated namespaces, tables, ACLs, routes |
+| `Runner: docker exec -i my-php` | context resolver | The prefix for every PHP, Composer and Magento CLI command, taken as written. `Runner: php` forces the PHP of the host. A running container named in `M2_PHP_CONTAINER` or `php_container` wins over it |
+| `Docker prefix: docker exec -i my-php` | context resolver | The same as `Runner:` |
+| `Docker user: www-data` | context resolver | The user for `docker compose exec -u` when the runner is found by itself. Default `magento`. A docker-magento project needs none: leave it out |
 | `Allow smoke on production: true` | `feature` smoke runner | Permits Phase 6B smoke tests against a production base URL (refused otherwise) |
 | `Feature implement: per-task commits = on` | `feature` | Same as `MAGENTO2_FI_PER_TASK_COMMITS=1` / `--per-task-commits` |
 | `Feature implement: tdd = on` | `feature` | Same as `MAGENTO2_FI_TDD=1` / `--tdd` — behaviour tasks implemented test-first (red → green → refactor) |

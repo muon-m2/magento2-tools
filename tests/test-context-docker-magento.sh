@@ -244,5 +244,17 @@ printf 'Docker user: magento\n' > "$SHOP/CLAUDE.md"; UP=1 doctor
 has 'PROBLEM the user "magento" of "Docker user:" in CLAUDE.md does not exist in the service phpfpm' "doctor, wrong user"
 printf 'Docker user: app\n' > "$SHOP/CLAUDE.md"; UP=1 doctor; hasnt 'does not exist in the service' "doctor, right user"
 
+# app/code that you cannot write to, as a fresh install can leave it. Root can always write: nothing to see then.
+hasnt 'is not writable for you' "doctor, writable app/code"
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$SHOP/src/app/code"; chmod a-w "$SHOP/src/app/code"
+    UP=1 doctor
+    has 'PROBLEM src/app/code is not writable for you, so no skill can create or change a module' "doctor, read-only app/code"
+    has '-> make src/app/code writable for your user' "doctor, read-only app/code without bin/fixowns"
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$SHOP/bin/fixowns"; chmod +x "$SHOP/bin/fixowns"
+    UP=1 doctor; has '-> run bin/fixowns app/code' "doctor, read-only app/code with bin/fixowns"
+    chmod u+w "$SHOP/src/app/code"
+fi
+
 [ "$FAIL" -eq 0 ] && echo "PASS: docker-magento is recognised and gets its own runner, root, CLI and mounts"
 exit "$FAIL"

@@ -22,6 +22,8 @@ such as `AbstractModel`, `AbstractDb`, `SearchCriteria`, service contracts, decl
   Open the contract only: the interface, the plugin target's method, the extension-attribute interface. Do not browse
   the rest for patterns.
 - **The vendor prefix:** `vendor-resolution.md` owns that lookup. It reads directory names, never files.
+- **A file in `vendor/` that only the container has:** with `{ctx.stack}` set, the command is
+  `{ctx.runner} cat vendor/<package>/<file>`, from the project root. The same limits apply: the contract only.
 
 ## Fetching an official page
 
