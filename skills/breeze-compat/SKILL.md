@@ -2,12 +2,9 @@
 name: breeze-compat
 version: 1.1.1
 description: >-
-  Read-only static audit of a Magento 2 module's compatibility with Swissup Breeze. Scans RequireJS,
-  Knockout, jQuery-UI widgets, and mixins; emits ranked findings (Markdown, JSON, SARIF) and a
-  verdict: compatible, needs Better Compatibility, or needs a manual adapter. Use to ask whether a
-  module works with Breeze. Unlike magento2-tools:review (general quality), this is the Breeze
-  dimension; generate the adapter with magento2-tools:breeze-adapt; new theme:
-  magento2-tools:breeze-theme.
+  Check whether a Magento 2 module works with Swissup Breeze. Read-only scan of RequireJS,
+  Knockout, jQuery widgets and mixins; verdict: compatible, needs Better Compatibility, or needs
+  an adapter. To build the adapter use breeze-adapt; general quality: review.
 ---
 
 # Magento 2 Breeze Compatibility Audit
@@ -29,12 +26,14 @@ Breeze's "Better Compatibility" mode or a hand-written adapter.
   enable Better Compatibility, move CSS to `breeze/_default.less`) and whether
   `breeze-adapt` can scaffold it.
 - **JSON + SARIF.** Same shape as `review` (`outputKind=compatibility`).
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `theme.breeze`, `vendor`, `magento_root`.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `theme.breeze`, `vendor`, `magento_root`.
 
 ### Phase 1 — Scope
 
@@ -43,7 +42,7 @@ Invoke `context`. Capture `theme.breeze`, `vendor`, `magento_root`.
 
 ### Phase 2 — Static Scan
 
-Run `scripts/static-scan.sh <target>` per `references/breeze-compat-checklist.md`:
+`${CLAUDE_SKILL_DIR}/scripts/static-scan.sh <target>` prints the findings as a JSON array, per `references/breeze-compat-checklist.md`:
 
 | Check | Pattern | Severity |
 |-------|---------|----------|
@@ -57,9 +56,16 @@ Run `scripts/static-scan.sh <target>` per `references/breeze-compat-checklist.md
 
 ### Phase 3 — Verdict & Emit
 
-Run `scripts/build-findings.sh` to emit JSON + SARIF (and render the Markdown report).
-Run it with `DOCS_ROOT=<output_root>` (the resolved `--docs-root` value, or `.docs` by
-default) so both artifacts land under `{output_root}/breeze-compat/`. Classify:
+```bash
+TARGET_MODULE=<Vendor_Module|site> TARGET_PATH=<path> SCOPE=<module|site> SCAN_ROOT={ctx.module_dir} \
+DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
+```
+
+It runs the Phase 2 scan. It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
+output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
+read the message.
+Write the Markdown summary under the printed base name, with the verdict:
+
 - **Compatible out-of-box** — only Info findings (mage-init / no-adapter).
 - **Needs Better Compatibility** — RequireJS/mixins/jQuery-widget findings, no Knockout.
 - **Needs manual adapter** — Knockout/uiComponent findings present.
@@ -76,35 +82,22 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Outputs
 
-Module scope (basename uses the underscore module name, e.g. `Acme_Foo`):
-`{output_root}/breeze-compat/{Vendor}_{Module}-breeze-compat-{YYYY-MM-DD}.{json,sarif}`
-Site scope: `{output_root}/breeze-compat/breeze-compat-{scope}-{YYYY-MM-DD}.{json,sarif}`
-— plus a Markdown summary under the base name the script prints. Findings follow
-`context/references/findings-schema.md`. `{output_root}` defaults to `.docs`
-(`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT` recipe in
-`context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/breeze-compat/`; otherwise they default
-to `{ctx.docs_root}/breeze-compat/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+```
+{output_root}/breeze-compat/{Vendor}_{Module}-breeze-compat-{date}.{json,sarif,md}   # module
+{output_root}/breeze-compat/breeze-compat-{scope}-{date}.{json,sarif,md}             # site
+```
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/breeze-compat-checklist.md` — the full check table with patterns, severities, and
+- `references/breeze-compat-checklist.md` — Phase 2: the full check table with patterns, severities, and
   Breeze remediation per row.
-- `context/references/severity.md` — the shared five-point severity scale the per-row
-  severities calibrate against.
-- `context/references/findings-schema.md` — JSON findings-document structure
-  (`outputKind=compatibility`).
+- `context/references/findings-schema.md` — only when you write findings of your own.
 
 ## Scripts
 
-- `scripts/static-scan.sh` — emits the findings array for a module subtree.
-- `scripts/build-findings.sh` — aggregates and emits JSON + SARIF via the shared emitters.
+- `${CLAUDE_SKILL_DIR}/scripts/static-scan.sh` — prints the findings array for a module subtree.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs it and saves JSON and SARIF.
 
 ## Acceptance Criteria
 

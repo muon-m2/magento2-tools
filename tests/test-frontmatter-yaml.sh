@@ -5,7 +5,8 @@
 # skills/*/SKILL.md, commands/*.md and agents/*.md must have a `---`-delimited frontmatter that
 # yaml.safe_load()s to a dict with a non-empty string `description`; skills' `name` must
 # equal the directory name (agents: a non-empty `name`, no length cap). Skill descriptions are
-# the model's only routing text and sit in the listing every turn: FAIL when one exceeds 600 chars (whitespace-normalised), WARN above 500.
+# the model's only routing text and sit in the listing every turn: FAIL when one exceeds 300 chars
+# (whitespace-normalised) or when all of them together exceed 10,000.
 # Needs python3 + PyYAML (SKIP when absent; FAIL under $CI).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -29,11 +30,14 @@ import yaml
 
 fail = 0
 checked = 0
-DESC_FAIL = 600
-DESC_WARN = 500
+DESC_MAX = 300
+DESC_TOTAL_MAX = 10000
+# Skills with a longer description than DESC_MAX. Keep this list empty once context is trimmed.
+DESC_EXCEPTIONS = {'context': 460}
+desc_total = 0
 
 def check(path, is_skill, is_agent=False):
-    global fail, checked
+    global fail, checked, desc_total
     checked += 1
     text = open(path, encoding='utf-8').read()
     m = re.match(r'^---\n(.*?)\n---(?:\n|$)', text, re.S)
@@ -57,11 +61,11 @@ def check(path, is_skill, is_agent=False):
         fail = 1
     elif is_skill:
         n = len(' '.join(desc.split()))
-        if n > DESC_FAIL:
-            print(f"FAIL: {path} description is {n} chars (max {DESC_FAIL}; trim to <= {DESC_WARN})")
+        desc_total += n
+        limit = DESC_EXCEPTIONS.get(os.path.basename(os.path.dirname(path)), DESC_MAX)
+        if n > limit:
+            print(f"FAIL: {path} description is {n} chars (max {limit})")
             fail = 1
-        elif n > DESC_WARN:
-            print(f"WARN: {path} description is {n} chars (target <= {DESC_WARN})")
     if is_agent and not (isinstance(data.get('name'), str) and data['name'].strip()):
         print(f"FAIL: {path} agent frontmatter needs a non-empty `name`")
         fail = 1
@@ -78,6 +82,9 @@ for p in sorted(glob.glob('commands/*.md')):
 for p in sorted(glob.glob('agents/*.md')):
     check(p, False, True)
 
+if desc_total > DESC_TOTAL_MAX:
+    print(f"FAIL: the skill descriptions hold {desc_total} chars together (max {DESC_TOTAL_MAX})")
+    fail = 1
 if checked == 0:
     print("FAIL: no SKILL.md or command files found to check")
     sys.exit(1)

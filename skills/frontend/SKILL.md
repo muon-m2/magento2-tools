@@ -2,12 +2,9 @@
 name: frontend
 version: 1.0.6
 description: >-
-  Frontend scaffolding for Magento 2: themes, RequireJS modules, Knockout components, LESS/CSS,
-  transactional email templates, static asset wiring. Use to add frontend behaviour or a theme.
-  Detects Luma, Hyva, or a custom theme and generates matching scaffolds. For Swissup Breeze stores
-  (magento2-tools:context theme.breeze) defer theme creation to magento2-tools:breeze-theme and
-  widget/JS work to magento2-tools:breeze-adapt. For a CMS widget (etc/widget.xml) use
-  magento2-tools:widget.
+  Create Magento 2 frontend code for Luma, Hyva or a custom theme: theme, RequireJS module,
+  Knockout or Alpine component, LESS/CSS, email template, static assets. On a Breeze store use
+  breeze-theme or breeze-adapt. For a CMS widget (etc/widget.xml) use widget.
 ---
 
 # Magento 2 Frontend Create
@@ -31,26 +28,20 @@ Frontend-specific scaffolding `module-create` doesn't cover.
   the source files.
 - **Append-safe.** Never overwrite an existing `requirejs-config.js` or `email_templates.xml`
   — append/merge.
-- **Coding style.** Any generated PHP (blocks, ViewModels) follows PER-CS 3.0 as the baseline,
-  with the Magento 2 coding standard taking precedence on any conflict; `--standard=Magento2`
-  PHPCS is the gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture theme detection result.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture theme detection result.
 
 ### Phase 1 — Operation Plan
 
@@ -82,40 +73,40 @@ instead — Hyva doesn't run Knockout.
 
 ### Phase 2 — Generate
 
-Per operation:
+Read only the reference of the operation first.
 
-#### Theme
+#### Theme — `references/theme-patterns.md`
 
 - `theme.xml`, `registration.php`, `composer.json`
 - Parent theme reference
-- `web/css/source/_extend.less`
+- `web/css/source/_extend.less` (`references/less-css-rules.md` for anything beyond the stub)
 - `view.xml`
 - `Magento_Theme/layout/default.xml` stub
 
-#### RequireJS module
+#### RequireJS module — `references/requirejs-patterns.md`
 
 - `view/frontend/web/js/{name}.js` with module pattern
 - `view/frontend/requirejs-config.js` registration (append-safe)
 
-#### Knockout component (UI component)
+#### Knockout component (UI component) — `references/ko-component-patterns.md`
 
 - Component class extending `uiComponent`
 - HTML template
 - LESS/CSS sibling
 - Layout XML wiring
 
-#### Alpine component (Hyva)
+#### Alpine component (Hyva) — `references/alpine-patterns.md`
 
 - `view/frontend/templates/{name}.phtml` with `x-data`, `x-show`, etc.
 - `view/frontend/layout/{handle}.xml` to render the template
 
-#### Email template
+#### Email template — `references/email-template-rules.md`
 
 - `view/frontend/email/{name}.html`
 - `etc/email_templates.xml` registration (append-safe)
 - `etc/config.xml` default path
 
-#### Static asset
+#### Static asset — `references/static-asset-rules.md`
 
 - `view/frontend/web/css/...` or `view/frontend/web/images/...`
 - Layout reference
@@ -125,15 +116,9 @@ Per operation:
 - `xmllint --noout` on every XML file.
 - `node --check` on every JS file.
 - `npm run lint` if the project has a JS linter.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP
-  files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh <path> {Vendor}`
-  — where `<path>` is the host `app/code/{Vendor}/{Module}/` (or the
-  `app/design/frontend/{Vendor}/{Theme}/` theme dir) — to stamp the standard copyright header
-  onto every new `.php` (idempotent — it skips files that already carry it). When adding a
-  `composer.json` `require` entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>`
-  — never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh <module or theme directory> {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 
 ### Phase 4 — Report
 
@@ -153,10 +138,7 @@ Theme generation requires:
 {ctx.magento_cli} setup:static-content:deploy -f
 ```
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -165,9 +147,7 @@ Theme generation requires:
 /frontend theme --theme=<Vendor>/<Theme> [operation-specific flags] [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -177,17 +157,7 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 `src/app/design/frontend/{Vendor}/{Theme}/`, and the run report
 `{output_root}/frontend/{Vendor}_{Module}-frontend-{slug}-{date}.md`.
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/frontend/`; otherwise default to
-`{ctx.docs_root}/frontend/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
@@ -198,9 +168,7 @@ run's reports collect under its folder.
 - `references/less-css-rules.md` — `_module.less` convention, var/mixin scoping.
 - `references/email-template-rules.md` — Magento-specific variable syntax, fallback paths.
 - `references/static-asset-rules.md` — publish path, fallback chain.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 4).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 

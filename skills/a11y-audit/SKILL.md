@@ -2,12 +2,9 @@
 name: a11y-audit
 version: 1.2.1
 description: >-
-  Audit a Magento 2 module's/theme's storefront templates for WCAG accessibility issues — missing
-  alt text, unlabelled form controls, ARIA misuse, heading-order breaks, keyboard/tab-index
-  problems, and LESS color-contrast heuristics — and emit ranked findings (Markdown + JSON +
-  SARIF). Static-first (no running instance needed); optional opt-in pa11y runtime pass. For
-  building accessible frontend assets use `magento2-tools:frontend`; for general module quality
-  use `magento2-tools:review`.
+  Audit a Magento 2 module's or theme's storefront templates for accessibility (WCAG): alt text,
+  form labels, ARIA, heading order, keyboard use, color contrast. Static and read-only; pa11y
+  runtime pass on request. To build frontend code use frontend; general quality: review.
 ---
 
 # Magento 2 Accessibility Audit
@@ -38,12 +35,14 @@ never modifies templates and does not require a running Magento instance.
   advisory structural suggestion = `low`/`info`.
 - **HONEST GAPS.** If no templates are found, state so. If the runtime pa11y pass is
   unavailable, record a `scanner_errors` entry — never emit fabricated findings.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `{ctx}` including `{ctx.theme}`, `{ctx.tools}`, and
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `{ctx}` including `{ctx.theme}`, `{ctx.tools}`, and
 `{ctx.magento_root}`. Hard-stop if the target module or theme directory cannot be
 resolved.
 
@@ -62,14 +61,18 @@ See `references/theme-discovery.md` for template location rules.
 
 ### Phase 2 — Static Scan
 
-Run `${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh`:
+```bash
+TARGET_PATH=<module or theme path> TARGET_MODULE=<Vendor_Module> THEME=<{ctx.theme.frontend}> \
+EXTRA_SCAN_ROOTS=<theme overrides> bash ${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh
+```
+
+It prints a JSON array of findings. `build-findings.sh` (Phase 4) runs the same scan and saves it, so run this one
+alone only to look at the result first.
 
 - Scans `.phtml` and `.html` for the WCAG check catalog in `references/wcag-rules.md`.
 - Scans `.less` and `.css` for color-contrast heuristics (WCAG 1.4.3 — heuristic only;
   note this cannot fully verify contrast without rendering).
-- Outputs a JSON array of finding objects conforming to
-  `context/references/findings-schema.md`. Each finding's `category` is one of
-  the documented buckets (`alt-text`, `aria`, `semantic-html`, `keyboard`, `contrast`,
+- Each finding's `category` is one of the buckets (`alt-text`, `aria`, `semantic-html`, `keyboard`, `contrast`,
   `forms`) so findings summarize by bucket.
 - Adapts to Hyva vs. Luma template patterns via `{ctx.theme}`.
 - For **module scope**, pass any resolved theme-override roots (e.g.
@@ -95,35 +98,29 @@ Never invent runtime findings.
 
 ### Phase 4 — Report
 
-Produce three deliverables:
+1. **JSON and SARIF**, by the script:
 
-1. **Markdown audit report** (LLM deliverable, NOT automated). Write it after item 2, under the base
-   name the script prints:
-   `{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.md` (module scope;
-   theme/site scope: `a11y-{scope}-{date}.md`).
-   Sections: target identity + scope summary, findings by WCAG criterion (Critical/High/Medium/Low/Info),
-   static-only caveat, runtime pass status, skipped checks, recommended next steps (each
-   naming the executing skill: `frontend` for template fixes).
+   ```bash
+   TARGET_MODULE=<Vendor_Module|theme> TARGET_PATH=<path> SCOPE=<module|theme|site> THEME=<theme> \
+   EXTRA_SCAN_ROOTS=<theme overrides> DOCS_ROOT=<output_root> \
+   bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
+   ```
 
-2. **JSON + SARIF** (automated via `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh`). The
-   automated basename uses the underscore module name (e.g. `Acme_Storefront` →
-   `Acme_Storefront-a11y-{date}`):
-   ```
-   {output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.json   # OUTPUT_KIND=accessibility
-   {output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.sarif
-   ```
-   Run `build-findings.sh` with `DOCS_ROOT=<output_root>` (the resolved `--docs-root`
-   value, or `.docs` by default) so both artifacts land under `{output_root}/accessibility/`.
+   It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
+   output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
+   read the message.
+2. **Markdown**, written by you under the printed base name. Sections: target and scope, findings by WCAG criterion
+   (Critical to Info), the static-only caveat, the state of the runtime pass, skipped checks, next steps (each names the
+   skill that does it: `frontend` for template fixes).
 
 ## Execution Mode
 
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
-**Accessibility** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+Default: **auto**: `agents` when the context-budget hook attached a note, else `inline`. Flags, the user's words and
+`{ctx.execution_mode}` come first, in that order.
+
+In `agents` mode the judgement passes go to the read-only `reviewer` agent with the dimension **Accessibility** and
+`model: "sonnet"`, and this skill owns synthesis; read `context/references/execution-modes.md` before you dispatch. The
+scanner scripts run as scripts in both modes. Name the mode in the report.
 
 ## WCAG Checks (Summary)
 
@@ -170,47 +167,25 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Outputs
 
-Module scope (basename uses the underscore module name, e.g. `Acme_Storefront`):
 ```
-{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.md    # LLM deliverable (Phase 4)
-{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.json  # automated (build-findings.sh)
-{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.sarif # automated (build-findings.sh)
+{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.{json,sarif,md}   # module
+{output_root}/accessibility/a11y-{scope}-{date}.{json,sarif,md}             # theme or site
 ```
-Theme/site scope:
-```
-{output_root}/accessibility/a11y-{scope}-{date}.md
-{output_root}/accessibility/a11y-{scope}-{date}.json
-{output_root}/accessibility/a11y-{scope}-{date}.sarif
-```
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
-recipe in `context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/accessibility/`; otherwise they default
-to `{ctx.docs_root}/accessibility/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/wcag-rules.md` — static check catalog, each mapped to a WCAG SC.
-- `references/theme-discovery.md` — template location rules; Luma vs. Hyva differences;
-  how to use `{ctx.theme}`.
-- `references/runtime-pa11y.md` — the OPT-IN runtime pa11y pass specification.
-- `context/references/severity.md` — shared severity scale.
-- `context/references/findings-schema.md` — JSON document structure and
-  finding object shape.
-- `context/references/theme-detection.md` — `{ctx.theme}` resolution algorithm.
+- `references/wcag-rules.md` — Phase 2: the static checks, each with its WCAG criterion.
+- `references/theme-discovery.md` — Phase 1: where templates are, Luma and Hyva differences.
+- `references/runtime-pa11y.md` — Phase 3, only with `--runtime`.
+- `context/references/severity.md` — only for a severity the two tables above do not settle.
+- `context/references/findings-schema.md` — only when you write findings of your own (runtime or agent pass).
 
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh` — read-only static scan; outputs a
-  JSON array of findings conforming to `context/references/findings-schema.md`.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates scan output and emits
-  via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
-  `OUTPUT_KIND=accessibility`, `SKILL_NAME=a11y-audit`.
+  JSON array of findings.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs that scan and saves JSON and SARIF.
 
 ## Acceptance Criteria
 

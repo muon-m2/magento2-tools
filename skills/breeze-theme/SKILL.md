@@ -2,11 +2,9 @@
 name: breeze-theme
 version: 1.0.2
 description: >-
-  Scaffold a Swissup Breeze (Breezefront) child theme: theme.xml with a Swissup/breeze-* parent, a
-  Breeze-only layout handle, and web/css/breeze/_default.less overrides. Use for a new Breeze child
-  or custom theme. Detects Breeze via magento2-tools:context (theme.breeze) and refuses when absent.
-  Sibling to magento2-tools:frontend (generic Luma/Hyva/custom themes); this is Breeze-specific.
-  Adapt a module: magento2-tools:breeze-adapt; check compatibility: magento2-tools:breeze-compat.
+  Create a Swissup Breeze (Breezefront) child theme: theme.xml with a Swissup/breeze-* parent,
+  Breeze layout handle, LESS overrides. Use for a new Breeze child or custom theme on a store with
+  Breeze. Luma, Hyva or other themes: frontend.
 ---
 
 # Magento 2 Breeze Child Theme
@@ -34,26 +32,20 @@ through the Breeze-specific `web/css/breeze/` directory.
 - **Breeze overrides live in `web/css/breeze/`.** Storefront CSS goes in
   `web/css/breeze/_default.less` (auto-included by Breeze on every page) and uses the `@critical`
   guard. `web/css/source/_extend.less` remains the Luma-side hook for any blank/luma fallback.
-- **Coding style.** Any generated PHP follows PER-CS 3.0 with the Magento 2 coding standard taking
-  precedence; `--standard=Magento2` PHPCS is the gate. See
-  `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `theme.breeze` (installed / active / parent / packages) and
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `theme.breeze` (installed / active / parent / packages) and
 `php_constraint` / `framework_constraint`. Enforce the Breeze-required rule above.
 
 ### Phase 1 — Inputs
@@ -65,6 +57,8 @@ Ask (offer detected defaults):
 - Title (human-readable, shown in admin).
 
 ### Phase 2 — Generate
+
+Read `references/breeze-theme-patterns.md` first.
 
 Target: `{ctx.magento_root}/app/design/frontend/{Vendor}/{Theme}/`.
 
@@ -86,14 +80,9 @@ Otherwise scaffold manually from templates:
 - `xmllint --noout` on `theme.xml` and the layout file.
 - `php -l` on `registration.php`.
 - Confirm the parent theme code matches an installed `theme.breeze.packages` entry.
-- **Apply the shared module-hygiene baseline (required).** After generating the theme's PHP
-  files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/design/frontend/{Vendor}/{Theme} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (e.g. `registration.php`;
-  idempotent — it skips files that already carry it). When adding a `composer.json` `require`
-  entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>`
-  — never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/design/frontend/{Vendor}/{Theme} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 
 ### Phase 4 — Report
 
@@ -116,9 +105,7 @@ Then set the theme active in **Content → Design → Configuration** (per store
 /breeze-theme [--vendor=Acme] [--name=BreezeCustom] [--parent=breeze-evolution] [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -127,34 +114,17 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 A registered Breeze child theme under `{ctx.magento_root}/app/design/frontend/{Vendor}/{Theme}/`, and
 the run report `{output_root}/breeze-themes/{Vendor}_{Theme}-breeze-theme-{date}.md`.
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/design`, or a theme dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/breeze-themes/`; otherwise default to
-`{ctx.docs_root}/breeze-themes/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/breeze-theme-patterns.md` — directory layout, parent choice, `@critical` LESS
+- `references/breeze-theme-patterns.md` — Phase 2: directory layout, parent choice, `@critical` LESS
   guard, `web/css/breeze/` vs `web/css/source/` and activation.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 4).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/theme.xml`
-- `templates/theme-registration.php`
-- `templates/theme-composer.json`
-- `templates/breeze_default.less`
-- `templates/_extend.less`
-- `templates/breeze_default-layout.xml`
+Every file in `templates/` is named in Phase 2.
 
 ## Acceptance Criteria
 

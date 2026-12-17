@@ -2,12 +2,9 @@
 name: debug
 version: 1.3.1
 description: >-
-    Magento 2 debugging assistant. Use when the user wants to inspect logs,
-    trace plugins or observers for a given event, inspect the DI graph, find slow
-    queries, or get a health snapshot of indexer/queue/cron state. Read-only by default —
-    produces a diagnostic report without modifying code. Mode-driven: logs / trace / di /
-    slow-queries / snapshot / xdebug. Read-only single-session inspection; for severity-ranked,
-    actionable performance findings (N+1, caching) use magento2-tools:perf-audit.
+  Inspect a Magento 2 store without changing code: read logs, trace plugins or observers of an
+  event, walk the DI graph, find slow queries, snapshot indexer/queue/cron state, set up Xdebug.
+  To repair a bug use fix; for ranked performance findings use perf-audit.
 ---
 
 # Magento 2 Debug
@@ -24,12 +21,14 @@ and easy to misread.
   tree; runtime modes (`logs`, `slow-queries`, `snapshot`) need filesystem/CLI access.
 - **De-dupe noisy output.** Log triage groups by error signature; slow-query analysis
   groups by query pattern. Don't dump raw output into the conversation.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. The scripts read `magento_cli`, `runner` and `module_dir` from its cache, and
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). The scripts read `magento_cli`, `runner` and `module_dir` from its cache, and
 `--save` uses `{ctx.docs_root}`.
 
 ### Phase 1 — Run the mode
@@ -52,7 +51,8 @@ Inspects Magento logs. Reads `var/log/system.log`, `var/log/exception.log`,
 `var/log/debug.log`, or a custom path. Groups by error signature, surfaces the top 20
 distinct entries with first/last seen + count + sample.
 
-See `references/log-locations.md` and `${CLAUDE_SKILL_DIR}/scripts/log-triage.sh`.
+`bash ${CLAUDE_SKILL_DIR}/scripts/log-triage.sh <log-file> [<pattern>]` prints the groups. Read `references/log-locations.md`
+when the symptom is not in the default logs.
 
 ### `trace`
 
@@ -68,7 +68,8 @@ For a class: shows DI `<preference>` resolution.
 
 Output: Mermaid sequence diagram of the actual call chain.
 
-See `references/event-catalog.md` and `${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh`.
+`bash ${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh --event=<event>|--method=<class::method>|--class=<class>`
+prints the entries. Read `references/event-catalog.md` when the event name is not known.
 
 ### `di`
 
@@ -84,7 +85,8 @@ Shows DI graph for a type:
 
 Useful when wondering "why is Magento using this implementation?"
 
-See `references/di-graph-walk.md` and `${CLAUDE_SKILL_DIR}/scripts/di-walk.sh`.
+`bash ${CLAUDE_SKILL_DIR}/scripts/di-walk.sh <class>` prints the graph. Read
+`references/di-graph-walk.md` when the result does not explain the class that is used.
 
 ### `slow-queries`
 
@@ -100,7 +102,8 @@ with placeholders). Top 20 by total time + per-query suggestions:
 - Table scan hint
 - Repeat-query pattern hint
 
-See `references/slow-query-patterns.md` and `${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh`.
+`bash ${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh <slow-log>` prints the groups. Read
+`references/slow-query-patterns.md` before you suggest an index.
 
 ### `snapshot`
 
@@ -120,11 +123,8 @@ One-shot system snapshot:
 - PHP version + extensions
 - `composer outdated`
 
-Output: single Markdown snapshot for paste-into-ticket. Produced by
-`${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` (read-only; resolves `{magento_cli}`/`{runner}` from
-the context cache, every probe best-effort).
-
-See `references/snapshot-format.md`.
+`bash ${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` prints it as Markdown, ready for a ticket. It changes nothing, and a probe
+that cannot run says so. `references/snapshot-format.md` explains a section.
 
 ### `xdebug`
 
@@ -136,7 +136,7 @@ See `references/snapshot-format.md`.
 - Verify port 9003 + IDE-side path mapping
 - Toggle Xdebug on/off (delegating to Makefile / project script if present)
 
-Includes troubleshooting checklist.
+Read `references/xdebug-troubleshooting.md` first. It has the checklist.
 
 ## Inputs
 
@@ -152,7 +152,7 @@ Common flags:
 - `--module=<Vendor>_<Module>` — constrain scope
 - `--format=markdown|json` — what to print
 - `--save` — also write the report to the file named in Outputs
-- `--docs-root=<path>` — output-root override for `--save`; see "Output root" below.
+- `--docs-root=<path>` — where `--save` writes, see `{output_root}` in Outputs
 
 ## Outputs
 
@@ -161,22 +161,16 @@ Common flags:
   `{output_root}/debug/{Vendor}_{Module}-debug-{mode}-{date}.md` when `--module` is given, else
   `{output_root}/debug/debug-{mode}-{date}.md`
 
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). It only affects the opt-in `--save`
-output: when set, write the saved report under `<path>/debug/`; otherwise default to
-`{ctx.docs_root}/debug/`. `feature` passes this so a feature run's
-reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/log-locations.md` — default log paths + variations.
-- `references/event-catalog.md` — common Magento events.
-- `references/slow-query-patterns.md` — known patterns + index suggestions.
-- `references/di-graph-walk.md` — di.xml graph walking technique.
-- `references/snapshot-format.md` — snapshot section structure.
-- `references/xdebug-troubleshooting.md` — Xdebug config + common issues.
+- `references/log-locations.md` — `logs`: default log paths + variations.
+- `references/event-catalog.md` — `trace`: common Magento events.
+- `references/slow-query-patterns.md` — `slow-queries`: known patterns + index suggestions.
+- `references/di-graph-walk.md` — `di`: di.xml graph walking technique.
+- `references/snapshot-format.md` — `snapshot`: snapshot section structure.
+- `references/xdebug-troubleshooting.md` — `xdebug`: Xdebug config + common issues.
 
 ## Scripts
 
@@ -196,8 +190,7 @@ reports collect under its folder.
 
 ## Notes
 
-This skill is **read-only**. It does not edit any file. If the user wants to act on
-findings, the skill suggests the appropriate next skill:
+To act on a finding, suggest the next skill:
 
 - defects → `fix`
 - slow-query patterns → `perf-audit`

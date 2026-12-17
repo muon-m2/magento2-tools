@@ -2,11 +2,9 @@
 name: admin-listing
 version: 1.1.3
 description: >-
-  Generate a Magento 2 adminhtml UI-component listing/grid: `ui_component/{entity}_listing.xml` plus
-  DataProvider, columns, actions column, and mass actions, wired to an existing edit form. Use to
-  add or scaffold an admin grid, data grid, listing page, filters, or mass actions. Pairs with
-  magento2-tools:admin-form (the edit form); for the form itself use magento2-tools:admin-form.
-  Detects edition and flags Commerce-only grid features.
+  Generate a Magento 2 admin grid (adminhtml UI-component listing): listing XML, DataProvider,
+  columns, filters, actions column, mass actions. Use to add an admin grid, data grid or listing
+  page, or a mass action. For the edit form use admin-form.
 ---
 
 # Magento 2 Adminhtml Listing
@@ -36,24 +34,20 @@ form. Never the legacy `Magento\Backend\Block\Widget\Grid`.
 - **Never assume a running Magento instance.** Generate files; do not call `bin/magento` or hit the database during generation. `setup:upgrade` is a post-gen command listed in the Phase 5 report.
 - **Edition awareness.** Detect `{ctx.edition}`. A basic grid is Open Source-compatible. Flag Commerce-only features (e.g. advanced column types, staging) and gate them. See `references/edition-differences.md`.
 - **Test-first.** Write the failing test before the listing code (red → green) and watch it fail for the right reason. See `context/references/tdd-discipline.md`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 baseline, Magento 2 standard taking precedence; `--standard=Magento2` PHPCS is the gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `{ctx}`. Abort with a clear message if the target module does
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort with a clear message if the target module does
 not exist (offer `module-create`) or if `{ctx.magento_root}` is unresolved.
 
 ### Phase 1 — Resolve Inputs
@@ -71,13 +65,13 @@ Ask for any missing values:
 | Performance path? | No | Use `SearchResult` + `di` map when joins / large tables are needed |
 | ACL resource | `{Vendor}_{Module}::main` | Guards Index + mass controllers |
 
-Consult `references/columns-and-types.md`, `references/edition-differences.md` while asking.
+Read `references/columns-and-types.md` before you offer column options, and `references/edition-differences.md` when a
+request may need Adobe Commerce.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
 Present the file plan (every path to create/modify, surfaces enabled, ACL/route/menu touches,
-DataProvider wiring chosen). Wait for approval:
-`context/references/approval-gate.md`.
+DataProvider wiring chosen). Wait for approval: `context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -89,7 +83,10 @@ fall back to a unit test of the DataProvider construction and **record the gap**
 report. Run it and confirm it fails for the right reason. See
 `context/references/tdd-discipline.md`.
 
-**3B — Generate (GREEN).** Write the minimal files from `templates/` to turn 3A green:
+**3B — Generate (GREEN).** Read `references/listing-xml-anatomy.md`, `references/dataprovider-wiring.md` and
+`references/controllers-and-routing.md` first. Per choice also: `references/mass-actions.md`,
+`references/pairing-with-form.md` (a paired form), `references/grid-collection.md` (performance path). Write the minimal
+files from `templates/` to turn 3A green:
 
 - `templates/listing.xml` → `view/adminhtml/ui_component/{vendor_lower}_{module_lower}_{entity}_listing.xml`
 - `templates/data-provider.php` → `Ui/DataProvider/{EntityName}DataProvider.php`
@@ -106,15 +103,14 @@ report. Run it and confirm it fails for the right reason. See
 - `xmllint --noout` on every XML (`{ctx.tools.xmllint}`): listing, layout, routes, acl, menu, di.
 - `php -l` on every PHP file.
 - Run the Phase 3A test with `{ctx.runner} vendor/bin/phpunit`; confirm it now **passes**; run the module suite to confirm no regressions.
-- Confirm the five naming-contract names agree (the empty-grid check).
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that already
-  carry it). If you add a `composer.json` `require` entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Confirm the five naming-contract names agree (the empty-grid check). Read `references/pitfalls.md` when the grid is empty
+  or an action does nothing.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Optionally run `review` on the module → zero Critical/High.
-- `scripts/verify-listing.sh` runs the XML + PHP lints in one pass.
+- `bash ${CLAUDE_SKILL_DIR}/scripts/verify-listing.sh <module_root> {EntityName}` runs the XML + PHP lints in one pass and
+  prints each failure.
 
 ### Phase 5 — Report
 
@@ -127,10 +123,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - The listing's admin URL + ACL resource to grant
 - Links to `review` and `test-generate`
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -138,9 +131,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 /admin-listing --module=Acme_Faq --entity=Faq --primary=faq_id --status --paired-form=acme_faq_faq [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -163,50 +154,24 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/adminhtml-listings/{Vendor}_{Module}-listing-{entity}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`. See the **Artifact location** rule in `context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/adminhtml-listings/`; otherwise default to
-`{ctx.docs_root}/adminhtml-listings/`. `feature` passes this so a
-feature run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/listing-xml-anatomy.md` — `{entity}_listing.xml` structure + the 5-place naming contract.
-- `references/dataprovider-wiring.md` — default `AbstractDataProvider` path vs optional `SearchResult`+di path.
-- `references/columns-and-types.md` — text/select/date/actionsColumn, filters, options sources, sortOrder.
-- `references/mass-actions.md` — selectionsColumn + massaction + MassDelete/MassStatus controllers + Filter pattern.
-- `references/grid-collection.md` — SearchResult collection (joins, mainTable/resourceModel, `_initSelect`).
-- `references/controllers-and-routing.md` — Index + mass controllers, ADMIN_RESOURCE, routes, layout handles.
-- `references/edition-differences.md` — Open Source vs Adobe Commerce grid notes.
-- `references/pairing-with-form.md` — actions column / Add-New button targeting the form's routes; reusing acl/menu/routes; `admin-1column` layout.
-- `references/pitfalls.md` — empty grid, inert mass actions, broken actionsColumn, wrong layout handle.
-- `context/references/tdd-discipline.md` — shared test-first loop (Phase 3A).
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/listing-xml-anatomy.md` — Phase 3: `{entity}_listing.xml` structure + the 5-place naming contract.
+- `references/dataprovider-wiring.md` — Phase 3: default `AbstractDataProvider` path vs optional `SearchResult`+di path.
+- `references/columns-and-types.md` — Phase 1: text/select/date/actionsColumn, filters, options sources, sortOrder.
+- `references/mass-actions.md` — Phase 3, mass actions: selectionsColumn + massaction + MassDelete/MassStatus controllers + Filter pattern.
+- `references/grid-collection.md` — Phase 3, performance path: SearchResult collection (joins, mainTable/resourceModel, `_initSelect`).
+- `references/controllers-and-routing.md` — Phase 3: Index + mass controllers, ADMIN_RESOURCE, routes, layout handles.
+- `references/edition-differences.md` — Phase 1, a feature that may be Commerce-only: Open Source vs Adobe Commerce grid notes.
+- `references/pairing-with-form.md` — Phase 3, paired form: actions column / Add-New button targeting the form's routes; reusing acl/menu/routes; `admin-1column` layout.
+- `references/pitfalls.md` — Phase 4: empty grid, inert mass actions, broken actionsColumn, wrong layout handle.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/listing.xml`
-- `templates/data-provider.php`
-- `templates/column-actions.php`
-- `templates/controller-index.php`
-- `templates/controller-mass-delete.php`
-- `templates/controller-mass-status.php`
-- `templates/layout-index.xml`
-- `templates/routes.xml`, `templates/acl.xml`, `templates/menu.xml`
-- `templates/di-listing.xml` (optional: SearchResult path)
-- `templates/grid-collection.php` (optional: SearchResult path)
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md` using the `{Vendor}` / `{ModuleName}` /
-`{EntityName}` / `{entity}` / `{vendor_lower}` / `{module_lower}` convention. Every token used
-must be registered there — `tests/test-placeholder-tokens.sh` enforces it.
+Every file in `templates/` is named in Phase 3.
 
 ## Scripts
 

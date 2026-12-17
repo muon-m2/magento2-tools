@@ -2,12 +2,10 @@
 name: breeze-adapt
 version: 1.0.2
 description: >-
-  Adapt an existing Magento 2 module to Swissup Breeze by generating a companion module
-  {Vendor}_{Module}Breeze that converts RequireJS/Knockout/jQuery widgets to Cash `$.widget`. Never
-  edits the target, so it works on vendor/ modules. Use to make a module work with Breeze (needs
-  magento2-tools:context theme.breeze). Unlike magento2-tools:extension-point
-  (plugins/observers/preferences), this builds the Breeze adapter; run magento2-tools:breeze-compat
-  first. New theme: magento2-tools:breeze-theme.
+  Make an existing Magento 2 module work with Swissup Breeze: generates a companion module
+  {Vendor}_{Module}Breeze that ports RequireJS/Knockout/jQuery widgets to Cash `$.widget`. Never
+  edits the target, so vendor modules work too. Only checking: breeze-compat. Plugins or
+  observers: extension-point.
 ---
 
 # Magento 2 Breeze Module Adapt
@@ -38,25 +36,20 @@ frontend JS usually needs a Breeze adapter (or Better Compatibility mode).
 - **Prefer Better Compatibility when a port isn't warranted.** For a module that only needs its
   existing RequireJS to keep working, register it under the `breeze.js` `better_compatibility`
   array instead of hand-porting every widget. See `references/breeze-js-conversion.md`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 with Magento 2 precedence;
-  `--standard=Magento2` PHPCS is the gate (`context/references/php-coding-style.md`).
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `theme.breeze`, `vendor`, `php_constraint`,
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `theme.breeze`, `vendor`, `php_constraint`,
 `framework_constraint`. Enforce the Breeze-required rule.
 
 ### Phase 1 — Scope
@@ -71,6 +64,8 @@ Invoke `context`. Capture `theme.breeze`, `vendor`, `php_constraint`,
 
 ### Phase 2 — Generate companion module
 
+Read `references/breeze-module-patterns.md` first, and `references/breeze-js-conversion.md` when a widget is ported.
+
 From templates:
 - `registration.php` (`templates/registration.php`) — registers `{Vendor}_{Module}Breeze`.
 - `etc/module.xml` (`templates/module.xml`) — `<sequence>` target + `Swissup_Breeze`.
@@ -84,14 +79,9 @@ From templates:
 ### Phase 3 — Enable & verify
 
 - `xmllint --noout` on XML, `node --check` on JS, `php -l` on PHP.
-- **Apply the shared module-hygiene baseline (required).** After generating the companion
-  module's PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module}Breeze {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files
-  that already carry it, so re-running when merging into an existing companion is safe). When
-  adding a `composer.json` `require` entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>`
-  — never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module}Breeze {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - ```
   {ctx.magento_cli} setup:upgrade
   {ctx.magento_cli} setup:static-content:deploy -f
@@ -117,9 +107,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 
 `--module=` names the module to adapt, not the companion.
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -128,37 +116,20 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 A companion module under `{ctx.magento_root}/app/code/{Vendor}/{Module}Breeze/`, and the run report
 `{output_root}/breeze-adapt/{Vendor}_{Module}-breeze-adapt-{date}.md`.
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/breeze-adapt/`; otherwise default to
-`{ctx.docs_root}/breeze-adapt/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/breeze-module-patterns.md` — companion-module rationale, `<sequence>`, the `breeze_`
+- `references/breeze-module-patterns.md` — Phase 2: companion-module rationale, `<sequence>`, the `breeze_`
   layout rule, `web/css/breeze/` auto-include, `breeze.js` registration (component vs
   `better_compatibility`).
-- `references/breeze-js-conversion.md` — mapping RequireJS/Knockout/jQuery widgets to Breeze Cash
+- `references/breeze-js-conversion.md` — Phase 2, ported widgets: mapping RequireJS/Knockout/jQuery widgets to Breeze Cash
   `$.widget`, `data-mage-init`/`x-magento-init` handling, Cash gaps.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 4).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/registration.php`
-- `templates/module.xml`
-- `templates/composer.json`
-- `templates/breeze_default.xml`
-- `templates/breeze_default.less`
-- `templates/breeze-widget.js`
+Every file in `templates/` is named in Phase 2.
 
 ## Acceptance Criteria
 

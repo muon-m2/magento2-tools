@@ -2,12 +2,10 @@
 name: audit
 version: 1.1.1
 description: >-
-  Use for a full pre-release / release-readiness or "audit everything" pass over a module: fans out
-  read-only findings dimensions as the module's surface warrants into ONE ranked report plus merged
-  SARIF. Covers magento2-tools:review, magento2-tools:security, magento2-tools:perf-audit,
-  magento2-tools:lint, magento2-tools:a11y-audit, magento2-tools:marketplace,
-  magento2-tools:breeze-compat. Read-only. For ONE dimension use that skill; to BUILD or change
-  functionality use magento2-tools:feature.
+  Full pre-release, release-readiness or "audit everything" pass over a Magento 2 module: runs
+  review, security, perf-audit, lint and, where they apply, a11y-audit, marketplace and
+  breeze-compat into ONE ranked report. Read-only. One dimension: that skill. To build or change
+  something use feature.
 ---
 
 # Magento 2 Audit
@@ -26,10 +24,8 @@ counterpart to `feature` (which *builds*).
 - **Delegate by probing, never by assumption.** The dimension skills ship in the **same plugin**;
   decide a dimension's availability by *attempting* its invocation and falling back only on an
   actual failure. Never pre-declare a sibling skill unreachable.
-- **One artifact home.** Every dimension is invoked with `--docs-root=<output_root>` so all
-  per-dimension artifacts and the consolidated report nest under one folder (see
-  `context/references/artifact-layout.md`). `{output_root}` is the `--docs-root` value when
-  passed, else `{ctx.docs_root}`.
+- **One artifact home.** Every dimension writes below the same `{output_root}`: `--docs-root=<output_root>` for a skill,
+  `DOCS_ROOT=<output_root>` for a script.
 - **Consolidate, don't concatenate.** The deliverable is ONE document — deduplicated across
   dimensions by `file:line`+category+title, severity-normalized, with a single verdict. Never hand
   the user seven separate reports to reconcile.
@@ -41,12 +37,14 @@ counterpart to `feature` (which *builds*).
   release-readiness is asked for). Record skipped dimensions in the report — never let an unrun
   dimension read as "clean."
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context
 
-Invoke `context` once. Resolve vendor, edition, Magento/PHP versions, runner, theme
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Resolve vendor, edition, Magento/PHP versions, runner, theme
 (including Breeze), and available tools. All dimensions inherit this — never re-probe per dimension.
 
 ### Phase 1 — Scope and dimension selection
@@ -63,30 +61,36 @@ Present the chosen dimension set and any skipped dimensions with the reason.
 
 ### Phase 2 — Fan-out (parallel)
 
-Dispatch the selected dimensions concurrently. Two mechanisms (see
-`references/dimensions.md` for the per-dimension table, model tier, and command):
+Dispatch the selected dimensions concurrently, in two ways:
 
 - **Judgement dimensions** → dispatch `reviewer` subagents, one per review dimension
   (Architecture/API · Security · Frontend/admin · Testing/tooling · Performance/operations), per
-  `review`'s `references/parallel-review.md`. Read-only agents; pass each one's `model` tier per
-  `references/parallel-dispatch.md`.
-- **Scripted dimensions** → run each specialist skill's `scripts/build-findings.sh`
-  (security / perf-audit / lint / a11y-audit / marketplace / breeze-compat) with
-  `--docs-root=<output_root>`. These are deterministic scanners that emit their own JSON+SARIF under
-  their category dir; they need no LLM turn.
+  `review/references/parallel-review.md`. Read-only agents; pass each one's `model` tier per
+  `references/parallel-dispatch.md`. Read both before you dispatch.
+- **Scripted dimensions** → run the scanner of each specialist skill (`security`, `perf-audit`, `lint`, `a11y-audit`,
+  `marketplace`, `breeze-compat`). They need no LLM turn:
 
-Each dimension writes a findings-schema JSON document (`context/references/findings-schema.md`).
+  ```bash
+  TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> SCAN_ROOT={ctx.module_dir} \
+  RUNNER="{ctx.runner}" COMPOSER_LOCK={ctx.magento_root}/composer.lock THEME=<theme> DOCS_ROOT=<output_root> \
+  bash ${CLAUDE_PLUGIN_ROOT}/skills/<skill>/scripts/build-findings.sh > /dev/null
+  ```
+
+  Each saves JSON and SARIF and prints the path on stderr: `INFO: emit-json: wrote {path}`. Keep the paths for Phase 3.
+
+Save the findings of the judgement dimensions as JSON documents too, per `context/references/findings-schema.md`.
 
 ### Phase 3 — Consolidate
 
-Run `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` with `INPUT_JSONS` set to the per-dimension JSON
-documents from Phase 2, each by the path its emitter printed (`INPUT_DIR` reads the newest of each kind
-in a directory), plus `TARGET_MODULE`, `TARGET_PATH`, `SCOPE`, and
-`DOCS_ROOT=<output_root>`. It merges every dimension's findings, de-duplicates by
-`file:line`+category+title (keeping the highest severity and recording every dimension that raised
-it), merges `scanner_errors`, computes an overall `audit_verdict` (`PASS`/`CONDITIONAL`/`FAIL`) and
-`audit_score`, and emits the consolidated `outputKind=audit` document (JSON + SARIF) via the shared
-`context` hub emitter. See `references/consolidation.md`.
+```bash
+INPUT_JSONS="<the JSON paths from Phase 2>" TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
+SCOPE=<module|site> DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/consolidate.sh > /dev/null
+```
+
+`INPUT_DIR` instead of `INPUT_JSONS` reads the newest of each kind in a directory. The script merges the findings,
+de-duplicates them by `file:line`+category+title (highest severity, every dimension that raised it), merges
+`scanner_errors`, computes `audit_verdict` (`PASS`/`CONDITIONAL`/`FAIL`) and `audit_score`, saves the `outputKind=audit`
+JSON and SARIF, and prints the path on stderr. Read `references/consolidation.md` only to explain a score or a merge.
 
 ### Phase 4 — Report
 
@@ -104,13 +108,14 @@ Author the consolidated Markdown report at
 
 ### Phase 5 — Closure diff (`--compare` only)
 
-Given `--compare=<baseline.json>`, re-run the same dimension set, then run
-`${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh` with `BASELINE_JSON`, `CURRENT_JSON`,
-`TARGET_MODULE`, `TARGET_PATH` and `DOCS_ROOT`. `CURRENT_JSON` is the path that `consolidate.sh`
-printed in this run; the baseline is never overwritten (`context/references/artifact-layout.md`, "Several runs on one day").
-It diffs the two documents **by fingerprint**
-(not by `id`, which is regenerated each run, nor by line, which moves on the first patch) into
-five buckets:
+Given `--compare=<baseline.json>`, re-run the same dimension set and consolidate, then:
+
+```bash
+BASELINE_JSON=<baseline.json> CURRENT_JSON=<path that consolidate.sh printed> TARGET_MODULE=<Vendor_Module> \
+TARGET_PATH=<path> DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh > /dev/null
+```
+
+The baseline is never overwritten. The script compares **by fingerprint**, not by `id` or line, and sorts into five buckets:
 
 | Bucket | Meaning |
 |--------|---------|
@@ -129,22 +134,21 @@ Author the Markdown closure report alongside the JSON: the bucket counts, the
 
 ## Execution Mode
 
-Default: **agents** — the Phase 2 fan-out is this skill's whole point. `--inline` (or
-`execution_mode` in `.claude/m2.json`, surfaced as `{ctx.execution_mode}`; selection
-contract in `context/references/execution-modes.md`) runs the same dimensions sequentially in the
-main conversation instead — same dimension set, same consolidation, same artifacts;
-slower, but every intermediate step is visible and steerable.
+Default: **agents**, the Phase 2 fan-out. `--inline`, or `{ctx.execution_mode}` from the project settings
+(`context/references/execution-modes.md`), runs the same dimensions one after the other in the main conversation, with the
+same consolidation and the same files.
 
 ## Fix Routing
 
-This skill never fixes; it routes. The mapping is a **contract, not a judgement call** — it
-lives in `context/references/fix-routing.md` and is resolved by
-`context/scripts/route-finding.sh`, keyed on each finding's producing skill and
-`category`. Do not restate it here and do not pick an executing skill ad hoc.
+This skill never fixes; it routes. The mapping is a **contract, not a judgement call**: never pick an executing skill
+yourself. For each finding run
 
-The consolidated report's Fix Routing section is generated by running `route-finding.sh` over
-each finding. A finding whose row yields `unrouted` is reported as unrouted — never quietly
-defaulted to `fix`.
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/route-finding.sh --skill=<producer> --category=<category> \
+     [--subcategory=<sub>] [--severity=<sev>] [--file=<evidence path>]
+```
+
+It prints `owner<TAB>gate<TAB>rationale`. An `unrouted` finding is reported as unrouted, never quietly given to `fix`.
 
 To turn the whole report into an ordered, approvable remediation plan — waivers applied,
 low-confidence findings held back, batches in dependency order — use `triage`;
@@ -167,7 +171,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
   findings document and emit a closure report (Phase 5). Note this re-runs **every** selected
   dimension, including ones the remediation did not touch; narrow it with `--include=` when
   the remediation was targeted.
-- `--docs-root=<path>` — output-root override; see `context/references/artifact-layout.md`.
+- `--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 ## Outputs
 
@@ -180,28 +184,22 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/audits/{Vendor}_{Module}-closure-{date}.sarif   # --compare: still-open + regressed
 ```
 
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
+
 Per-dimension artifacts remain under their own category dirs (`reviews/`, `audits/`, `quality/`,
 `accessibility/`, `marketplace/`, `breeze-compat/`) so a dimension can be re-read in isolation.
 
 ## Reference Files
 
-- `references/dimensions.md` — dimension catalogue: which skill/agent runs each, when it is included,
-  its output kind, and its model tier.
-- `references/parallel-dispatch.md` — how to fan out subagents (when, model tiers, failure
-  isolation).
-- `references/consolidation.md` — the dedup key, severity-normalization, and verdict/score rules.
-- `context/references/severity.md` — the shared five-point severity scale.
-- `context/references/findings-schema.md` — the findings-document structure
-  (`outputKind=audit`).
+- `references/dimensions.md` — Phase 1: what each dimension needs, its output kind and model tier.
+- `references/parallel-dispatch.md` — Phase 2, `agents` mode: models, failure isolation.
+- `references/consolidation.md` — Phase 3, to explain a merge, verdict or score.
+- `context/references/findings-schema.md` — Phase 2, when you save findings of your own.
 
 ## Scripts
 
-- `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` — merges the per-dimension JSON documents into one
-  `audit` document (JSON + SARIF) via `context/scripts/emit-findings.sh`.
-- `${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh` — `--compare`: diffs a re-run against its
-  baseline by fingerprint and emits the `closure` document (JSON + SARIF).
-- `${CLAUDE_SKILL_DIR}/scripts/audit-verdict.sh` — the `POST_JSON_HOOK` of both: adds the verdict,
-  score, coverage and closure fields to the JSON. Not called directly.
+In `${CLAUDE_SKILL_DIR}/scripts/`: `consolidate.sh` (Phase 3) and `compare-findings.sh` (Phase 5). Both call
+`audit-verdict.sh` themselves.
 
 ## Acceptance Criteria
 

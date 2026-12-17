@@ -2,10 +2,9 @@
 name: i18n
 version: 1.3.0
 description: >-
-  Translation extraction and management for Magento 2 modules. Use when the user wants
-  to extract translatable phrases, add a new locale, sync existing CSV with current
-  code, or validate placeholder consistency across locales. Produces or updates
-  {Module}/i18n/{locale}.csv files. Optionally machine-translates new locales.
+  Manage translations of Magento 2 modules: extract translatable phrases, add a locale, sync the
+  i18n CSV files with the code, check placeholders, optionally machine-translate. For
+  documentation use docs.
 ---
 
 # Magento 2 i18n
@@ -25,12 +24,14 @@ Translation extraction + merge for a module.
   it would send.
 - **Magento CLI preferred.** Use `bin/magento i18n:collect-phrases` when available;
   regex fallback otherwise.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture Magento CLI availability.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture Magento CLI availability.
 
 ### Phase 1 — Scope
 
@@ -41,7 +42,7 @@ Ask:
 - Behaviour for missing translations:
     - Leave empty (default)
     - Copy English string
-    - Machine-translate (requires API key in env)
+    - Machine-translate (requires API key in env; read `references/machine-translation.md` first)
 
 ### Phase 2 — Extract
 
@@ -51,7 +52,7 @@ If Magento CLI available:
 {ctx.magento_cli} i18n:collect-phrases {ctx.magento_root}/app/code/{Vendor}/{Module}/ -o /tmp/extract.csv
 ```
 
-Otherwise: regex scan via `${CLAUDE_SKILL_DIR}/scripts/extract.sh` for:
+Otherwise `bash ${CLAUDE_SKILL_DIR}/scripts/extract.sh <module-path> /tmp/extract.csv`, a regex scan for:
 
 - `__('text')` and `__("text")` in PHP
 - `<label translate="true">text</label>` in XML
@@ -59,9 +60,11 @@ Otherwise: regex scan via `${CLAUDE_SKILL_DIR}/scripts/extract.sh` for:
 - `$t('text')` in JS
 - `data-bind="i18n: 'text'"` in HTML
 
+When a phrase is missing, read `references/extraction-patterns.md`.
+
 ### Phase 3 — Merge
 
-Run `${CLAUDE_SKILL_DIR}/scripts/merge-csv.sh <fresh.csv> <locale.csv>` for each target locale. The script
+Run `bash ${CLAUDE_SKILL_DIR}/scripts/merge-csv.sh <fresh.csv> <locale.csv>` for each target locale. The script
 guarantees:
 
 - Existing translations are preserved byte-for-byte.
@@ -72,7 +75,8 @@ guarantees:
 
 ### Phase 4 — Validate
 
-Via `${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh`:
+`bash ${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh <locale.csv>` per locale. Read `references/csv-format.md` or
+`references/placeholder-rules.md` only for a reported error. It checks:
 
 - Placeholder consistency: `%1` count in source must match target.
 - Character encoding (UTF-8).
@@ -97,7 +101,7 @@ Via `${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh`:
 A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
 `context/references/cli-contract.md`. This skill takes no `--yes`.
 
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 ## Outputs
 
@@ -107,24 +111,14 @@ A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
 {output_root}/i18n/{Vendor}_{Module}-i18n-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/i18n/`; otherwise default to
-`{ctx.docs_root}/i18n/`. `feature` passes this so a feature run's
-reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/extraction-patterns.md` — all translatable patterns + extraction regex.
-- `references/csv-format.md` — Magento CSV format rules.
-- `references/placeholder-rules.md` — `%1` `%2` etc. consistency.
-- `references/machine-translation.md` — provider integration (DeepL, Google, OpenAI).
+- `references/extraction-patterns.md` — Phase 2, a missing phrase: all translatable patterns + extraction regex.
+- `references/csv-format.md` — Phase 4, a format error: Magento CSV format rules.
+- `references/placeholder-rules.md` — Phase 4, a placeholder error: `%1` `%2` etc. consistency.
+- `references/machine-translation.md` — Phase 1, only for machine translation: provider integration (DeepL, Google, OpenAI).
 
 ## Scripts
 

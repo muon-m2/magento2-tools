@@ -2,12 +2,9 @@
 name: deploy
 version: 1.5.0
 description: >-
-  Deploy one or more Magento 2 modules with pre-flight validation, ordered execution,
-  smoke testing, and rollback on failure. Use when the user wants to deploy changes,
-  enable a new module, run setup:upgrade after a code change, or roll back a previous
-  deploy. Supports environment targets (local, staging, production) and produces a
-  deploy report. Used by magento2-tools:feature, magento2-tools:fix, and
-  magento2-tools:upgrade for their D* deploy step.
+  Deploy Magento 2 modules: pre-flight checks, ordered execution, smoke tests, rollback on
+  failure. Use to deploy changes, enable a module, run setup:upgrade after a code change, or roll
+  back a deploy. Targets local, staging, production. To tag and publish a version use release.
 ---
 
 # Magento 2 Deploy
@@ -18,11 +15,10 @@ test after, and roll back on any failure.
 ## Core Rules
 
 - **Never deploy without validation.** Pre-flight checks must pass before any
-  state-modifying command runs. See `references/pre-flight-checks.md`.
+  state-modifying command runs.
 - **Atomic by failure class.** A failure in `setup:upgrade` halts the sequence; the skill
   does not attempt later steps in the chain.
-- **Rollback by recipe.** Each step that can fail has an explicit rollback recipe — see
-  `references/rollback-recipes.md`.
+- **Rollback by recipe.** Each step that can fail has its own rollback recipe (Phase 4).
 - **One environment at a time.** Multi-env deploys are sequential
   (local → staging → production), gated on explicit user approval between environments.
   See `references/multi-env-protocol.md`.
@@ -31,24 +27,26 @@ test after, and roll back on any failure.
   `--i-know-what-im-doing` is also passed.
 - **Dry run.** `--dry-run` runs Phases 0–2 only, writes the validation report and exits. It asks
   nothing and runs no `setup:upgrade`, cache flush, static-content deploy or maintenance toggle.
-- **Snapshot before high-risk steps.** Offer a snapshot (`--snapshot`) before any
-  production deploy. The snapshot captures `generated/`, `var/`, optionally `vendor/`.
+- **Snapshot before high-risk steps.** Every production deploy first asks "snapshot before deploy? (y/n)". The
+  snapshot holds `generated/` and `var/`, and only on request `vendor/` and the database.
 - **Reports are written before state changes commit.** If the skill crashes mid-deploy,
   the report folder shows where it stopped.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `runner`, `magento_cli`, `composer`. If `magento_cli`
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `runner`, `magento_cli`, `composer`. If `magento_cli`
 is null, the deploy cannot proceed — abort with "no Magento CLI available; deploy
 requires `bin/magento`."
 
 ### Phase 1 — Pre-flight Validation
 
 Run **without modifying state**. Take `{timestamp}` (UTC, `YYYY-MM-DD-HHMMSS`) once here and use it in every file name
-of the run. See `references/pre-flight-checks.md` for the full catalogue. Required by default:
+of the run. Required by default:
 
 | Check                      | Command                                                         | When required               |
 |----------------------------|-----------------------------------------------------------------|-----------------------------|
@@ -62,9 +60,17 @@ of the run. See `references/pre-flight-checks.md` for the full catalogue. Requir
 | No pending DB declarations | `{magento_cli} setup:db:status`                                 | All deploys                 |
 | Composer install dry-run   | `composer install --no-dev --dry-run`                           | Production only             |
 
-Any required check failing aborts the deploy with a clear report. Run via
-`${CLAUDE_SKILL_DIR}/scripts/preflight.sh`, with `OUTPUT_FILE` set to the `-preflight.json` path in
-Outputs and `MODULES` separated by spaces. The script does not create the directory.
+Any required check failing aborts the deploy with a clear report. Run them all with one command:
+
+```bash
+mkdir -p {output_root}/deployments
+MODULES="{modules, separated by spaces}" ENV={env} STRICT={0|1} \
+OUTPUT_FILE={output_root}/deployments/deploy-{env}-{timestamp}-preflight.json \
+bash ${CLAUDE_SKILL_DIR}/scripts/preflight.sh
+```
+
+It prints the JSON it saves: `passed`, and a result with a note per check. Exit 0: all required checks passed, 1: one
+failed, 2: a tool or an input is missing. Read `references/pre-flight-checks.md` only for the reason behind a failed check.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -102,11 +108,19 @@ pre-approves it when `--env` is not `production`. Production needs the typed con
 
 ### Phase 3 — Execute
 
-With `--snapshot`, or "yes" to the production prompt, first run, from the Magento root and with an
-absolute output path,
-`OUTPUT_BASENAME=deploy-{env}-{timestamp} ${CLAUDE_SKILL_DIR}/scripts/snapshot.sh {output_root}/deployments`.
+Read `references/maintenance-mode.md` first when the plan enables maintenance mode.
 
-Run each command in order via `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` or by direct shell:
+With `--snapshot`, or "yes" to the production prompt, first run, from the Magento root and with an
+absolute output path (add `--include-db` and `--include-vendor` as asked; it prints the archive path and the restore
+commands, and any exit code but 0 means there is no usable snapshot):
+
+```bash
+OUTPUT_BASENAME=deploy-{env}-{timestamp} bash ${CLAUDE_SKILL_DIR}/scripts/snapshot.sh {output_root}/deployments
+```
+
+Run each command in order by direct shell, or write them to a file, one per line, and run
+`PLAN_FILE=<file> OUTPUT_FILE=<log> bash ${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh`. It prints one JSON line per step,
+stops at the first failed step and exits with that step's code.
 
 - Capture exit code, stdout, stderr per command.
 - Exit code != 0: STOP. Invoke rollback (Phase 4).
@@ -116,67 +130,38 @@ Run each command in order via `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` or b
 
 ### Phase 4 — Rollback Recipes (per failed step)
 
-Triggered only on failure during Phase 3. See `references/rollback-recipes.md` for the
-authoritative table.
+Only after a failure in Phase 3. **Read `references/rollback-recipes.md`** and follow the recipe of the failed step
+(`module:enable`, `setup:upgrade`, `setup:di:compile`, `setup:static-content:deploy`, `indexer:reindex`,
+`queue:consumers:start`, maintenance mode). `cache:flush` needs none, run it again.
 
-| Failed step                   | Rollback recipe                                                                            |
-|-------------------------------|--------------------------------------------------------------------------------------------|
-| `module:enable`               | `module:disable {modules}`                                                                 |
-| `setup:upgrade`               | Restore the DB dump (see below), `git revert <deploy commit>`, then re-run `setup:upgrade` |
-| `setup:di:compile`            | Restore `generated/` from snapshot (if `--snapshot` was set)                               |
-| `setup:static-content:deploy` | Re-run from previous version's git ref                                                     |
-| `cache:flush`                 | Idempotent — no rollback needed                                                            |
-| `indexer:reindex`             | Mark indexers invalid; re-run after the underlying issue is fixed                          |
-| `queue:consumers:start`       | `queue:consumers:stop {consumer}`; clear bad messages                                      |
-
-**`setup:upgrade` rollback is lossy without a DB backup.** Reverting code and re-running
-`setup:upgrade` does NOT undo schema or data changes already applied:
-
-- Applied **data patches** are recorded in `patch_list` and will be neither re-applied nor
-  reverted by `setup:upgrade` (unless they implement `PatchRevertableInterface` and the
-  module is uninstalled).
-- **Declarative-schema** column/table drops are destructive — the data is gone and cannot
-  be recovered from code.
-
-To roll the database back you need a dump taken *before* the deploy: run the snapshot with
-`--include-db` (writes `deploy-{env}-{timestamp}-db.sql.gz`) and restore it before re-running `setup:upgrade`:
-
-```
-gunzip < {output_root}/deployments/deploy-{env}-{timestamp}-db.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
-```
+**A `setup:upgrade` rollback loses data without a database dump.** Going back to the old code and running
+`setup:upgrade` again does not undo applied data patches, and a dropped column or table is gone. Only a dump taken
+*before* the deploy (`--include-db`, `deploy-{env}-{timestamp}-db.sql.gz`) brings the database back. Restore it before
+`setup:upgrade` runs again.
 
 Rollback is best-effort. Report exactly what was rolled back and what wasn't, with file
 paths and commands for manual completion.
 
 ### Phase 5 — Smoke Tests
 
-Run smoke tests appropriate to the modules deployed. See `references/smoke-tests.md`.
+```bash
+MODULES="{modules}" BASE_URL={host} MAGENTO_ROOT={ctx.magento_root} SINCE_TS={Phase 3 start, ISO 8601} \
+bash ${CLAUDE_SKILL_DIR}/scripts/smoke.sh
+```
 
-| Surface                          | Smoke                                                                                     |
-|----------------------------------|-------------------------------------------------------------------------------------------|
-| Any                              | `{magento_cli} module:status` shows all expected modules enabled                          |
-| Any                              | `{magento_cli} setup:db:status` shows "Magento Database is up to date"                    |
-| `service_contracts` + `rest_api` | `curl -s {host}/rest/V1/{vendor}/{route}/` returns 200/401 (not 500)                      |
-| `graphql`                        | `curl -s -X POST {host}/graphql -d '{"query":"{__schema{queryType{name}}}"}'` returns 200 |
-| `admin_ui`                       | `curl -s {host}/<frontName>/` returns 302 (login redirect) — frontName from `ADMIN_PATH`, else `app/etc/env.php`; a 404 on a guessed `/admin/` is skipped, not failed |
-| `frontend_ui`                    | `curl -s {host}/{vendor_lower}_{module_lower}/{route}/` returns expected status           |
-| `cron`                           | crontab installed (`crontab -l \| grep cron:run`) + `cron_schedule` has recent rows (no `cron:status` command exists) |
-| `queue`                          | `{magento_cli} queue:consumers:list` shows new consumers registered                       |
-| Any                              | no `var/report/**` file and no module-attributed ERROR+ `var/log/*.log` entry since the deploy started — two of Magento's three error sinks never write to `exception.log` |
+It prints one result per check as JSON: module and DB status, the REST, GraphQL, admin, storefront, cron and queue
+surfaces, and new `var/report` files and log errors since the deploy. Exit 0 means that the checks ran, so read each
+result. Without `SINCE_TS` the error scan silently covers only the last 15 minutes. `MAGENTO_ROOT` is also where the
+admin frontName is read from; pass `ADMIN_PATH` when it is not there. HTTPS certificates are verified except on
+`localhost`, `*.localhost`, `*.test` and loopback hosts, or with `SMOKE_CURL_INSECURE=1`.
 
-A smoke failure does NOT trigger rollback (the deploy completed) but is reported as a
-"needs investigation" finding. Run via `${CLAUDE_SKILL_DIR}/scripts/smoke.sh`, passing
-`SINCE_TS` (the Phase 3 start timestamp), `MAGENTO_ROOT`, `MODULES` and `BASE_URL` — without
-`SINCE_TS` the error-signal scan silently widens to a 15-minute window. `MAGENTO_ROOT` is also
-where the admin frontName is read from; pass `ADMIN_PATH` when it is not there. HTTPS certificates
-are verified except on `localhost`, `*.localhost`, `*.test` and loopback hosts, or when
-`SMOKE_CURL_INSECURE=1`.
+Read `references/smoke-tests.md` for a surface that the script skipped, or to judge a failed check.
+
+A smoke failure does NOT trigger rollback (the deploy completed). Report it as a "needs investigation" finding.
 
 ### Phase 6 — Report
 
-Write to `{output_root}/deployments/deploy-{env}-{timestamp}.md` AND the JSON sibling,
-where `{output_root}` is the `--docs-root` value when the caller passed one, else
-`{ctx.docs_root}` (see "Output Root" below). Use `templates/report.md`. Sections:
+Write to `{output_root}/deployments/deploy-{env}-{timestamp}.md` AND the JSON sibling, from `templates/report.md`. Sections:
 
 - Modules deployed (table with version, status)
 - Environment
@@ -210,7 +195,7 @@ Deprecated and still accepted: `--auto` (use `--yes`), `--validate-only` (use `-
 | `--full` | off (local/staging) / on (prod) | Run optional steps (maintenance, static-deploy, di:compile). |
 | `--i-know-what-im-doing` | off | Required for `--yes --env=production`, and for `--skip-staging`. |
 | `--skip-staging` | off | Deploy to production without a staging deploy first. |
-| `--docs-root=<path>` | unset | Output-root override; see "Output root" below. |
+| `--docs-root=<path>` | unset | Where reports go, see `{output_root}` in Outputs. |
 
 The `--dry-run` report has the same names, title `Dry run`, the banner
 `Validation only — no deploy executed`, and `"mode": "validate-only"` in the JSON, which CI reads.
@@ -225,26 +210,16 @@ The `--dry-run` report has the same names, title `Dry run`, the banner
 {output_root}/deployments/deploy-{env}-{timestamp}-db.sql.gz         # Optional, with --include-db
 ```
 
-`{output_root}` (`.docs` by default, `{ctx.docs_root}`) is anchored at the project root,
-never under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location**
-rule in `context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-With `--docs-root=<path>` (see `context/references/artifact-layout.md`) all deploy artifacts land
-under `<path>/deployments/`; otherwise under `{ctx.docs_root}/deployments/`. The scripts take their
-output path from the caller: `OUTPUT_FILE` for pre-flight, execute-plan and smoke, the first argument
-for `snapshot.sh`. Orchestrators such as `feature` pass this to collect a run's artifacts under one
-folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/pre-flight-checks.md` — full pre-flight check catalogue.
-- `references/deploy-plan-templates.md` — per-environment plan templates.
-- `references/rollback-recipes.md` — per-step rollback procedures.
-- `references/smoke-tests.md` — surface-driven smoke test catalogue.
-- `references/multi-env-protocol.md` — local → staging → production gating.
-- `references/maintenance-mode.md` — when to enable/disable maintenance mode.
+- `references/pre-flight-checks.md` — Phase 1, when a check fails.
+- `references/deploy-plan-templates.md` — Phase 2.
+- `references/multi-env-protocol.md` — Phase 2, for production or more than one environment.
+- `references/maintenance-mode.md` — Phase 3, when the plan enables maintenance mode.
+- `references/rollback-recipes.md` — Phase 4.
+- `references/smoke-tests.md` — Phase 5, for a skipped or failed check.
 
 ## Templates
 
@@ -253,11 +228,7 @@ folder.
 
 ## Scripts
 
-- `${CLAUDE_SKILL_DIR}/scripts/preflight.sh` — run pre-flight checks; emit JSON pass/fail summary.
-- `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` — execute a plan file step-by-step, log per-step results.
-- `${CLAUDE_SKILL_DIR}/scripts/smoke.sh` — run smoke tests for given module list.
-- `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — create a pre-deploy snapshot of `generated/`, `var/`, optionally
-  `vendor/` (`--include-vendor`) and the database (`--include-db`, required for a non-lossy `setup:upgrade` rollback).
+In `${CLAUDE_SKILL_DIR}/scripts/`: `preflight.sh` (Phase 1), `snapshot.sh` and `execute-plan.sh` (Phase 3), `smoke.sh` (Phase 5).
 
 ## Acceptance Criteria
 
@@ -268,17 +239,6 @@ folder.
 - Smoke tests run for every applicable surface.
 - Report contains enough information to re-deploy or roll back without consulting the
   skill again.
-
-## Notes on Safety
-
-- **Default-deny on destructive steps.** Production deploys require both a flag and an
-  interactive confirm.
-- **No flag combination silently does dangerous things.** `--yes --env=production`
-  rejected unless `--i-know-what-im-doing` is also set.
-- **Reports are written before state changes commit.** If the skill crashes mid-deploy,
-  the report folder shows where it stopped.
-- **Snapshots are opt-in but offered every time on production.** The first prompt in
-  production deploys asks "snapshot before deploy? (y/n)".
 
 ## Related Skills
 
