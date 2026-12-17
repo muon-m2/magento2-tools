@@ -81,7 +81,7 @@ printf '#!/bin/sh\n' > "$CONTAINER/vendor/bin/phpcs"; cp "$CONTAINER/vendor/bin/
 chmod +x "$CONTAINER/vendor/bin/"*
 cat > "$CONTAINER/composer.json" <<'JSON'
 {"require": {"magento/product-community-edition": "2.4.8-p1", "php": "~8.3.0||~8.4.0", "swissup/breeze-blank": "^2.0",
-             "acme/module-one": "1.0.0", "acme/module-two": "1.0.0", "other/module-x": "1.0.0"}}
+             "acme/module-one": "1.0.0", "acme/module-two": "1.0.0", "example/module-x": "1.0.0"}}
 JSON
 echo '{"packages": [{"name": "magento/product-community-edition", "version": "2.4.8-p1"}], "packages-dev": []}' > "$CONTAINER/composer.lock"
 echo "<?php return ['modules' => ['Magento_Store' => 1]];" > "$CONTAINER/app/etc/config.php"
