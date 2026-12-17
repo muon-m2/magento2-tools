@@ -2,6 +2,16 @@
 
 Part of the `feature` skill — read at Phase 6 start, every smoke iteration.
 
+## Files
+
+Read a file when its phase starts, and no other reference of this skill. `references/core-rules-detail.md` is for
+an edge case of a Core Rule.
+
+| Phase | Always | Only when |
+|-------|--------|-----------|
+| 6A | — | — |
+| 6B | `references/smoke-test-guide.md`, `references/smoke-runner.md` | S3–S7 run: `references/smoke-browser-suites.md` · S8 exits with a code other than 0: `references/error-signal-baseline.md` |
+
 Phase 6 is split into two sub-phases: **6A** (unit + coverage, existing behaviour) and **6B**
 (smoke battery, new). A Phase 6 run is only "passed" when **both** sub-phases pass. The smoke
 loop re-enters Phase 6 from 6A — not from 6B — so a smoke fix that touches PHP also re-validates
@@ -66,8 +76,8 @@ unit tests.
 **Goal:** verify the feature works against a running Magento instance and that nothing else
 regressed in the surfaces typical sites care about.
 
-Load `references/smoke-test-guide.md`, `references/smoke-runner.md`, and
-`references/error-signal-baseline.md` before starting. Phase 6B is **mandatory** in `feature`
+Load `references/smoke-test-guide.md` and `references/smoke-runner.md` before starting, and the two files
+below that only some runs need at the point they name. Phase 6B is **mandatory** in `feature`
 mode, reduced in `hotfix` and `extend` modes, and skipped in `spike` mode (see
 `references/modes.md`).
 
@@ -78,13 +88,14 @@ triage/decision loop, and the data-hygiene/cleanup rules live in the references 
 them rather than duplicating here** (the duplicate had already drifted from the source):
 
 - `references/smoke-runner.md` — §1 probe table (Base URL, admin creds, HTTP client, headless
-  browser) + production guard; the per-suite driver commands. Refuse to run against production
+  browser) + production guard; S2; the S1 and S8 commands. Refuse to run against production
   unless `CLAUDE.md` contains `Allow smoke on production: true`.
 - `references/smoke-test-guide.md` — the S1–S9 suite catalogue, per-suite acceptance, severity
   rubric, fix-routing table, halt prompt, and data-hygiene/cleanup rules.
-- `references/error-signal-baseline.md` — the S8 baseline/diff mechanics for all three signal
-  sources (`exception.log`, other `var/log/*.log`, `var/report/**`), the level/attribution
-  policy, the exit-code contract, and the "no new/unresolved gating signals" pass rule.
+- `references/smoke-browser-suites.md` — **only when one of S3–S7 runs**: the browser driver commands and the
+  degraded curl tier.
+- `references/error-signal-baseline.md` — **only when the S8 script exits with a code other than 0**: level and
+  attribution policy, exit codes, allowlist, and the "no new/unresolved gating signals" pass rule.
 
 Scripts: `${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1), `smoke-tail-since.sh` (S8),
 `smoke-browser.mjs` (browser S3–S7), `curl`/PHP-cURL (S2).

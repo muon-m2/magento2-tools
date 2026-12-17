@@ -18,7 +18,7 @@ Never assume a tool exists; degrade explicitly.
 | Admin user | `CLAUDE.md` line `Smoke admin user:` → else env `M2_SMOKE_ADMIN_USER` → else prompt once | Halt S3 only; other suites continue. |
 | Admin password | env `M2_SMOKE_ADMIN_PASS` → else prompt once (echo suppressed). **Do NOT read the password from `CLAUDE.md`** — that file is committed; a password there leaks into version control. (A `Smoke admin pass:` line in CLAUDE.md, if present, must be ignored and the user warned.) | Halt S3 only. |
 | HTTP client | `{ctx.tools.curl}` (resolved by `context`) → fallback `{runner} php -r "echo function_exists('curl_init') ? 'php' : 'no';"` | Skip S2; record explicit limitation. |
-| Headless browser | `{ctx.tools.headless_browser}` (resolved by `context`) | **Not an error.** Sets `browser_policy = curl-only`; S3–S7 run the degraded curl tier (§3.1). |
+| Headless browser | `{ctx.tools.headless_browser}` (resolved by `context`) | **Not an error.** Sets `browser_policy = curl-only`; S3–S7 run the degraded curl tier (§3). |
 | Node | `node --version` | Skip browser-dependent suites. |
 | jq | `jq --version` | Optional — fall back to raw JSON in report. |
 
@@ -55,7 +55,7 @@ reason: prompt directive ("do not use browser")
 Under `curl-only`:
 
 - S2 (REST) and S8 (error signals) run **in full** — they never used a browser.
-- S3–S7 run the degraded curl tier (§3.1) instead of `smoke-browser.mjs`.
+- S3–S7 run the degraded curl tier (§3) instead of `smoke-browser.mjs`.
 - S9 must emit the mandatory Medium `coverage` finding defined by the shared policy.
 
 `auto` is the only other value; there is no way to force a browser for REST (Rule 1 of the
@@ -84,79 +84,11 @@ Auth tokens are stored only in memory; never written to baseline.txt or any file
 
 ---
 
-## 3. Browser Driving (S3–S7)
+## 3. Admin and Storefront Suites (S3–S7)
 
-The runner uses `${CLAUDE_SKILL_DIR}/scripts/smoke-browser.mjs` — a thin wrapper around Playwright/Puppeteer.
-It exposes one command per suite step:
-
-```bash
-node scripts/smoke-browser.mjs <command> [options]
-```
-
-Auth is cookie-file based (there is no `--token` flag): `admin-login` saves the session
-cookies with `--save-cookies=<file>`, and the S4–S6 commands re-load them via
-`--admin-cookie-file=<file>`. Pass `--admin-path=/<frontName>` when the admin uses a custom
-front name.
-
-| Command | Purpose | Output |
-|---------|---------|--------|
-| `admin-login --url=…/admin --user=… --pass=… --save-cookies=admin.json` | Drive S3 + save session | `{ ok, status, adminPath, cookiesSaved, consoleErrors[] }` |
-| `stores-config-walk --url=… --admin-cookie-file=admin.json --sections=a/b/c,d/e/f` | Drive S4 (loads sections; no field write) | per-section status |
-| `grid --url=… --admin-cookie-file=admin.json --route=/{admin}/customer/index/index --filter='name:Smith'` | Drive S5 per grid | row count, `filterApplied` (no clear) |
-| `visit --url=… --route=/path --click=#cta --screenshot=out.png` | Drive S6 per route | render status, console errors |
-| `customer-flow --url=… --email=smoke+{uuid}@example.test --pass=…` | Drive S7 | each step result |
-| `cleanup --url=… --admin-cookie-file=admin.json --customer-email=…` | S9 cleanup (navigates to grid; `deleted:false`) | best-effort note |
-
-The wrapper:
-
-- Captures `page.on('console')` errors (`error` and `pageerror` only — `warn`/`info` ignored).
-- Captures any HTTP response with status >= 500 as a Critical finding.
-- Captures uncaught JS exceptions as High findings.
-- Saves a screenshot per command to `smoke/screenshots/run-{N}/{slug}.png`.
-- Times out at 30s per page navigation; surfaces a finding rather than retrying silently.
-
-### Tool selection at startup
-
-```
-if (npx playwright is available)        → Playwright (chromium, headless)
-else if (npx puppeteer is available)    → Puppeteer
-else                                    → exit 78 (unavailable)
-```
-
-Exit codes: `0` = pass, `1` = at least one finding, `78` = tool unavailable.
-
-An exit `78` — or a run where `browser_policy == curl-only` before the script is even reached —
-does **not** skip S3–S7. It routes them to §3.1, **and makes the §3.1 coverage finding
-mandatory even though the policy said `auto`**. The finding is gated on the curl tier having
-run, not on the policy value, so an over-optimistic probe cannot silently buy back a full-
-coverage claim.
-
-### 3.1 Degraded curl tier (S3–S7 without a browser)
-
-Used whenever `browser_policy == curl-only`. What it asserts, what it deliberately does not
-attempt, and the mandatory Medium `coverage` finding are defined in
-`context/references/runtime-test-tooling.md` §Rule 5. The per-suite mapping:
-
-| Suite | Under `auto` | Under `curl-only` |
-|-------|--------------|-------------------|
-| S3 Admin login | `admin-login` drives the form, asserts dashboard + no console error | `curl -s -o /dev/null -w '%{http_code}' "{base}/{adminPath}"` → expect 302 or 200. **No authentication attempted** (form key + mandatory 2FA). |
-| S4 Stores → Configuration | walks each new/changed section | **Not covered** — needs an admin session. Named in the coverage finding. |
-| S5 Admin grids | loads each grid, applies a filter | **Not covered** — needs an admin session. Named in the coverage finding. |
-| S6 New / changed routes | render + click CTA + console errors | per admin route: expect 302 to login (proves registered, not 404/500). Per frontend route: expect non-5xx, plus the route's expected-marker grep when the task recorded one. |
-| S7 Customer storefront flows | registers a throwaway customer, logs in, walks My Account | REST customer-token scenarios in S2 already prove auth works. Storefront pages: `GET` each, expect non-5xx. JS-driven cart and checkout are **not covered**. |
-
-Example, per route:
-
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' -A 'magento2-smoke' "{base_url}{route}"
-```
-
-Store each raw response under `smoke/raw/S{n}/{slug}.txt` exactly as the browser tier stores
-screenshots, so a failure is debuggable from the artefacts alone.
-
-A 5xx here is **Critical**, identical to the browser tier — the tier is degraded in coverage,
-not in severity. No screenshots are produced; the run report's screenshot section says
-`none — curl tier` rather than being omitted.
+Read `references/smoke-browser-suites.md` when the run has one of these suites: the commands of the browser
+driver, its exit codes, and the degraded curl tier that replaces it under `curl-only` or on exit `78`. A
+missing browser never skips a suite.
 
 ---
 
@@ -165,17 +97,18 @@ not in severity. No screenshots are produced; the run report's screenshot sectio
 Implemented by `${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1) and
 `${CLAUDE_SKILL_DIR}/scripts/smoke-tail-since.sh` (S8). Three signal sources — `exception.log`,
 every other `var/log/*.log`, and `var/report/**` — because Magento writes failures to all three
-and two of them never touch `exception.log`. Full mechanics, level policy, attribution rules and
-exit codes: `error-signal-baseline.md`. Do not re-derive them here.
+and two of them never touch `exception.log`. Run the scripts, do not read them. On exit `0` nothing more is
+needed. **On any other exit code read `references/error-signal-baseline.md` before you classify a signal**:
+level policy, attribution rules, all exit codes, allowlist, and how a fixed signal stays in the diff.
 
 ```bash
 # S1 — capture. Second arg is {ctx.magento_root}; omit to auto-resolve. Prints 2 lines;
 #      VERBOSE=1 adds the root/size/timestamp echo (it is all in the baseline file anyway).
-scripts/smoke-baseline.sh .docs/{FeatureName}/smoke/baseline.txt {ctx.magento_root}
+bash ${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh .docs/{FeatureName}/smoke/baseline.txt {ctx.magento_root}
 
 # S8 — diff. --namespace takes every module the feature owns (comma-separated); it is what
 # separates "the feature broke this" (Critical, gating) from background noise (Medium, recorded).
-scripts/smoke-tail-since.sh \
+bash ${CLAUDE_SKILL_DIR}/scripts/smoke-tail-since.sh \
     .docs/{FeatureName}/smoke/baseline.txt \
     .docs/{FeatureName}/smoke/raw/S8/exception-diff.log \
     --json=.docs/{FeatureName}/smoke/raw/S8/signals.json \
@@ -195,7 +128,7 @@ pre-manifest baseline): only `exception.log` was checked, so record a Medium cov
 say so in the run report — a `5` is not a pass.
 
 Before S8, write the `Smoke exception ignore:` patterns from `CLAUDE.md` to
-`smoke/allowlist.txt` (one PCRE per line) so the run is reproducible from its own artefacts.
+`smoke/allowlist.txt` (one Python `re` pattern per line) so the run is reproducible from its own artefacts.
 
 The baseline file persists across iterations within the same run, so iteration 2's S8 still
 diffs against iteration 1's S1 baseline — i.e. signals created by iteration 1's fix attempts are

@@ -11,7 +11,7 @@ skipped in `spike` mode (see `modes.md`).
 Which tool runs which suite is set by `browser_policy` — see
 `context/references/runtime-test-tooling.md`. Under `curl-only` (no browser available,
 or the user said not to use one) S2 and S8 are unaffected and S3–S7 run the degraded curl tier
-in `smoke-runner.md` §3.1.
+in `smoke-browser-suites.md`.
 
 ---
 
