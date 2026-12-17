@@ -10,6 +10,7 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 First four parts of 3.0.0: shared foundations; one set of flags, approvals and report names in every
 skill; the same work for fewer tokens; and a clear view of what a run did, where it stopped and what is missing.
+[MIGRATION.md](MIGRATION.md) lists what to do when you upgrade from 2.4.x.
 
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and

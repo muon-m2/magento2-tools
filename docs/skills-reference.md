@@ -6,11 +6,13 @@ outputs, and related skills. For narrative flow descriptions see
 [Daily workflows](daily-workflows.md).
 
 All skills are invoked namespaced (`magento2-tools:<skill>`) or by plain
-language matching the skill's purpose. Eighteen of them also have a shorter slash-command
+language matching the skill's purpose. Twenty-one of them also have a shorter slash-command
 alias — see the command table in the [repository README](../README.md#commands) (the
 names differ for a few: `/magento2-tools:bugfix` → `fix`, `/magento2-tools:snapshot` →
 `debug`, `/magento2-tools:perf` → `perf-audit`, `/magento2-tools:test` →
-`test-generate`, `/magento2-tools:scaffold` → `module-create`).
+`test-generate`, `/magento2-tools:a11y` → `a11y-audit`, `/magento2-tools:migrate` →
+`data-migration`, `/magento2-tools:breeze` → `breeze-compat`, `/magento2-tools:scaffold` →
+`module-create` or the generator that fits).
 
 Every skill resolves project context through `context` first (Phase 0) — that is omitted
 from the phase lists below.
@@ -81,7 +83,7 @@ categories on creation. Works without a running Magento, Docker, or installed de
   verify (`php -l`, `xmllint`, `composer validate`, opportunistic phpcs/phpstan) →
   report + next steps.
 - **Outputs:** module under `{magento_root}/app/code/{Vendor}/{ModuleName}`; creation
-  checklist with per-category status.
+  checklist with per-category status; `.docs/modules/{Vendor}_{Module}-module-{date}.md`.
 - **Related:** reviewed by `review`; deployed by `deploy`;
   called by `feature` (M* tasks).
 
@@ -114,7 +116,7 @@ batch resolvers (N+1 prevention). Appends to existing `schema.graphqls`, never r
 - **Phases:** schema plan → resolver plan (gate) → generate → verify (`xmllint`,
   `php -l`, schema parse when CLI available) → report.
 - **Outputs:** `etc/schema.graphqls`, `etc/graphql/di.xml`, `Model/Resolver/…`,
-  resolver unit tests.
+  resolver unit tests; `.docs/graphql/{Vendor}_{Module}-graphql-{slug}-{date}.md`.
 - **Related:** tests via `test-generate`; reviewed with
   `review --diff`; called by `feature` (G* tasks).
 
@@ -133,7 +135,7 @@ first); appends to existing `webapi.xml`/`di.xml`/`acl.xml` rather than overwrit
 - **Phases:** contract plan → DTO & repository plan (gate) → generate → verify (`xmllint`,
   `php -l`, `review --diff`) → report.
 - **Outputs:** `etc/webapi.xml`, `etc/di.xml`, `etc/acl.xml`, `Api/…`, `Model/{Entity}Repository.php`,
-  `Test/Api/…`.
+  `Test/Api/…`; `.docs/webapi/{Vendor}_{Module}-webapi-{entity}-{date}.md`.
 - **Related:** tests via `test-generate --types=api`; reviewed with
   `review --diff`; called by `feature` (API tasks).
 
@@ -149,7 +151,8 @@ invocation, always with the activating layout XML. Append-safe for
 - **Phases:** operation plan → generate → verify (`xmllint`, `node --check`, project
   linter if present) → report with activation commands.
 - **Outputs:** files under the module's `view/frontend/…` or
-  `app/design/frontend/{Vendor}/{Theme}/`.
+  `app/design/frontend/{Vendor}/{Theme}/`;
+  `.docs/frontend/{Vendor}_{Module}-frontend-{slug}-{date}.md`.
 
 ### data-migration
 
@@ -278,15 +281,14 @@ coding-standard violations or make a module pass the CI gate. For an architectur
 review without fixing, use `review`.
 
 - **Invocation:** `[--module=<Vendor>_<Module>] [--diff[=<ref>]] [--scope=module|site]
-  [<files>…]`.
+  [--dry-run] [<files>…]`.
 - **Phases:** context resolution (tools probe) → scope → read-only analysis pass
   (run-analysis.sh, Phase 2) → **approval gate** (present fix plan, wait for "proceed")
-  → apply safe fixes (phpcbf, php-cs-fixer, safe rector, Phase 3) → re-run analysis
+  → apply safe fixes (phpcbf, php-cs-fixer, Phase 3) → re-run analysis
   (Phase 4) → report (Phase 5).
 - **Safe auto-fixes:** phpcbf (all PHPCS whitespace/formatting), php-cs-fixer
-  (`@PSR12` + safe rules), rector safe sets (void return types, unused vars, union types
-  on PHP ≥ 8.0). Risky rector rules are proposed only. Vendor/generated/var are never
-  touched.
+  (safe rules). Rector rules are proposed only, never applied. Vendor/generated/var are
+  never touched.
 - **Outputs:** `.docs/quality/{Vendor}_{Module}-quality-{date}.md` + JSON
   `.docs/quality/quality-{scope}-{date}.json` + SARIF (via shared `build-findings.sh`,
   `outputKind=quality`).
@@ -326,8 +328,8 @@ emitters owned by the `context` hub.
   fixes only on request (severity order, re-checked per fix).
 - **Severity:** Critical / High / Medium / Low / Info; every finding carries impact,
   evidence (`file:line`), recommendation, verification.
-- **Outputs:** Markdown (or HTML); JSON
-  `.docs/reviews/{Vendor}_{Module}-review-{date}.md|.json|.sarif`.
+- **Outputs:** always `.docs/reviews/{Vendor}_{Module}-review-{date}.md|.json|.sarif`;
+  `.html` with `--format=html`.
 - **Related:** called by `module-create` / `feature` / `fix` / `upgrade` after every change.
 
 ### test-generate
@@ -441,7 +443,9 @@ chain), `di` (graph for a type), `slow-queries` (pattern-grouped with index hint
 
 - **Invocation:** `/magento2-tools:debug <mode> [--since=…] [--module=…]
   [--format=…] [--save]`. `errors` also takes `--limit` and `--sort=count|newest`.
-- **Outputs:** Markdown in conversation; `.docs/debug/debug-{mode}-{date}.md` with `--save`.
+- **Outputs:** Markdown in conversation; with `--save`
+  `.docs/debug/debug-{mode}-{date}.md`, or with `--module`
+  `.docs/debug/{Vendor}_{Module}-debug-{mode}-{date}.md`.
 - **Related:** routes follow-ups to `fix` / `perf-audit` / `security`; used
   by `feature` smoke triage.
 
@@ -530,7 +534,7 @@ merge into locale CSVs preserving existing translations byte-for-byte, move remo
 phrases to `<locale>.obsolete.csv`, validate placeholders (`%1`/`%2` parity) and CSV
 well-formedness. Optional machine translation.
 
-- **Invocation:** `[--locales=en_US,de_DE,…] [--machine-translate]
+- **Invocation:** `[--locales=en_US,de_DE,…] [--machine-translate] [--dry-run]
   [--module=<Vendor>_<Module>]`.
 - **Outputs:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Vendor}_{Module}-i18n-{date}.md`.
 
@@ -550,7 +554,7 @@ naming contract. Open Source-compatible; flags Commerce-only features.
 - **Phases:** resolve context → plan (gate) → **test-first** (failing test before form code)
   → generate (form XML + DataProvider + controllers + buttons) → verify (`php -l`,
   `xmllint`, phpcs) → report with `setup:upgrade` command.
-- **Outputs:** `view/adminhtml/ui_component/{entity}_form.xml`, `Model/DataProvider.php`,
+- **Outputs:** `view/adminhtml/ui_component/{entity}_form.xml`, `Model/{Entity}/DataProvider.php`,
   controllers under `Controller/Adminhtml/{Entity}/`, layout XML, `Block/Adminhtml/…`
   button blocks; `.docs/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md`.
 - **Related:** sibling `admin-listing` (the grid); reviewed by
@@ -792,7 +796,8 @@ Scaffolds a Breeze child theme: `theme.xml` with a `Swissup/breeze-*` parent, `r
 - **Invocation:** `/magento2-tools:breeze-theme [--vendor=Acme] [--name=BreezeCustom] [--parent=breeze-evolution]`.
 - **Phases:** context (Breeze gate) → inputs → generate (prefers `bin/magento breeze:theme:create`
   when available) → verify (`xmllint`, `php -l`) → report with activation commands.
-- **Outputs:** a registered theme under `app/design/frontend/{Vendor}/{Theme}/`.
+- **Outputs:** a registered theme under `app/design/frontend/{Vendor}/{Theme}/`;
+  `.docs/breeze-themes/{Vendor}_{Theme}-breeze-theme-{date}.md`.
 
 ### breeze-adapt
 
@@ -805,7 +810,8 @@ modules. Pairs with `breeze-compat` (which finds what needs adapting).
 - **Invocation:** `/magento2-tools:breeze-adapt --module=<Vendor>_<Module>`.
 - **Phases:** context → scope (optionally audit first; choose surfaces) → generate companion module
   → enable (`setup:upgrade`, static deploy) + `?breeze=1&compat=1` test guidance.
-- **Outputs:** `app/code/{Vendor}/{Module}Breeze/` (module.xml, layout, LESS, JS widgets).
+- **Outputs:** `app/code/{Vendor}/{Module}Breeze/` (module.xml, layout, LESS, JS widgets);
+  `.docs/breeze-adapt/{Vendor}_{Module}-breeze-adapt-{date}.md`.
 
 ### breeze-compat
 
