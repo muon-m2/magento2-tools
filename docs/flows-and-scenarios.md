@@ -479,6 +479,7 @@ end of its name, so an earlier one is never replaced:
 ├── remediation/{Vendor}_{Module}-report-{date}.md   # remediate run report
 ├── audits/{Vendor}_{Module}-closure-{date}.*        # audit --compare closure diff
 ├── findings/waivers.yml                            # INPUT: per-fingerprint suppressions
+├── findings/history.jsonl                          # audit: one line per audit, for the trend
 ├── upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.*
 ├── tests/{Vendor}_{Module}-coverage-{date}.md     # test-generate coverage report
 ├── docs-generated/{Vendor}_{Module}-docs-{date}.md # docs run report

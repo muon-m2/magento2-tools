@@ -16,6 +16,8 @@
 #                   documents are left out (latest-reports.sh).
 #                   Either INPUT_DIR or INPUT_JSONS is required.
 #   INPUT_JSONS     Newline- or space-separated explicit list of dimension JSON paths.
+#   EXPECTED_DIMENSIONS  The dimensions chosen for this audit, by skill name, e.g. "review security lint".
+#                   One without a document is recorded in scanner_errors, so the verdict is not PASS.
 #   TARGET_MODULE   e.g. "Acme_Foo" (required).
 #   TARGET_PATH     e.g. "src/app/code/Acme/Foo" (required).
 #   SCOPE           "module" (default) | "site".
@@ -27,6 +29,8 @@
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-audit-{date}.json (+ .sarif; site scope: audit-site-...).
 #   Never replaces an earlier report: the next one of the day gets "-2". The path is printed on stderr.
 #   Echoes the consolidated JSON to stdout.
+#   Adds one line to {DOCS_ROOT}/findings/history.jsonl (findings-history.sh), not when only OUTPUT_DIR is
+#   given. A failed history write is a warning and does not change the exit code.
 #
 # Exits: 0 ok; 2 usage or environment error; 3 no dimension document found; 4 the merge step failed
 #        or the document could not be written; 5 the document was written without the verdict, the
@@ -43,6 +47,8 @@ m2_require TARGET_MODULE
 m2_require TARGET_PATH
 
 SCOPE="${SCOPE:-module}"
+HISTORY=1
+if [ -n "${OUTPUT_DIR:-}" ] && [ -z "${DOCS_ROOT:-}" ]; then HISTORY=0; fi
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/audits}"
 SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
@@ -86,8 +92,11 @@ META_FILE="${TMP_DIR}/audit-meta.json"
 FINDINGS_FILE="$FINDINGS_FILE" \
 SCANNER_ERRORS_FILE="$SCANNER_ERRORS_FILE" \
 META_FILE="$META_FILE" \
-python3 -I - "${INPUTS[@]}" <<'PY'
+python3 -I -B - "${SCRIPT_DIR}/lib" "${EXPECTED_DIMENSIONS:-}" "${INPUTS[@]}" <<'PY'
 import json, os, sys
+
+sys.path.insert(0, sys.argv[1])
+from closure import scanner_failed
 
 SEV_RANK = {'critical': 4, 'high': 3, 'medium': 2, 'low': 1, 'info': 0}
 SEV_WEIGHT = {'critical': 25, 'high': 15, 'medium': 5, 'low': 1, 'info': 0}
@@ -99,19 +108,12 @@ def load(path):
     except Exception:
         return None
 
-def scanner_failed(errors):
-    """True when a scanner failed. A tool that is not there (SKIP) is listed, but it is no failure."""
-    return any(isinstance(e, dict) and e.get('scanner') != 'emit-sarif'
-               and any(line.strip() and not line.startswith(('INFO:', 'SKIP:')) for line in str(e.get('stderr') or '?').splitlines())
-               for e in errors)
-
-
 merged = {}          # dedup key -> finding
 scanner_errors = []
 coverage = []
 no_ev = 0            # counter guaranteeing unique keys for evidence-less findings
 
-for path in sys.argv[1:]:
+for path in sys.argv[3:]:
     doc = load(path)
     if not isinstance(doc, dict):
         scanner_errors.append({'scanner': 'consolidate',
@@ -167,6 +169,12 @@ for path in sys.argv[1:]:
 if not coverage:
     sys.exit('FAIL: consolidate: none of the dimension documents could be read')
 
+# A dimension that died leaves no document, so without this its absence would look like a choice.
+for name in sys.argv[2].replace(',', ' ').split():
+    if name not in {c['dimension'] for c in coverage}:
+        scanner_errors.append({'scanner': 'consolidate', 'dimension': name,
+                               'stderr': f'FAIL: the dimension {name} was selected but left no report'})
+
 findings = sorted(merged.values(),
                   key=lambda f: SEV_RANK.get(f.get('severity', 'info'), 0), reverse=True)
 
@@ -209,4 +217,14 @@ export META_FILE
 
 DATE="$DATE" BASENAME_KIND="audit" \
 POST_JSON_HOOK="${SCRIPT_DIR}/audit-verdict.sh" \
-    bash "$EMIT_FINDINGS"
+    bash "$EMIT_FINDINGS" 2> "${TMP_DIR}/emit.err"
+emit_rc=$?
+cat "${TMP_DIR}/emit.err" >&2
+
+# 5: the report exists but has no verdict. The history says so too.
+if [ "$HISTORY" = 1 ] && { [ "$emit_rc" -eq 0 ] || [ "$emit_rc" -eq 5 ]; }; then
+    REPORT="$(sed -n 's/^INFO: .*emit-json: wrote //p' "${TMP_DIR}/emit.err" | tail -1)"
+    DOCS_ROOT="$DOCS_ROOT" bash "${SCRIPT_DIR}/findings-history.sh" add "$REPORT" > /dev/null \
+        || m2_warn "this audit is missing from the findings history; the report itself is complete"
+fi
+exit "$emit_rc"

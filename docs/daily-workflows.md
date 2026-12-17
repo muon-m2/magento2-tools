@@ -192,15 +192,16 @@ credential from the code does not un-leak it, so rotation stays a human action.
 Finally, closure is measured rather than assumed:
 
 ```
-/magento2-tools:audit --compare=.docs/audits/Acme_Checkout-audit-2026-09-16.json Acme_Checkout
+/magento2-tools:audit --compare Acme_Checkout
 ```
 
-Give it the first audit of the cycle. A later one on the same day is a file of its own, ending in `-2`.
+It compares with the last audit of the module. After several audits in one cycle name the first one:
+`--compare=.docs/audits/Acme_Checkout-audit-2026-09-16.json`. A later one on the same day is a file of its own, ending in `-2`.
 
 This re-runs and diffs against the baseline by fingerprint, reporting what **closed**, what
 is **still open**, what was **waived** — and what **regressed**, i.e. a new finding the
 remediation itself introduced. A check that could not run is reported as **skipped**, never
-as clean.
+as clean. Findings of a dimension that ran in only one of the two audits are listed as **not comparable**.
 
 **Artifacts:** `.docs/remediation/{Vendor}_{Module}-plan-{date}.{md,json,sarif}` (triage),
 a run report alongside it (remediate), and
@@ -428,7 +429,8 @@ consolidation and artifacts. Skipped dimensions are named in the report — an u
 dimension never reads as "clean".
 
 Output: `.docs/audits/{Vendor}_{Module}-audit-{date}.md|.json|.sarif`; each dimension's
-own artifacts stay under their usual category dirs. Reach for a single dimension's skill
+own artifacts stay under their usual category dirs. The report also shows how the last five audits of the module
+compare, from `.docs/findings/history.jsonl`. Reach for a single dimension's skill
 directly when you only want that one — the recipes below.
 
 **Security audit** — site-wide:
