@@ -57,7 +57,7 @@ _m2_invalid() { # <kind> <file> <message>
 _m2_php_invalid() { _m2_invalid PHP "$@"; }
 
 m2_verify_files() {
-    local label="$1" entity="${2:-}" bad=0 n_xml=0 n_php=0 file out
+    local label="$1" entity="${2:-}" bad=0 n_xml=0 n_php=0 good="" file out
     local xml=() php=()
     while IFS= read -r -d '' file; do
         case "$file" in
@@ -73,12 +73,16 @@ m2_verify_files() {
         for file in "${xml[@]}"; do
             if ! out="$(xmllint --noout "$file" 2>&1)"; then _m2_invalid XML "$file" "$out"; bad=1; fi
         done
+        good="XML well-formed"
     fi
     if ! command -v php >/dev/null 2>&1; then
         echo "skip: php not on PATH"
     elif [ "$n_php" -gt 0 ]; then
         m2_lint_php _m2_php_invalid "" "${php[@]}" || bad=1
+        good="${good:+$good and }PHP lints clean"
     fi
-    if [ "$bad" -eq 0 ]; then echo "OK: ${label} XML well-formed and PHP lints clean${entity:+ ($entity)}"; fi
+    if [ "$bad" -eq 0 ] && [ -z "$good" ]; then m2_fail "no tool for the ${label} files, nothing was checked"; return 2; fi
+    # Only what was checked is called good.
+    if [ "$bad" -eq 0 ]; then echo "OK: ${label} ${good}${entity:+ ($entity)}"; fi
     return "$bad"
 }

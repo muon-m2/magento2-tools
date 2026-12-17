@@ -1,6 +1,6 @@
 ---
 name: a11y-audit
-version: 1.2.1
+version: 1.3.0
 description: >-
   Audit a Magento 2 module's or theme's storefront templates for accessibility (WCAG): alt text,
   form labels, ARIA, heading order, keyboard use, color contrast. Static and read-only; pa11y

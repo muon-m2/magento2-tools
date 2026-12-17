@@ -43,4 +43,21 @@ jobs:
           xmllint --version 2>&1 | head -1
 
       - name: Run contract test harness
-        run: bash tests/run-all.sh
+        run: bash tests/run-all.sh --junit="$RUNNER_TEMP/contract-tests.xml"
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-tests
+          path: ${{ runner.temp }}/contract-tests.xml
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Needs no account. The version is fixed, so that a new check of Claude Code does not break an old commit.
+      - name: Validate the plugin as Claude Code reads it
+        run: |
+          npm install --global --no-fund --no-audit @anthropic-ai/claude-code@2.1.350
+          claude plugin validate --strict .

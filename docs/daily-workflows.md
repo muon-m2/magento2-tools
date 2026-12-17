@@ -16,7 +16,7 @@ changes"*, *"deploy these modules to staging"*.
 | Build / change a feature | `feature` | *"Implement a store-pickup-notes feature"* |
 | Resume an interrupted feature | `feature` | *"resume ./.docs/StorePickupNotes"* |
 | Continue an interrupted fix, remediation or upgrade | the same skill | Call it again as before; it finds the run and asks |
-| Review code (full or diff) | `review` | `/magento2-tools:review --diff Acme_Checkout` |
+| Review code (full or diff) | `review` | `/magento2-tools:review --diff --module=Acme_Checkout` |
 | Generate missing tests | `test-generate` | `/magento2-tools:test-generate --types=unit Acme_Checkout` |
 | Deploy modules | `deploy` | `/magento2-tools:deploy --env=staging Acme_Checkout` |
 | Investigate without changing code | `debug` | `/magento2-tools:debug errors --since=1h` |
@@ -132,9 +132,9 @@ unchecked task without re-asking for approvals you already gave. (Without an exp
 After hand-writing changes (or any time):
 
 ```
-/magento2-tools:review --diff Acme_Checkout      # only what changed vs origin/main
-/magento2-tools:review Acme_Checkout             # full review
-Quick review of app/code/Acme/Checkout                           # Tier-1-only fast pass
+/magento2-tools:review --diff --module=Acme_Checkout   # only what changed vs origin/main
+/magento2-tools:review Acme_Checkout                   # full review
+/magento2-tools:review Acme_Checkout --quick           # Tier-1-only fast pass
 ```
 
 - **Diff mode** restricts the review to files changed since a git ref (default
@@ -152,9 +152,9 @@ evidence, a recommendation, and a verification suggestion. Static tools (`phpcs`
 does **not** edit your files unless you explicitly ask for fixes — and then it fixes in
 severity order, re-checking after each fix.
 
-**Artifacts:** Markdown report in conversation; JSON
-(`.docs/reviews/{Vendor}_{Module}-review-{date}.json`) and SARIF siblings on request or
-when invoked from another skill — the SARIF uploads straight into GitHub Code Scanning.
+**Artifacts:** the report in conversation, and always
+`.docs/reviews/{Vendor}_{Module}-review-{date}.{md,json,sarif}` — the SARIF uploads straight into
+GitHub Code Scanning.
 
 ---
 
@@ -296,7 +296,8 @@ tree — no running instance needed. `errors` reads all of `var/log` and
 `var/report`, replaces emails, tokens, ids and addresses in what it prints, and lists what it
 could not read. A person's name inside a sentence cannot be recognised, so check the text before
 you share it. Add `--save` to write the report to
-`.docs/debug/debug-{mode}-{date}.md`.
+`.docs/debug/debug-{mode}-{date}.md`, or with `--module` to
+`.docs/debug/{Vendor}_{Module}-debug-{mode}-{date}.md`.
 
 When findings need action, the skill points you onward: defects →
 `fix`, slow-query patterns → `perf-audit`.

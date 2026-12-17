@@ -48,7 +48,7 @@ for dir in \
     "Setup/Patch/Data" "Setup/Patch/Schema" \
     "Test/Unit" "Test/Integration"; do
     if [[ -d "$module_path/$dir" ]]; then
-        count=$(find "$module_path/$dir" -type f | wc -l)
+        count=$(find "$module_path/$dir" -type f | wc -l | tr -d ' ')
         echo "FOUND $dir ($count files)"
     fi
 done

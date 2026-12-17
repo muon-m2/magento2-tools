@@ -1,6 +1,6 @@
 ---
 name: audit
-version: 1.1.1
+version: 1.2.0
 description: >-
   Full pre-release, release-readiness or "audit everything" pass over a Magento 2 module: runs
   review, security, perf-audit, lint and, where they apply, a11y-audit, marketplace and

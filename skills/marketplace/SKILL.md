@@ -1,6 +1,6 @@
 ---
 name: marketplace
-version: 1.2.1
+version: 2.0.0
 description: >-
   Check a Magento 2 module's readiness for Adobe Marketplace / EQP submission: composer metadata,
   license headers, MFTF tests, version constraints, support docs, packaging. Read-only, scored

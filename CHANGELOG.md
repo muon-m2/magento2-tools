@@ -6,10 +6,11 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.0.0] — 2026-12-17 — One way of working in every skill
 
-First four parts of 3.0.0: shared foundations; one set of flags, approvals and report names in every
-skill; the same work for fewer tokens; and a clear view of what a run did, where it stopped and what is missing.
+All skills now share one set of flags, approvals and report names. They need fewer tokens, show what a run did, can
+continue one that was interrupted, and say what is missing in your setup. Old flags keep working in all of 3.x.
+[MIGRATION.md](MIGRATION.md) lists what to do when you upgrade from 2.4.x.
 
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
@@ -68,13 +69,17 @@ skill; the same work for fewer tokens; and a clear view of what a run did, where
   them regressions.
 - **lint** refuses links that lead into `vendor/`.
 - **Removed:** `probe-tools.sh`. Use `/magento2-tools:doctor`.
+- **Deploy snapshots** are named `deploy-{env}-{timestamp}-snapshot.tar.gz`.
+- **For scripts that read the output:** `log-triage.sh` has no `sample` field any more, and messages on stderr start
+  with their level, such as `INFO: emit-json: wrote`.
 - **Report file names (breaking for scripts that look for them):** every report is now
   `{Vendor}_{Module}-{kind}[-{subject}]-{date}`. Deploy reports are `deploy-{env}-{timestamp}`.
   `docs`, `i18n`, `release`, `upgrade`, `debug` and the generators changed too. Names from `audit`,
   `triage`, `security`, `perf-audit` and the other findings skills did not.
 - **Flags:** one spelling each. The old ones work through all of 3.x:
   `--auto`, `--yes-auto` and `--auto-fix` are `--yes`; `--validate-only` and `--scan-only` are
-  `--dry-run`; triage's `--severity` is `--min-severity`; the word `quick` is `--quick`.
+  `--dry-run`; triage's `--severity` is `--min-severity`; the word `quick` is `--quick`;
+  `--diff <ref>` is `--diff=<ref>`.
 - **Approvals:** every gate shows the same summary and accepts the same replies. Work inside a plan
   you approved in `feature`, or a batch in `remediate`, is not asked about again.
 - **upgrade:** `--yes` covers only known-safe Rector rules. `--auto-fix` skipped the whole approval.
@@ -101,7 +106,8 @@ skill; the same work for fewer tokens; and a clear view of what a run did, where
   skills share are in one file, and a reviewer reads 12 to 20 KB of rules, not 37. Skills reuse the project
   context that is already in the conversation, and show the exact script commands.
 - **One source per template:** `module-create` uses the templates of the specialised skills, and `breeze-theme`
-  two of `frontend`. Move your own copies in `.claude/m2/templates/` to the folder of the skill that owns them.
+  two of `frontend`. Only users of a development version after 2.4.3 can have own copies in
+  `.claude/m2/templates/`: move them to the folder of the skill that owns them.
 - **module-create:** the data provider of a form is `Model/{Entity}/DataProvider.php`. A queue surface also
   generates the message, handler and publisher, and uses the `db` connection unless you have RabbitMQ.
 - **module-create:** the creation check fails on template text that was not filled in, and starts the PHP
@@ -109,6 +115,18 @@ skill; the same work for fewer tokens; and a clear view of what a run did, where
 - **explorer agent:** starts from the wiring lookup, and searches files only when that is incomplete.
 
 ### Fixed
+- **triage** after `audit` routes the findings to the skills that fix them. It listed all of them as "unrouted", so
+  `remediate` had nothing to do.
+- **deploy:** the last step of a plan file that ends without a line break was skipped, and the deploy reported success.
+  A plan without any step, and `--include-vendor` without a `vendor/`, now stop. The step log is always valid JSON.
+- **deploy smoke test** could call an enabled module missing, or a current database outdated, when Magento printed a
+  lot. The same cause made `module-create` call long phpcs and phpstan error output clean.
+- **i18n:** a second sync deleted the translations kept in `<locale>.obsolete.csv`. They stay, and come back when the
+  phrase returns. An extraction that finds nothing no longer empties the locale file.
+- **lint:** the counts before and after the fixes were 0 when phpcs could not run. They are now real, or `null`.
+- **admin-form, admin-listing:** files that could not be checked, because a tool is missing, are no longer called OK.
+- **module-create** stops at an unknown surface name. It used to ignore it.
+- **debug slow-queries:** the header of the server start no longer ends up in a query.
 - **Copyright header:** generators add it only to new files. Adding one file to an existing module also changed its
   other PHP files, and could put your name on files of another company.
 - **Waivers** with an expiry date but no reason or author never expired. An expiry that is no date no longer counts.

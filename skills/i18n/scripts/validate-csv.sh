@@ -63,6 +63,10 @@ with open(path, encoding='utf-8', errors='replace', newline='') as fh:
                            'line': line_no, 'detail': f'expected 2 fields, got {len(row)}'})
             continue
         source, target = row
+        if '\n' in source + target or '\r' in source + target:
+            issues.append({'severity': 'medium', 'type': 'line-break', 'line': line_no,
+                           'detail': 'line break inside a field, usually a missing closing quote'})
+            continue
         if not target:
             empty_translation_count += 1
             continue

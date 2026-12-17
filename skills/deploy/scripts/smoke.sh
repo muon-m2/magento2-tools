@@ -53,7 +53,7 @@ if [ -n "${MAGENTO_CLI:-}" ]; then
     enabled_list="$(eval "$MAGENTO_CLI module:status --enabled" 2>&1)"
     missing=""
     for mod in $MODULES; do
-        printf '%s\n' "$enabled_list" | grep -qx "$mod" || missing="${missing:+$missing }$mod"
+        grep -qx "$mod" <<< "$enabled_list" || missing="${missing:+$missing }$mod"
     done
     if [ -z "$missing" ]; then
         record "module-status" "pass" "all deployed modules listed as enabled"
@@ -61,7 +61,7 @@ if [ -n "${MAGENTO_CLI:-}" ]; then
         record "module-status" "fail" "not in enabled list: $missing"
     fi
 
-    if eval "$MAGENTO_CLI setup:db:status" 2>&1 | grep -qi "up to date"; then
+    if grep -qi "up to date" <<< "$(eval "$MAGENTO_CLI setup:db:status" 2>&1)"; then
         record "db-status" "pass" "schema up to date"
     else
         record "db-status" "fail" "schema not up to date"

@@ -551,7 +551,7 @@ else:
 print("OK")
 PY
 )"
-    if echo "$dep_out" | grep -q '^OK'; then
+    if grep -q '^OK' <<< "$dep_out"; then
         enabled_state_line="$(echo "$dep_out" | grep '^ENABLED-STATE:' | head -1)"
         enabled_state_note="${enabled_state_line#ENABLED-STATE: }"
         record "dependency-graph" "true" "pass" "all sequence targets resolved; no cycles"

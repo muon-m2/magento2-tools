@@ -1,6 +1,6 @@
 ---
 name: admin-form
-version: 1.1.2
+version: 1.2.0
 description: >-
   Generate a Magento 2 admin edit form (adminhtml UI component): form XML, DataProvider, buttons,
   New/Edit/Save/Delete controllers. Use to add an admin form, entity edit page or backend screen,

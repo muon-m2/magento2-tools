@@ -1,6 +1,6 @@
 ---
 name: cli-command
-version: 1.1.2
+version: 1.2.0
 description: >-
   Add a `bin/magento` console command (arguments, options, exit codes) or a cron job (crontab.xml,
   fixed or configurable schedule) to an existing Magento 2 module. Use for 'add a CLI command',

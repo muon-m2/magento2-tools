@@ -30,6 +30,8 @@ one repo. Skills are then invoked namespaced, e.g. `magento2-tools:fix`.
 On folder-trust, Claude Code offers to install the marketplace and enables the plugin —
 zero manual steps for teammates.
 
+**Upgrading from 2.4.x?** Read [MIGRATION.md](MIGRATION.md) first. It takes five minutes.
+
 ## First steps (try it on your project)
 
 New to the toolkit? Open any Magento 2 project in Claude Code and try these — all
@@ -48,10 +50,10 @@ Quick review of the module app/code/<Vendor>/<Module>
 
 Skills are triggered by plain language (*"fix this checkout bug"*, *"scaffold a module
 for order export"*) or invoked explicitly with flags
-(`/magento2-tools:deploy --env=staging Acme_OrderExport`). Code-writing skills
-always stop at an approval gate (blueprint, RCA, deploy plan, release push) before
-changing anything; reports land in your project's `.docs/` folder. The full
-walkthrough lives in [docs/getting-started.md](docs/getting-started.md).
+(`/magento2-tools:deploy --env=staging Acme_OrderExport`). The large workflows stop at
+an approval gate (blueprint, RCA, deploy plan, release push) before they change
+anything, and every skill that changes files takes `--dry-run`. Reports land in your
+project's `.docs/` folder. The full walkthrough lives in [docs/getting-started.md](docs/getting-started.md).
 
 ## Documentation
 
@@ -64,7 +66,8 @@ Developer documentation lives in [`docs/`](docs/README.md):
 | [New project guide](docs/new-project-guide.md) | Bootstrapping a new Magento 2 project with the toolkit, from `CLAUDE.md` to first release |
 | [Flows and scenarios](docs/flows-and-scenarios.md) | Architecture, per-skill phase flows with diagrams, approval-gate map, artifact map, end-to-end scenarios |
 | [Skills reference](docs/skills-reference.md) | Per-skill quick reference: invocation, flags, phases, outputs |
-| [Configuration](docs/configuration.md) | Context resolver, overrides, `CLAUDE.md` hints, CI integration (validate-only deploys, SARIF) |
+| [Configuration](docs/configuration.md) | Context resolver, overrides, `CLAUDE.md` hints, CI integration (dry-run deploys, audit threshold, SARIF) |
+| [Migration](MIGRATION.md) | Upgrading from 2.4.x: what to change, what behaves differently |
 
 ## Skills
 
@@ -233,10 +236,10 @@ gate. They are always namespaced:
 <!-- END GENERATED: commands -->
 
 Every command except `scaffold` is user-invoked only: you type `/magento2-tools:<name>`, and the model
-reaches the underlying skills directly through the Skill tool rather than through a command stub. The seven
-write commands (`deploy`, `bugfix`, `feature`, `release`, `upgrade`, `lint`, `remediate`) keep their
-approval/production gates.
-The `scaffold` dispatcher routes to `module-create` and guides generation to specialist skills.
+reaches the underlying skills directly through the Skill tool rather than through a command stub.
+`deploy`, `bugfix`, `feature`, `release`, `upgrade`, `lint`, `remediate`, `test` and `docs` stop at an approval gate
+before they write. `migrate`, `i18n` and `breeze` write without one: use `--dry-run` to see the changes first.
+The `scaffold` dispatcher picks the generator skill that fits the request, `module-create` by default.
 All arguments/flags are passed straight through to the skill, which is the source of truth for behaviour and gates.
 
 **Subagents or one flow — your choice.** The audit/RCA commands accept `--agents` /
@@ -274,8 +277,8 @@ or commit a per-project `.claude/m2.json`:
 { "php_container": "my-php-container", "magento_root": "src" }
 ```
 
-A configured container that is not running falls through to generic name-pattern
-detection. Changing any override busts the resolver cache automatically.
+A configured container that is not running falls through to detection by name, which takes
+only a container that belongs to this project. Changing any override busts the resolver cache automatically.
 
 ## Layout
 

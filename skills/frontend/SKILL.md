@@ -1,6 +1,6 @@
 ---
 name: frontend
-version: 1.0.6
+version: 1.1.0
 description: >-
   Create Magento 2 frontend code for Luma, Hyva or a custom theme: theme, RequireJS module,
   Knockout or Alpine component, LESS/CSS, email template, static assets. On a Breeze store use

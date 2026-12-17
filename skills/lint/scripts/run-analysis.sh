@@ -168,7 +168,7 @@ export LINT_PY_DIR="$TMP_DIR"
 # to [], and every violation is lost.
 strip_json_preamble() {
     local raw_file="$1" err_file="$2" tool="$3"
-    if [ -s "$raw_file" ] && ! head -c 1 "$raw_file" | grep -q '{'; then
+    if [ -s "$raw_file" ] && [ "$(head -c 1 "$raw_file")" != '{' ]; then
         sed -n '/^{/,$p' "$raw_file" > "${raw_file}.stripped" 2>/dev/null || true
         if [ -s "${raw_file}.stripped" ]; then
             echo "stripped non-JSON preamble from ${tool} stdout" >> "$err_file"

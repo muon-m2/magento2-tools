@@ -4,7 +4,7 @@
 # Usage:
 #   slow-query-parse.sh <slow-log-path>
 #
-# Exits: 0 ok; 2 usage error or log file not found; 3 python3 is not available.
+# Exits: 0 ok; 2 usage error, log file not found, or the file is no MySQL slow query log; 3 python3 is not available.
 
 set -uo pipefail
 
@@ -33,14 +33,21 @@ path = sys.argv[1]
 queries = []  # (query_time, query_text)
 current = []
 qtime = 0.0
+in_entry = False    # the server writes a header of its own when it starts: that is not part of a query
+is_slow_log = any_line = False
 
 with open(path, encoding='utf-8', errors='replace') as fh:
     for line in fh:
+        if line.strip():
+            is_slow_log = is_slow_log or line.startswith('# Query_time') or line.rstrip().endswith('started with:')
+            any_line = True
         if line.startswith('# Query_time'):
+            in_entry = True
+            current = []
             m = re.search(r'Query_time:\s*([0-9.]+)', line)
             if m:
                 qtime = float(m.group(1))
-        elif line.startswith('#'):
+        elif line.startswith('#') or not in_entry:
             continue
         elif line.strip().lower().startswith(('use ', 'set timestamp', '--')):
             continue
@@ -50,8 +57,13 @@ with open(path, encoding='utf-8', errors='replace') as fh:
             queries.append((qtime, text))
             current = []
             qtime = 0.0
+            in_entry = False
         else:
             current.append(line.strip())
+
+if any_line and not is_slow_log:
+    print(f'FAIL: slow-query-parse: not a MySQL slow query log: {path}', file=sys.stderr)
+    sys.exit(2)
 
 
 def signature(q: str) -> str:

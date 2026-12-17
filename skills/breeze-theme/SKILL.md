@@ -1,6 +1,6 @@
 ---
 name: breeze-theme
-version: 1.0.2
+version: 1.1.0
 description: >-
   Create a Swissup Breeze (Breezefront) child theme: theme.xml with a Swissup/breeze-* parent,
   Breeze layout handle, LESS overrides. Use for a new Breeze child or custom theme on a store with

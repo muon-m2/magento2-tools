@@ -1,6 +1,6 @@
 ---
 name: graphql
-version: 1.0.6
+version: 1.1.0
 description: >-
   Add a Magento 2 GraphQL query, mutation, type or batch loader, schema first: schema.graphqls,
   resolvers, auth and store scope, schema migration, tests. For REST use webapi; for a whole new

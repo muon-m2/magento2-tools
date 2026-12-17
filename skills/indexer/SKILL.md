@@ -1,6 +1,6 @@
 ---
 name: indexer
-version: 1.1.2
+version: 1.2.0
 description: >-
   Add a custom Magento 2 indexer with a materialized view (indexer.xml, mview.xml subscriptions,
   batched full and partial reindex) to an existing module. Use for 'add a custom index'. Slow or

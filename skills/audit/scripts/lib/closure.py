@@ -121,7 +121,8 @@ def fingerprint(finding, doc):
     lib = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        '../../../context/scripts/findings-lib.sh')
     producer = next((t.split(':', 1)[1] for t in finding.get('tags') or []
-                     if isinstance(t, str) and t.startswith('producer:')), doc.get('skill', ''))
+                     if isinstance(t, str) and t.startswith('producer:')),
+                    finding.get('dimension') or doc.get('skill', ''))
     ev = (finding.get('evidence') or [{}])[0]
     proc = subprocess.run(
         ['bash', '-c', 'source "$1"; finding_fingerprint "$2" "$3" "$4" "$5" "$6" "$7"', 'closure', lib, producer,

@@ -342,7 +342,9 @@ def producer_of(f, doc_skill):
     for tag in f.get("tags") or []:
         if isinstance(tag, str) and tag.startswith("producer:"):
             return tag.split(":", 1)[1]
-    return doc_skill
+    # A consolidated audit names the skill that found it here. "audit" itself has no routes.
+    dimension = f.get("dimension")
+    return dimension if isinstance(dimension, str) and dimension else doc_skill
 
 
 order = []          # fingerprints, in first-seen order

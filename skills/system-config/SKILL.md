@@ -1,6 +1,6 @@
 ---
 name: system-config
-version: 1.1.3
+version: 1.2.0
 description: >-
   Add store configuration to an existing Magento 2 module: system.xml field, config.xml default,
   ACL, typed config reader. Use for 'add a config field', toggle or API-key setting in Stores >

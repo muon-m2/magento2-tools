@@ -61,6 +61,11 @@ rm -rf "$STORE/vendor"
 diff -r "$WORK/vendor.before" "$STORE/vendor" || fail "vendor/ is not complete after the restore"
 tar -tzf "$archive" | grep -qE '^var/cache/.' && fail "the archive holds the store's var/cache"
 
+# Without a vendor/ the archive would lack what the user asked for, and nobody would know before the rollback.
+rm -rf "$STORE/vendor"
+(cd "$STORE" && bash "$SNAPSHOT" "$WORK/out-none" --include-vendor) >/dev/null 2>"$WORK/err" && fail "--include-vendor without vendor/ exits 0"
+grep -q 'no vendor/' "$WORK/err" || fail "a missing vendor/ is not named: $(cat "$WORK/err")"
+
 # --include-db, with stubs: a failed dump reports the tool's own message, and a good one restores.
 if command -v php >/dev/null 2>&1; then
     cat > "$STORE/app/etc/env.php" <<'PHP'

@@ -1,6 +1,6 @@
 ---
 name: message-queue
-version: 1.1.3
+version: 1.2.0
 description: >-
   Add an async message queue to an existing Magento 2 module: topic, queue XML, typed message,
   publisher, idempotent consumer. Use for 'process X asynchronously', 'add a queue consumer'.

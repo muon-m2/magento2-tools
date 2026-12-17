@@ -14,6 +14,7 @@ deployment, auditing, upgrading, and releasing.
 | Looking for how a skill works internally (phases, gates, artifacts) | [Flows and scenarios](flows-and-scenarios.md) |
 | Looking up a flag, phase list, or output path | [Skills reference](skills-reference.md) |
 | Setting up overrides, `CLAUDE.md` hints, or CI integration | [Configuration](configuration.md) |
+| Upgrading from 2.4.x | [Migration guide](../MIGRATION.md) |
 
 ## The documents
 
@@ -34,9 +35,9 @@ deployment, auditing, upgrading, and releasing.
   invocation, flags, phases, outputs, related skills.
 - **[Configuration](configuration.md)** — the context resolver and its cache,
   environment variables (`M2_PHP_CONTAINER`, `M2_MAGENTO_ROOT`, `M2_CACHE_TTL`, …),
-  `.claude/m2.json`, `CLAUDE.md` hints the skills honor, execution modes
+  `.claude/m2.json`, house rules in `.claude/m2/`, `doctor`, `CLAUDE.md` hints the skills honor, execution modes
   (`--agents` / `--inline`, `execution_mode`), the `--docs-root` output root, and CI
-  integration (validate-only deploys, JSON/SARIF findings).
+  integration (dry-run deploys, audit threshold, JSON/SARIF findings).
 
 ## Contributing to the toolkit itself
 
