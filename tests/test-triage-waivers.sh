@@ -130,5 +130,31 @@ export WAIVERS_FILE=own.yml
 waived_by f3 "WAIVERS_FILE set"
 unset WAIVERS_FILE
 
+# A waiver with fields left out keeps its own values, and an expiry that is no date does not last forever.
+cat > "$work/gaps.yml" <<'YAML'
+waivers:
+  - fingerprint: "only-date"
+    verdict: accepted-risk
+    expires: 2020-01-01
+  - fingerprint: "no-reason"
+    verdict: accepted-risk
+    author: a
+    expires: 2020-01-01
+  - fingerprint: "words"
+    verdict: accepted-risk
+    reason: "r"
+    expires: next month
+  - fingerprint: "later"
+    verdict: accepted-risk
+    expires: 2099-01-01 # after the migration
+  - fingerprint: "open-end"
+    verdict: accepted-risk
+YAML
+gaps="$(bash -c 'source "$1"; waivers_load "$2"
+    for fp in only-date no-reason words later open-end; do waivers_status "$fp" 2026-09-16; done
+    echo "${WAIVER_AUTHOR[no-reason]}|${WAIVER_REASON[no-reason]}"' _ "$LIB" "$work/gaps.yml" 2>"$work/gaps.err" | tr '\n' ' ')"
+[ "$gaps" = "expired expired expired active active a| " ] || { echo "FAIL: waivers with missing fields: got '$gaps'"; FAIL=1; }
+grep -q 'words' "$work/gaps.err" || { echo "FAIL: an expiry that is no date is not named"; FAIL=1; }
+
 if [ "$FAIL" -eq 0 ]; then echo "PASS: waiver suppression, expiry, staleness, the ignore warning and the fallback file"; fi
 exit "$FAIL"
