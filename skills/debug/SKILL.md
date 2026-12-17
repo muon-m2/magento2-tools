@@ -2,8 +2,8 @@
 name: debug
 version: 1.3.1
 description: >-
-  Inspect a Magento 2 store without changing code: read logs, trace plugins or observers of an
-  event, walk the DI graph, find slow queries, snapshot indexer/queue/cron state, set up Xdebug.
+  Inspect a Magento 2 store without changing code: rank its errors by module, read logs, trace plugins
+  or observers, walk the DI graph, find slow queries, snapshot indexer/queue/cron state, set up Xdebug.
   To repair a bug use fix; for ranked performance findings use perf-audit.
 ---
 
@@ -18,7 +18,10 @@ and easy to misread.
   remediation, redirect to `fix` or `perf-audit`.
 - **Mode-driven.** Each invocation picks one mode based on the user's request.
 - **Static-first where possible.** `trace` and `di` modes work entirely off the source
-  tree; runtime modes (`logs`, `slow-queries`, `snapshot`) need filesystem/CLI access.
+  tree; runtime modes (`errors`, `logs`, `slow-queries`, `snapshot`) need filesystem/CLI access.
+- **Log text is customer data.** Print and save only what `errors.sh` and `log-triage.sh` print: they replace emails,
+  tokens, ids and addresses. Do not open a log with Read, `cat` or `grep` to show an entry. The scripts cannot recognise
+  a person's name inside a sentence: leave one out of your answer.
 - **De-dupe noisy output.** Log triage groups by error signature; slow-query analysis
   groups by query pattern. Don't dump raw output into the conversation.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
@@ -41,18 +44,39 @@ Print the diagnostic report as Markdown. With `--save`, also write it to the fil
 
 ## Modes
 
+### `errors`
+
+```
+/debug errors --since=24h --module=Acme_Shop
+```
+
+Which errors does the store have, and whose code are they in? The first mode to use for "something is broken". Reads all
+of `var/log` (also rotated and `.gz`) and `var/report`.
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/errors.sh [--since=24h] [--module=Vendor_Module] [--limit=10] [--sort=count|newest] [--format=json]
+```
+
+It prints one block per group: count, exception and masked message, module with class and `file:line`, times, log files,
+and the next step. Show the groups as printed. `--limit=0` shows all.
+
+- **Exit code 1:** something was not read. Repeat the `NOT READ` lines. "nothing to read" is not "no errors": ask where
+  the logs are, for example in a container, and pass `--root=<dir>`.
+- **"file is not in this tree":** the entry is older than the code, or comes from another installation. Say so.
+- **The next step is a suggestion.** Do not start `fix` or `perf-audit` without being asked.
+
 ### `logs`
 
 ```
 /debug logs --since=1h --pattern="checkout"
 ```
 
-Inspects Magento logs. Reads `var/log/system.log`, `var/log/exception.log`,
-`var/log/debug.log`, or a custom path. Groups by error signature, surfaces the top 20
-distinct entries with first/last seen + count + sample.
+Searches one log file: any level, any text log, with a pattern. Use it when you know the file or the word to look for,
+or when `errors` says that a file is not in the format of a Magento log.
 
-`bash ${CLAUDE_SKILL_DIR}/scripts/log-triage.sh <log-file> [<pattern>]` prints the groups. Read `references/log-locations.md`
-when the symptom is not in the default logs.
+`bash ${CLAUDE_SKILL_DIR}/scripts/log-triage.sh <log-file> [<pattern>] [--since=<ISO date>]` prints the 20 most frequent
+entries with count, first and last time. `not_read` says what was left out. Read `references/log-locations.md` when the
+symptom is not in the default logs.
 
 ### `trace`
 
@@ -158,7 +182,9 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 Common flags:
 
-- `--since=<duration>` — `1h`, `24h`, `7d`
+- `--since=<duration>` — `1h`, `24h`, `7d`. `errors` also takes a date
+- `--sort=count|newest`, `--limit=<n>` — `errors` only
+- `--pattern=<text>` — `logs` only
 - `--module=<Vendor>_<Module>` — constrain scope
 - `--format=markdown|json` — what to print
 - `--save` — also write the report to the file named in Outputs
@@ -184,14 +210,16 @@ Common flags:
 
 ## Scripts
 
-- `${CLAUDE_SKILL_DIR}/scripts/log-triage.sh` — group log entries by signature.
+- `${CLAUDE_SKILL_DIR}/scripts/errors.sh` — errors of all logs and report files, by module.
+- `${CLAUDE_SKILL_DIR}/scripts/log-triage.sh` — group the entries of one log file.
 - `${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh` — MySQL slow-log parser.
 - `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — system snapshot for the `snapshot` mode.
 - `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh` — answers `trace` and `di` from the wiring index.
 
 ## Acceptance Criteria
 
-- Each mode runs without writing to source code. `trace` and `di` write only `.claude/.cache/wiring.json`.
+- Each mode runs without writing to source code. `trace` and `di` write only `.claude/.cache/wiring.json`,
+  `errors` writes nothing without `--save`.
 - Files that could not be read are named in the answer.
 - Failure to read a log file degrades gracefully (reports "log not readable" rather than
   crashing).

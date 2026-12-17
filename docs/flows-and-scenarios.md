@@ -537,8 +537,8 @@ tests under each module's `Test/` tree, translations under each module's `i18n/`
 
 > *"Since yesterday's deploy, some checkouts fail with a 500."*
 
-1. Triage read-only: `/magento2-tools:debug logs --since=24h
-   --pattern=checkout` groups the exceptions; `trace --method='…\QuoteManagement::placeOrder'`
+1. Triage read-only: `/magento2-tools:debug errors --since=24h
+   --module=Acme_GiftWrap` groups the exceptions and names file and line; `trace --method='…\QuoteManagement::placeOrder'`
    shows which plugin intercepts it.
 2. `fix "checkout 500 — TypeError in Acme_GiftWrap plugin"` collects,
    reproduces (REST recipe), writes the RCA pointing at yesterday's commit. **You
