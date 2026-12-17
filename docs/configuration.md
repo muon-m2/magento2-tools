@@ -349,8 +349,9 @@ DOCS_ROOT="$OUT" bash <plugin>/skills/audit/scripts/check-threshold.sh --fail-on
 
 It exits 0 when there is nothing at that severity or above, 1 for findings, 2 for a wrong call or a missing report, and 3 when
 a scanner failed or a dimension has no result. Let every code except 0 fail the job. A check whose tool is not installed is
-printed as `NOT CHECKED` and does not fail it. `--new-only` counts only what the last audit, or `--baseline=<audit.json>`, did
-not have. The complete example and its limits:
+printed as `NOT CHECKED` and does not fail it. The output names the report it judged
+and its date. `--baseline=<audit.json>` leaves out the findings that an accepted earlier report has, and lists them; without it
+nothing is compared. The complete example and its limits:
 [`findings-history.md`](../skills/audit/references/findings-history.md#in-ci).
 
 ### Severity scale (shared by all finding-producing skills)

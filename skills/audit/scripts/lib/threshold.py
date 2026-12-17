@@ -1,5 +1,6 @@
 """threshold.py — does a saved findings document stay below a severity? Started by check-threshold.sh."""
 import collections
+import glob
 import os
 import sys
 
@@ -50,7 +51,7 @@ def gaps(doc, required):
     return unknown, left_out
 
 
-def only_new(doc, base):
+def beyond(doc, base):
     """The findings that the baseline does not have, or has with a lower severity."""
     known = collections.defaultdict(list)
     for f in base.get('findings') or []:
@@ -66,46 +67,104 @@ def only_new(doc, base):
     return result
 
 
-def main(argv):
-    path, level, new_only, baseline, required, root = argv
+def newest_in(directory):
+    """(path of the newest audit, files that could be a newer one but cannot be read)"""
+    audits, broken = [], []
+    for path in sorted(glob.glob(os.path.join(glob.escape(directory), '*.json'))):
+        try:
+            doc = closure.load(path)
+            if not doc.get('outputKind'):
+                raise closure.Unsupported(f'{path} does not say what it is')
+            if doc['outputKind'] != 'audit':
+                continue
+            if not doc.get('runAt'):
+                raise closure.Unsupported(f'{path} has no date')
+        except closure.Unsupported as exc:
+            broken.append(clean(exc, 400))
+            continue
+        audits.append((history.age(doc, path), path, closure.target_of(doc)))
+    if broken:
+        return None, broken
+    if not audits:
+        raise Usage(f'no audit report in {directory}')
+    if len({target for _age, _path, target in audits}) > 1:
+        raise Usage(f'{directory} holds audits of several targets, name one file')
+    return max(audits)[1], []
+
+
+class Usage(Exception):
+    """The call is wrong: exit 2."""
+
+
+def named(path, doc):
+    return f'{clean(path, 400)}, run {clean(doc.get("runAt") or "date unknown", 40)}'
+
+
+def describe(f):
+    ev = (f.get('evidence') or [{}])[0]
+    return f'{f.get("severity")}: {f.get("title")} ({ev.get("file")}:{ev.get("line")})'
+
+
+def listing(prefix, findings):
+    lines = [clean(f'- {prefix}{describe(f)}', 300) for f in sorted(findings, key=rank, reverse=True)[:SHOWN]]
+    if len(findings) > SHOWN:
+        lines.append(f'- and {len(findings) - SHOWN} more')
+    return lines
+
+
+def unknown_report(report, reasons):
+    print(f'AUDIT GATE: UNKNOWN (exit 3): {reasons[0]}')
+    print(f'REPORT: {report}')
+    for reason in reasons[1:]:
+        print(f'FAILED CHECK: {reason}')
+    return 3
+
+
+def judge(path, level, baseline, required):
+    if os.path.isdir(path):
+        directory = path
+        path, broken = newest_in(directory)
+        if broken:
+            return unknown_report(f'none in {clean(directory, 400)}, run date unknown: a file that cannot be read may be '
+                                  'the newest', broken)
+    report = f'{clean(path, 400)}, run date unknown'
     try:
         doc = closure.load(path)
+        report = named(path, doc)
         if not isinstance(doc.get('findings'), list) or not all(isinstance(f, dict) for f in doc['findings']):
             raise closure.Unsupported(f'{path} has no list of findings')
+        return verdict(path, doc, report, level, baseline, required)
     except closure.Unsupported as exc:
-        print(f'AUDIT GATE: UNKNOWN (exit 3): {clean(exc, 400)}')
-        return 3
+        return unknown_report(report, [clean(exc, 400)])
+    except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError) as exc:
+        # A crash would exit 1, which means "findings".
+        return unknown_report(report, [f'the report is malformed: {clean(repr(exc))}'])
 
+
+def verdict(path, doc, report, level, baseline, required):
     if required == 'default':
         required = ALWAYS if doc.get('skill') == 'audit' else ''
     unknown, left_out = gaps(doc, [d for d in required.split(',') if d])
 
-    notes, candidates, kind = [], doc['findings'], ''
-    if new_only == '1':
-        kind = 'new '
-        if not baseline:
-            found = history.last(root, *closure.target_of(doc), path)
-            baseline = found[0] if found else ''
-        if baseline:
-            try:
-                base = closure.load(baseline)
-            except closure.Unsupported as exc:
-                print(f'AUDIT GATE: UNKNOWN (exit 3): baseline: {clean(exc, 400)}')
-                return 3
-            if closure.target_of(base) != closure.target_of(doc):
-                print(f'FAIL: check-threshold: the baseline {baseline} is about another target', file=sys.stderr)
-                return 2
-            notes.append(f'Compared with {clean(baseline, 300)}')
-            notes += [f'Not comparable: {n}' for n in closure.describe(closure.compare(base, doc)['comparison'])]
-            candidates = only_new(doc, base)
-        else:
-            notes.append('No earlier audit found, so every finding counts as new')
-
     waived = closure.waived_from_env()
-    matching = [f for f in candidates if rank(f) >= RANK[level]]
+    matching = [f for f in doc['findings'] if rank(f) >= RANK[level]]
     counted = [f for f in matching if not (waived and closure.fingerprint(f, doc) in waived)]
+    notes, known, kind, about = [], [], '', [f'REPORT: {report}']
     if len(counted) < len(matching):
         notes.append(f'{len(matching) - len(counted)} finding(s) not counted: waived in the waivers file')
+
+    if baseline:
+        base = closure.load(baseline)
+        if closure.target_of(base) != closure.target_of(doc):
+            raise Usage(f'the baseline {baseline} is about another target')
+        if os.path.samefile(baseline, path) or (base.get('runAt') and base.get('runAt') == doc.get('runAt')):
+            raise Usage(f'the baseline {baseline} is the report itself, so nothing could ever count')
+        about.append(f'BASELINE: {named(baseline, base)}')
+        notes += [f'Not comparable: {n}' for n in closure.describe(closure.compare(base, doc)['comparison'])]
+        new = {id(f) for f in beyond(doc, base)}
+        known = [f for f in counted if id(f) not in new]
+        counted = [f for f in counted if id(f) in new]
+        kind = ' that the baseline does not have'
 
     if counted:
         result, code = 'FAIL', 1
@@ -113,15 +172,12 @@ def main(argv):
         result, code = 'UNKNOWN', 3
     else:
         result, code = 'PASS', 0
-    reason = f'{len(counted)} {kind}finding(s) at {level} or above'
+    reason = f'{len(counted)} finding(s) at {level} or above{kind}'
     if unknown:
         reason += f', and {len(unknown)} check(s) failed or gave no result'
-    lines = [f'AUDIT GATE: {result} (exit {code}): {reason}']
-    for f in sorted(counted, key=rank, reverse=True)[:SHOWN]:
-        ev = (f.get('evidence') or [{}])[0]
-        lines.append(clean(f'- {f.get("severity")}: {f.get("title")} ({ev.get("file")}:{ev.get("line")})', 300))
-    if len(counted) > SHOWN:
-        lines.append(f'- and {len(counted) - SHOWN} more')
+    lines = [f'AUDIT GATE: {result} (exit {code}): {reason}', *about, *listing('', counted)]
+    if known:
+        lines += [f'IN THE BASELINE, not counted: {len(known)} finding(s) at {level} or above', *listing('known: ', known)]
     for prefix, items in (('FAILED CHECK', unknown), ('NOT CHECKED', left_out), ('NOTE', notes)):
         lines += [f'{prefix}: {item}' for item in items]
     # Printed at the end, so that a malformed finding cannot leave half an answer.
@@ -131,8 +187,7 @@ def main(argv):
 
 if __name__ == '__main__':
     try:
-        sys.exit(main(sys.argv[1:]))
-    except (AttributeError, IndexError, KeyError, OSError, TypeError, ValueError) as exc:
-        # A crash would exit 1, which means "findings".
-        print(f'AUDIT GATE: UNKNOWN (exit 3): the report is malformed: {clean(repr(exc))}')
-        sys.exit(3)
+        sys.exit(judge(*sys.argv[1:]))
+    except Usage as exc:
+        print(f'FAIL: check-threshold: {clean(exc, 400)}', file=sys.stderr)
+        sys.exit(2)

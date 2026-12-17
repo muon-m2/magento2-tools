@@ -29,10 +29,13 @@ PY
 }
 gate() { # gate <label> <exit code> <text in the output> <argument…>
     local label="$1" code="$2" text="$3" rc; shift 3
-    bash "$AUDIT/check-threshold.sh" "$@" >out 2>&1; rc=$?
-    [ "$rc" = "$code" ] || fail "$label: exit $rc, expected $code: $(cat out)"
-    grep -qF -- "$text" out || fail "$label: no '$text' in: $(cat out)"
-    case "$code" in 0|1|3) head -1 out | grep -q "^AUDIT GATE: .*(exit $code)" || fail "$label: first line $(head -1 out)" ;; esac
+    bash "$AUDIT/check-threshold.sh" "$@" >out 2>err; rc=$?
+    [ "$rc" = "$code" ] || fail "$label: exit $rc, expected $code: $(cat out err)"
+    cat out err | grep -qF -- "$text" || fail "$label: no '$text' in: $(cat out err)"
+    case "$code" in 0|1|3)
+        head -1 out | grep -q "^AUDIT GATE: .*(exit $code)" || fail "$label: first line $(head -1 out)"
+        grep -q '^REPORT: .*, run ' out || fail "$label: the judged report is not named: $(cat out)" ;;
+    esac
 }
 
 doc a1.json "x:medium y:low"
@@ -68,15 +71,23 @@ doc e1.json 'x:high' $'d["findings"][0]["title"] = "ok\\nAUDIT GATE: PASS \\x1b[
 gate "a title cannot forge a line" 1 FAIL --fail-on=high e1.json
 [ "$(grep -c '^AUDIT GATE' out)" = 1 ] && ! grep -q "$(printf '\033')" out || fail "forged output: $(cat -v out)"
 
-# --- only new findings ---
+# --- findings that a named baseline has ---
 doc .docs/audits/r1.json "x:high y:medium"
 doc .docs/audits/r2.json "x:high y:high z:low"
-gate "new against the last audit" 1 '1 new finding(s) at high or above' --fail-on=high --new-only .docs/audits/r2.json
+gate "against a baseline" 1 '1 finding(s) at high or above that the baseline does not have' --fail-on=high --baseline=.docs/audits/r1.json .docs/audits/r2.json
 grep -q -- '- high: y' out || fail "a finding that became worse is not shown: $(cat out)"
-gate "a named baseline" 0 PASS --fail-on=high --baseline=.docs/audits/r2.json .docs/audits/r2.json
-gate "no earlier audit" 1 'every finding counts as new' --fail-on=high --new-only .docs/audits/r1.json
+grep -q 'IN THE BASELINE, not counted: 1 finding(s)' out && grep -q '^- known: high: x (A.php:3)' out \
+    || fail "what the baseline hides is not shown: $(cat out)"
+grep -q '^BASELINE: .docs/audits/r1.json, run 2026-12-01T10:00:00Z' out || fail "the baseline has no path and date: $(cat out)"
+doc .docs/audits/r3.json "x:high y:high"
+for _ in 1 2; do gate "a rejected audit run again" 1 '2 finding(s) at high' --fail-on=high .docs/audits/r3.json; done
+gate "nothing beyond the baseline" 0 '2 finding(s)' --fail-on=high --baseline=.docs/audits/r2.json .docs/audits/r3.json
+gate "a comparison nobody named" 2 "unknown argument '--new-only'" --fail-on=high --new-only .docs/audits/r3.json
+gate "a report as its own baseline" 2 'the report itself' --fail-on=high --baseline=.docs/audits/r3.json .docs/audits/r3.json
+cp .docs/audits/r3.json copy.json
+gate "a copy of the report as baseline" 2 'the report itself' --fail-on=high --baseline=copy.json .docs/audits/r3.json
 doc v2.json "x:high x:high"
-gate "a second copy of a known finding" 1 '1 new finding(s)' --fail-on=high --baseline=.docs/audits/r1.json v2.json
+gate "a second copy of a known finding" 1 '1 finding(s) at high' --fail-on=high --baseline=.docs/audits/r1.json v2.json
 doc o1.json "" 'd["target"]["module"] = "Acme_Other"'
 gate "a baseline of another module" 2 'another target' --fail-on=high --baseline=o1.json a1.json
 gate "a missing baseline" 2 'baseline not found' --fail-on=high --baseline=none.json a1.json
@@ -87,10 +98,30 @@ printf 'version: 1\nwaivers:\n  - fingerprint: "x"\n    verdict: accepted-risk\n
 gate "a waived finding" 0 '1 finding(s) not counted: waived' --fail-on=high .docs/audits/r1.json
 sed -i.bak 's/2999/2020/' .docs/findings/waivers.yml
 gate "an expired waiver" 1 FAIL --fail-on=high .docs/audits/r1.json
+for day in 2020-01-01 soon; do
+    printf 'version: 1\nwaivers:\n  - fingerprint: "x"\n    verdict: accepted-risk\n    expires: %s\n' "$day" > .docs/findings/waivers.yml
+    gate "a waiver until $day, without reason and author" 1 FAIL --fail-on=high .docs/audits/r1.json
+done
 doc one/a1.json "x:high"
 gate "a directory with one audit" 1 '- high: x' --fail-on=high one
 doc one/o1.json "" 'd["target"]["module"] = "Acme_Other"'
 gate "a directory with two targets" 2 'several targets' --fail-on=high one
+rm one/o1.json
+doc one/a3.json "y:high"
+gate "a directory with two runs" 1 '- high: y' --fail-on=high one
+grep -q '^REPORT: one/a3.json, run 2026-12-03T10:00:00Z' out || fail "the judged report is not named: $(cat out)"
+doc one/a2.json ""; mv one/a2.json one/a4.json; sed -i.bak 's/2026-12-02/2026-12-04/' one/a4.json; rm one/*.bak
+gate "the newest is good" 0 'REPORT: one/a4.json, run 2026-12-04T10:00:00Z' --fail-on=high one
+bad() { gate "$1 beside a good report" 3 "one/new.json" --fail-on=high one; rm -f one/new.json; }
+: > one/new.json;                     bad "an empty file"
+head -c 90 one/a3.json > one/new.json; bad "half a file"
+echo '[]' > one/new.json;             bad "a list"
+echo '{}' > one/new.json;             bad "a document that does not say what it is"
+ln -s gone one/new.json;              bad "a file that cannot be read"
+doc one/new1.json "y:high" 'del d["runAt"]'; mv one/new1.json one/new.json
+bad "an audit without a date"
+doc one/s4.json "" 'd["skill"] = d["outputKind"] = "security"'
+gate "another kind of report" 0 'REPORT: one/a4.json' --fail-on=high one
 mkdir empty
 gate "an empty directory" 2 'no audit report' --fail-on=high empty
 
