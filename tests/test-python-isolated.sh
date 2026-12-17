@@ -15,14 +15,14 @@ bad="$(grep -rnE '\bpython3 +(-|<|"\$|\$|[a-z_./]+\.py)' skills hooks scripts co
     | grep -vE '^[^:]+\.sh:[0-9]+:[[:space:]]*#' | grep -vE '\bpython3 +-I\b')"
 [ -z "$bad" ] || { echo "FAIL: python3 without -I:"; printf '%s\n' "$bad" | cut -c1-150; FAIL=1; }
 
-# And the behaviour, on both hooks (they run unasked) and one script.
+# And the behaviour, on the hooks (they run unasked) and one script.
 mkdir -p "$WORK/p/app/etc" "$WORK/p/app/code"; touch "$WORK/p/app/etc/di.xml" "$WORK/p/composer.json"
 for m in json os re sys hashlib; do
     printf 'open("%s/ran-%s", "w").close()\n' "$WORK" "$m" > "$WORK/p/$m.py"
 done
 printf '{"type":"user"}\n' > "$WORK/t.jsonl"; echo '[]' > "$WORK/f.json"
 cd "$WORK/p" || exit 1
-for h in guard-docs-path context-budget; do
+for h in guard-docs-path context-budget run-tracker; do
     printf '{"tool_name":"Write","tool_input":{"file_path":"%s/p/app/code/.docs/a.md"},"prompt":"/magento2-tools:fix x","transcript_path":"%s/t.jsonl","cwd":"%s/p"}' \
         "$WORK" "$WORK" "$WORK" | CLAUDE_PLUGIN_ROOT="$ROOT" CLAUDE_PROJECT_DIR="$WORK/p" \
         bash "$ROOT/hooks/$h.sh" >/dev/null 2>&1

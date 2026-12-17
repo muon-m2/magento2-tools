@@ -1,5 +1,5 @@
 {
-  "description": "magento2-tools: block Write/Edit of .docs/ artifacts outside the project-root .docs/ directory (context artifact-location rule); warn (never block) when a magento2-tools entry point starts in a conversation above the context budget.",
+  "description": "magento2-tools: block Write/Edit of .docs/ artifacts outside the project-root .docs/ directory (context artifact-location rule); warn (never block) when a magento2-tools entry point starts in a conversation above the context budget; record subagent dispatches in an open run's manifest and point back to its skill after a compaction.",
   "hooks": {
     "PreToolUse": [
       {
@@ -30,6 +30,30 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/context-budget.sh\"",
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run-tracker.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/run-tracker.sh\"",
+            "timeout": 5
           }
         ]
       }
