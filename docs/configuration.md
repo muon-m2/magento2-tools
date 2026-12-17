@@ -194,6 +194,21 @@ conversation when a magento2-tools entry point starts:
 It never blocks a prompt, and it stays silent when it cannot measure (no transcript, an
 unrecognised format, a compaction it cannot size). Set `MAGENTO2_TOOLS_CTX_WARN=0` to turn it off.
 
+## Run-tracker hook
+
+A skill that keeps a run manifest (`.docs/runs/{run id}.json`) gets two things from
+`hooks/run-tracker.sh`, with nothing to set up:
+
+- **Subagents are recorded.** Each subagent started from the conversation is added to the manifest
+  of the open run: its type, the model it really ran on, and its short description. Never the
+  prompt or the answer. While a run is open this includes subagents you start for other work.
+- **A compaction does not lose the run.** After Claude Code compacts the conversation, the model is
+  told which run is open, its last recorded phase and approvals, and which skill file to read
+  again. The note approves nothing: a gate that was not approved is still asked.
+
+Only runs that this conversation started or continued count. Without one, or when anything cannot
+be read, the hook does nothing and prints nothing. It never blocks.
+
 ## Output conventions
 
 Durable skill outputs go to `.docs/` in your project (full map in

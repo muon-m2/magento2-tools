@@ -284,7 +284,7 @@ detection. Changing any override busts the resolver cache automatically.
 skills/              # 36 skills (auto-discovered by Claude Code)
 commands/            # 21 /magento2-tools:<verb> shortcut commands (auto-discovered)
 agents/              # first-party read-only subagents: reviewer (per-dimension review) + explorer (code comprehension/tracing)
-hooks/               # .docs/ path guard (PreToolUse) + warn-only context-budget hook (UserPromptSubmit / Skill)
+hooks/               # .docs/ path guard (PreToolUse) + warn-only context-budget hook (UserPromptSubmit / Skill) + run tracker (Agent / after compaction)
 tests/               # contract test harness
 scripts/             # release-notes helper (used by .github/workflows/release.yml) + token-report.py (where a session's tokens went)
 ```
