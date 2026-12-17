@@ -24,8 +24,8 @@ has()     { grep -qF -- "$1" "$WORK/out" || { fail "missing: $1"; sed 's/^/    /
 has_not() { if grep -qF -- "$1" "$WORK/out"; then fail "unexpected: $1"; fi; }
 
 make_wiring_project "$WORK/p"
-mkdir -p "$WORK/p/vendor/other/module-pay/etc"
-printf '<config><module name="Other_Pay"/></config>\n' > "$WORK/p/vendor/other/module-pay/etc/module.xml"
+mkdir -p "$WORK/p/vendor/baz/module-pay/etc"
+printf '<config><module name="Baz_Pay"/></config>\n' > "$WORK/p/vendor/baz/module-pay/etc/module.xml"
 cd "$WORK/p" || exit 1
 
 # --- nothing to read ---------------------------------------------------------------------------------------
@@ -55,9 +55,9 @@ X
 Stack trace:
 #0 /srv/vendor/magento/framework/App/Http.php(116): Acme\Linked\Model\X->run()
 #1 {main} [] []
-[2026-06-03T09:00:00.000000+00:00] main.CRITICAL: RuntimeException: Declined in /srv/vendor/other/module-pay/Model/Pay.php:3
+[2026-06-03T09:00:00.000000+00:00] main.CRITICAL: RuntimeException: Declined in /srv/vendor/baz/module-pay/Model/Pay.php:3
 Stack trace:
-#0 /srv/vendor/magento/framework/App/Http.php(116): Other\Pay\Model\Pay->run()
+#0 /srv/vendor/magento/framework/App/Http.php(116): Baz\Pay\Model\Pay->run()
 #1 {main} [] []
 [2026-06-03T09:00:00.000000+00:00] main.CRITICAL: LogicException: Core only in /srv/vendor/magento/module-catalog/Model/Thing.php:3
 Stack trace:
@@ -83,7 +83,7 @@ has '   - Acme_Shop, Acme\Shop\Plugin\PricePlugin::aroundGetPrice, app/code/Acme
 has '2026-04-01 10:00 to '
 has 'debug.log 2, exception.log 4, var/report 1'
 has 'Acme_Linked, Acme\Linked\Model\X::run, vendor/acme/module-linked/Model/X.php:7, file is not in this tree'
-has 'report it to its vendor'; has 'package other/module-pay'
+has 'report it to its vendor'; has 'package baz/module-pay'
 has 'no project code in the trace'
 has 'next: perf-audit --module=Acme_Shop'
 has 'Too few arguments'; has 'Old'
@@ -105,7 +105,7 @@ ask 2 --since=soon; ask 2 --limit=x; ask 2 --sort=a; ask 2 --format=sarif; ask 2
 # An exception that was wrapped, a module that only the message names, and an own package copied into vendor/.
 rm -rf var/log/* var/report/*
 cat > var/log/exception.log <<'X'
-[2026-06-01T10:00:00.000000+00:00] main.CRITICAL: Wrapped {"exception":"[object] (GraphQL\\Error\\Error(code: 0): Wrapped at /srv/vendor/webonyx/graphql-php/src/Error.php:171)
+[2026-06-01T10:00:00.000000+00:00] main.CRITICAL: Wrapped {"exception":"[object] (Laminas\\Error\\Error(code: 0): Wrapped at /srv/vendor/webonyx/graphql-php/src/Error.php:171)
 [stacktrace]
 #0 {main}
 [previous exception] [object] (Acme\\Shop\\Inner(code: 0): Inner at /srv/app/code/Acme/Shop/Model/Thing.php:5)
@@ -115,12 +115,12 @@ cat > var/log/exception.log <<'X'
 [2026-06-01T10:00:00.000000+00:00] main.CRITICAL: Error: Acme\Shop\Model\Thing::make(): wrong in /srv/vendor/magento/module-catalog/Model/Thing.php:3
 Stack trace:
 #0 {main} [] []
-[2026-06-01T10:00:00.000000+00:00] main.CRITICAL: Error: Own in /srv/vendor/other/module-pay/Model/Pay.php:3
+[2026-06-01T10:00:00.000000+00:00] main.CRITICAL: Error: Own in /srv/vendor/baz/module-pay/Model/Pay.php:3
 Stack trace:
 #0 {main} [] []
 X
 ask 0
-has 'GraphQL\Error\Error: Wrapped'; has 'app/code/Acme/Shop/Model/Thing.php:5'
+has 'Laminas\Error\Error: Wrapped'; has 'app/code/Acme/Shop/Model/Thing.php:5'
 has '   - Acme_Shop, Acme\Shop\Model\Thing, app/code/Acme/Shop/Model/Thing.php'
 printf '{"vendor":"Other"}' > "$WORK/context.json"
 CONTEXT_FILE="$WORK/context.json" ask 0; has 'fix, in the repository of this package'
