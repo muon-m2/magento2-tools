@@ -2,11 +2,9 @@
 name: release
 version: 1.2.1
 description: >-
-    Release a Magento 2 module — bump version, update CHANGELOG, tag, push, publish.
-    Use when the user wants to cut a release for a module. Detects the next version from
-    conventional commits or accepts an explicit version. Validates before tagging,
-    generates release notes from commits since last tag, and optionally creates a GitHub
-    release.
+  Release a Magento 2 module: next version from the commits, CHANGELOG, tag, push, publish,
+  optional GitHub release. Use to cut a release or bump the version. To install it on an
+  environment use deploy; Marketplace readiness: marketplace.
 ---
 
 # Magento 2 Release
@@ -29,12 +27,14 @@ Cut a release for a Magento 2 module that lives in this repo.
   user approval.
 - **Never push to main without authorization.** This skill respects the project's branch
   protection rules.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `gh` CLI availability.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `gh` CLI availability.
 
 ### Phase 1 — Determine Version
 
@@ -62,7 +62,7 @@ checks must pass before the release proceeds.
 ### Phase 3 — Update Files
 
 - Bump `composer.json` version.
-- Update `CHANGELOG.md` with grouped entries per `references/changelog-format.md`.
+- Update `CHANGELOG.md` with grouped entries per `references/changelog-format.md` (read it first).
 - Commit with message `release({Module}): {Version}`.
 
 ### Phase 4 — Tag
@@ -88,11 +88,8 @@ commit and the Phase 4 tag still exist locally and how to remove them. This skil
 ### Phase 5.5 — Render Release Notes
 
 Render `templates/release-notes.md` from the Phase 1 classified commits to
-`{output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md` (under the project-root, never under
-`{magento_root}`; `{output_root}` is the `--docs-root` value or `{ctx.docs_root}`). This
-file is the `--notes-file` source for Phase 6 **and** the durable release-notes artefact
-listed in Outputs, so render it even when Phase 6 is skipped — otherwise Phase 6's
-`gh release create --notes-file …` points at a path nothing created. Fill `{skill_versions}` with
+`{output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md`, also when Phase 6 is skipped. Phase 6 uses it as
+its `--notes-file`. Fill `{skill_versions}` with
 the output of `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh release deploy context`.
 
 ### Phase 6 — GitHub Release (Optional)
@@ -117,7 +114,7 @@ resolvable by a Composer source:
 - **Marketplace (EQP):** prepare the zip artefact; the user uploads it via the Marketplace
   developer portal manually.
 
-See `references/publish-targets.md`. Mostly a no-op for project-internal modules.
+Read `references/publish-targets.md` when the target needs a step. Mostly a no-op for project-internal modules.
 
 ## Inputs
 
@@ -136,7 +133,7 @@ A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and t
 | `--no-github-release` | off           | Skip Phase 6                      |
 | `--simple-tag`        | off           | `v{Version}` tag instead of the module prefix, see `references/tag-format.md` |
 | `--dry-run`           | off           | Print everything; make no changes |
-| `--docs-root`         | unset         | Output-root override; see "Output root" below |
+| `--docs-root`         | unset         | Where reports go, see `{output_root}` in Outputs |
 
 ## Outputs
 
@@ -149,24 +146,15 @@ GitHub Release page (if Phase 6 ran)
 {output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md   # Generated release notes
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
-recipe in `context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/releases/`; otherwise default to
-`{ctx.docs_root}/releases/`. `feature` passes this so a feature run's
-reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/semver-rules.md` — conventional commit → version bump rules.
-- `references/changelog-format.md` — commit → category mapping and entry-generation
+- `references/semver-rules.md` — Phase 1: conventional commit → version bump rules.
+- `references/changelog-format.md` — Phase 3: commit → category mapping and entry-generation
   procedure; cites `context/references/changelog-format.md` for structure.
-- `references/tag-format.md` — multi-module tag prefix rules.
-- `references/publish-targets.md` — Packagist, private Composer registries (Private Packagist / Satis / VCS),
+- `references/tag-format.md` — Phase 4, with `--simple-tag` or an existing other scheme: multi-module tag prefix rules.
+- `references/publish-targets.md` — Phase 7: Packagist, private Composer registries (Private Packagist / Satis / VCS),
   Marketplace EQP.
 
 ## Templates

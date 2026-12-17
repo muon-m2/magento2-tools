@@ -2,12 +2,9 @@
 name: perf-audit
 version: 1.3.0
 description: >-
-  Performance audit of Magento 2 modules or the overall site. Use when the user reports slowness,
-  wants a pre-launch performance check, suspects N+1 queries, or wants to review
-  caching/indexer/queue behaviour. Produces severity-ranked findings in Markdown, JSON, and SARIF.
-  Combines static analysis with optional runtime checks; never assumes a running Magento instance.
-  Produces actionable, severity-ranked findings — vs the lighter read-only slow-query inspection
-  in magento2-tools:debug.
+  Performance audit of a Magento 2 module or site: N+1 queries, caching, indexers, queues,
+  expensive plugins. Use for slowness or a pre-launch performance check. Static, optional runtime
+  checks, ranked findings. Only a quick look at slow queries: debug.
 ---
 
 # Magento 2 Performance Audit
@@ -25,12 +22,14 @@ runtime inspection (indexer status, cache hit rates, slow queries, queue backlog
 - **Concrete recommendation.** Every finding includes the specific replacement pattern,
   not "improve performance."
 - **JSON + SARIF.** Same shape as `review`.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Note presence of Magento CLI, Redis CLI, DB CLI, Blackfire.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Note presence of Magento CLI, Redis CLI, DB CLI, Blackfire.
 
 ### Phase 1 — Scope
 
@@ -55,7 +54,9 @@ Per `references/perf-checklist.md`:
 | Queue consumer without batch | Single-message processing pattern |
 | Plugin without `sortOrder` | Order-sensitive plugin chain |
 
-Run via `${CLAUDE_SKILL_DIR}/scripts/static-perf.sh <module-path>`.
+`${CLAUDE_SKILL_DIR}/scripts/static-perf.sh <module-path>` prints these findings as a JSON array. The Phase 5 script
+runs it again and saves it, so run it alone only to look first. Before you recommend a fix, read
+`references/n-plus-one-patterns.md` for an N+1 finding or `references/caching-rules.md` for a cache finding.
 
 ### Phase 3 — Runtime Pass (Opt-in)
 
@@ -76,24 +77,29 @@ Only if user authorizes AND Magento CLI is present:
 cache, queue, Redis) and emits them as findings. The DB (pending cron), slow-log, and
 Varnish rows are run manually when their source is reachable — the script does not emit a
 `slow_query` finding, so do not claim a slow-query result unless the slow log was actually
-read.
+read. Read `references/indexer-health.md` or `references/queue-health.md` to judge an indexer or a backlog.
 
 ### Phase 4 — Optional: Blackfire / Tideways Integration
 
-If `BLACKFIRE_*` env vars or `~/.blackfire.ini` present:
+If `BLACKFIRE_*` env vars or `~/.blackfire.ini` present, read `references/blackfire-integration.md`, then:
 - Prompt user to run a profiled URL.
 - Parse Blackfire profile JSON.
 - Surface top 10 hotspots with file:line references.
 
 ### Phase 5 — Report
 
-Two automation artifacts and one LLM deliverable:
+1. **JSON and SARIF**, by the script. It runs the static scan, and the runtime probes with `INCLUDE_RUNTIME=1`:
 
-1. **JSON + SARIF** (automated). `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` aggregates `static-perf.sh`
-   (always) and `runtime-checks.sh` (when `INCLUDE_RUNTIME=1`), invokes the shared
-   emitter with `OUTPUT_KIND=performance`, and writes both `.json` and `.sarif`.
-2. **Markdown summary** (LLM deliverable, NOT automated). Written by the skill in the
-   conversation and saved under the base name the script prints, ranked by impact, with concrete
+   ```bash
+   TARGET_MODULE=<Vendor_Module|site> TARGET_PATH=<path> SCOPE=<module|site> \
+   SCAN_ROOT={ctx.module_dir} INCLUDE_RUNTIME=<0|1> DOCS_ROOT=<output_root> \
+   bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
+   ```
+
+   It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
+   output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
+   read the message.
+2. **Markdown**, written by you under the printed base name, ranked by impact, with concrete
    recommendations. Sample:
 
    ```markdown
@@ -107,26 +113,14 @@ Two automation artifacts and one LLM deliverable:
    1+N to 1.
    ```
 
-Builder invocation (for reference; callers normally just run the skill):
-
-```bash
-TARGET_MODULE=<Vendor_Module|site> TARGET_PATH=<path> SCOPE=module \
-SCAN_ROOT={ctx.magento_root}/app/code INCLUDE_RUNTIME=0 \
-DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" \
-bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh
-```
-
-where `DOCS_ROOT_ARG` is the resolved `--docs-root` value (empty ⇒ default `.docs`).
-
 ## Execution Mode
 
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
-**Performance/operations** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+Default: **auto**: `agents` when the context-budget hook attached a note, else `inline`. Flags, the user's words and
+`{ctx.execution_mode}` come first, in that order.
+
+In `agents` mode the judgement passes go to the read-only `reviewer` agent with the dimension **Performance/operations** and
+`model: "sonnet"`, and this skill owns synthesis; read `context/references/execution-modes.md` before you dispatch. The
+scanner scripts run as scripts in both modes. Name the mode in the report.
 
 ## Severity
 
@@ -149,55 +143,31 @@ Flags:
 - `--runtime` — opt in to runtime checks (Phase 3, 4)
 - `--scope=site` — audit all custom modules + runtime
 - `--format=markdown|json|sarif` — what to print; the saved files do not change
-- `--docs-root=<path>` — output-root override; see "Output root" below
+- `--docs-root=<path>` — where reports go, see `{output_root}` in Outputs
 
 ## Outputs
 
-Module scope (basename uses the underscore module name, e.g. `Acme_OrderExport`):
 ```
-{output_root}/audits/{Vendor}_{Module}-perf-{date}.json    # automation artifact (build-findings.sh)
-{output_root}/audits/{Vendor}_{Module}-perf-{date}.sarif   # automation artifact (build-findings.sh)
-{output_root}/audits/{Vendor}_{Module}-perf-{date}.md      # LLM deliverable, written in Phase 5
+{output_root}/audits/{Vendor}_{Module}-perf-{date}.{json,sarif,md}   # module
+{output_root}/audits/perf-{scope}-{date}.{json,sarif,md}             # site
 ```
-Site scope:
-```
-{output_root}/audits/perf-{scope}-{date}.json
-{output_root}/audits/perf-{scope}-{date}.sarif
-{output_root}/audits/perf-{scope}-{date}.md
-```
-
-`{output_root}` (`.docs` by default, `{ctx.docs_root}`) is anchored at the project root,
-never under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location**
-rule in `context/SKILL.md` and the `--docs-root`/`DOCS_ROOT` recipe in
-`context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/audits/`; otherwise they default
-to `{ctx.docs_root}/audits/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/perf-checklist.md` — full static-check catalogue.
-- `references/n-plus-one-patterns.md` — known N+1 patterns + remediation.
-- `references/caching-rules.md` — identity, lifetime, tag rules.
-- `references/indexer-health.md` — indexer mode interpretation.
-- `references/queue-health.md` — backlog thresholds, dead-letter handling.
-- `references/blackfire-integration.md` — Blackfire profile parsing.
-- `references/severity-perf.md` — severity calibration anchored to shared scale.
-- `context/references/findings-schema.md` — JSON findings-document structure the emitted
-  `.json` conforms to (`outputKind=performance`).
+- `references/perf-checklist.md` — Phase 2: the full check list.
+- `references/n-plus-one-patterns.md` — Phase 2, for an N+1 finding: patterns and fixes.
+- `references/caching-rules.md` — Phase 2, for a cache finding: identity, lifetime, tags.
+- `references/indexer-health.md`, `references/queue-health.md` — Phase 3: how to read indexer modes and backlogs.
+- `references/blackfire-integration.md` — Phase 4.
+- `references/severity-perf.md` — Phase 5: severity anchors.
+- `context/references/findings-schema.md` — only when you write findings of your own (manual or agent pass).
 
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/static-perf.sh` — static pattern scan over module sources.
 - `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` — bin/magento (indexer, cache, queue) and redis-cli probes.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregate scanner output; emit JSON + SARIF via the
-  shared `context/scripts/emit-findings.sh` pipeline. Structurally identical to
-  `security/scripts/build-findings.sh`.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs them and saves JSON and SARIF (Phase 5).
 
 ## Acceptance Criteria
 

@@ -2,11 +2,9 @@
 name: webapi
 version: 1.0.3
 description: >-
-  Contract-first generator for Magento 2 REST / Web-API surfaces. Use to expose an existing entity
-  over REST: add an endpoint, service contract, repository, or custom action. Generates webapi.xml,
-  Api/ + Api/Data interfaces, a repository, di.xml, acl.xml, and API tests. Goes beyond
-  magento2-tools:module-create's webapi stubs with SearchCriteria, per-route auth scopes, and
-  extension attributes. Assumes the entity model already exists (from magento2-tools:module-create).
+  Add a Magento 2 REST API for an existing entity: webapi.xml, service contract, repository,
+  SearchCriteria, auth scope per route, API tests. Use to add a REST endpoint or expose data over
+  REST. For GraphQL use graphql. Without an entity model: module-create first.
 ---
 
 # Magento 2 Web API Create
@@ -36,26 +34,21 @@ Contract-first REST / Web-API generation for an **existing** entity. Produces:
   module-create stubs), append/extend rather than overwrite. Report what is reused.
 - **Literal `entity_id` PK.** The module-create entity uses the literal `entity_id` primary key;
   this skill matches it (not the token `{entity}_id` used by the adminhtml form/listing pairing).
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
-  standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
-  `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (vendor, runner, Magento root, version). Then detect the target entity:
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture
+vendor, runner, Magento root and version. Then detect the target entity:
 - Locate `Model/{Entity}`, `Model/ResourceModel/{Entity}`, and any existing `Api/Data/{Entity}Interface`.
 - If the entity **model is absent**, stop: instruct the user to run `module-create` first.
 - Detect existing `etc/webapi.xml`, `etc/di.xml`, `etc/acl.xml`, `etc/extension_attributes.xml`,
@@ -70,18 +63,19 @@ Ask the user:
   `DELETE :id` → `deleteById`.
 - Custom actions (optional): for each — name, HTTP method, URL, service method, auth scope.
   e.g. `POST /V1/{route}/:entityId/activate → activate(int $entityId): {Entity}Interface`.
-- Auth scope per route: `anonymous` | `self` | ACL-protected (default). See `references/auth-scopes.md`.
+- Auth scope per route: `anonymous` | `self` | ACL-protected (default). Read `references/auth-scopes.md` before you offer
+  anything but ACL.
 
-Produce the route table. See `references/service-contracts.md`.
+Produce the route table.
 
 ### Phase 2 — DTO & Repository Plan (APPROVAL GATE)
 
 For the DTO and repository, decide:
-- **Data interface** fields (constants + typed getters/setters) and extension-attribute accessors.
-  See `references/extension-attributes.md`.
+- **Data interface** fields (constants + typed getters/setters) and extension-attribute accessors
+  (`references/extension-attributes.md`, when the entity has any).
 - **Search-results interface** — narrowed `getItems()` returning `{Entity}Interface[]`.
 - **Repository wiring** — resource model, collection factory, `CollectionProcessorInterface`,
-  `SearchResultsFactory`, entity factory. See `references/search-criteria.md`.
+  `SearchResultsFactory`, entity factory (read `references/search-criteria.md`).
 - **Custom-action bodies** — delegate non-trivial logic to a domain service; never bury business
   logic in the repository.
 
@@ -90,6 +84,9 @@ extend or reuse. State the justification of every anonymous route. Then wait for
 `context/references/approval-gate.md`.
 
 ### Phase 3 — Generate
+
+Read `references/service-contracts.md` and `references/error-handling.md` first, and `references/webapi-testing.md` before
+the test.
 
 - `Api/{Entity}RepositoryInterface.php` (CRUD + custom-action signatures).
 - `Api/Data/{Entity}Interface.php`, `Api/Data/{Entity}SearchResultsInterface.php`.
@@ -103,12 +100,9 @@ extend or reuse. State the justification of every anonymous route. Then wait for
 ### Phase 4 — Verify
 
 - `php -l` on each generated `.php`; `xmllint --noout` on each generated XML.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that already
-  carry it). When adding a `composer.json` `require` entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Run `review --diff` on the module. **Gate: zero Critical/High.**
 - Where a running Magento is available, suggest `setup:di:compile` as a smoke check (not required).
 
@@ -123,10 +117,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - Test coverage delta and the run command.
 - `review` verdict.
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -136,9 +127,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 
 Interactive flow drives the rest.
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -158,29 +147,17 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/webapi/{Vendor}_{Module}-webapi-{entity}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/webapi/`; otherwise default to
-`{ctx.docs_root}/webapi/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/service-contracts.md` — repository pattern, `@api`, why interfaces live in `Api/`.
-- `references/search-criteria.md` — `CollectionProcessor`, filter/sort/pagination, `SearchResultsFactory`.
-- `references/auth-scopes.md` — anonymous / self / ACL scopes, integration tokens, when anonymous is OK.
-- `references/error-handling.md` — exception → HTTP-status mapping; throw the right framework exception.
-- `references/extension-attributes.md` — `extension_attributes.xml` and the generated extension interface.
-- `references/webapi-testing.md` — `WebapiAbstract`, REST vs SOAP adapters, asserting status codes.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/service-contracts.md` — Phase 3: repository pattern, `@api`, why interfaces live in `Api/`.
+- `references/search-criteria.md` — Phase 2: `CollectionProcessor`, filter/sort/pagination, `SearchResultsFactory`.
+- `references/auth-scopes.md` — Phase 1, anonymous or self routes: anonymous / self / ACL scopes, integration tokens, when anonymous is OK.
+- `references/error-handling.md` — Phase 3: exception → HTTP-status mapping; throw the right framework exception.
+- `references/extension-attributes.md` — Phase 2, extension attributes: `extension_attributes.xml` and the generated extension interface.
+- `references/webapi-testing.md` — Phase 3, the test: `WebapiAbstract`, REST vs SOAP adapters, asserting status codes.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 

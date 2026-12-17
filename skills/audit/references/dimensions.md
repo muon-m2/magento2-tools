@@ -26,4 +26,4 @@ Notes:
   and cross-module patterns; the `reviewer` Security dimension catches localised code
   defects (ACL/CSRF/escaping/SQL). Consolidation de-duplicates any overlap by `file:line`.
 - **`--include` / `--exclude`** override surface detection; record any forced change in the report.
-- All runners receive `--docs-root=<output_root>` so their artifacts collect under one folder.
+- Every dimension writes below one `{output_root}`: a skill gets `--docs-root=<output_root>`, a script `DOCS_ROOT=<output_root>`.

@@ -2,11 +2,9 @@
 name: system-config
 version: 1.1.3
 description: >-
-  Add admin store configuration to an existing module — system.xml section/group/field,
-  config.xml defaults, ACL, optional source/backend models, plus a typed Config reader
-  (ScopeConfigInterface wrapper with store-aware getters). Use for 'add a config
-  field/toggle/API-key setting' in Stores → Configuration. For an admin **data** edit
-  form use `magento2-tools:admin-form`; for a new module use `magento2-tools:module-create`.
+  Add store configuration to an existing Magento 2 module: system.xml field, config.xml default,
+  ACL, typed config reader. Use for 'add a config field', toggle or API-key setting in Stores >
+  Configuration. A form to edit records: admin-form. New module: module-create.
 ---
 
 # Magento 2 System Config
@@ -29,28 +27,20 @@ source and backend models, and a typed `Config` reader that wraps `ScopeConfigIn
   via DI; they never import `ScopeConfigInterface` directly.
 - **ACL.** The config resource node nests under `{Vendor}_{Module}::config` (a child of
   `{Vendor}_{Module}::main`, under `Magento_Config::config` conceptually in the ACL tree).
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
-  coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
-  gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (or run
-`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`); capture the
-JSON as `{ctx}`. Abort if `{ctx.magento_root}` is unresolved. If the target module does
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort if `{ctx.magento_root}` is unresolved. If the target module does
 not exist, stop and offer `module-create` first — do not scaffold config into a
 non-existent module.
 
@@ -68,9 +58,8 @@ Ask for any missing values in one batch:
 | Fields per group | (ask) | Per field: id, label, type, sortOrder, showInDefault, showInWebsite, showInStore, source\_model?, backend\_model?, comment?, depends? |
 | Generate typed reader? | yes | Creates `Model/Config.php` + `Test/Unit/Model/ConfigTest.php` |
 
-See `${CLAUDE_SKILL_DIR}/references/field-types.md`,
-`${CLAUDE_SKILL_DIR}/references/scope-and-paths.md`,
-`${CLAUDE_SKILL_DIR}/references/system-xml-anatomy.md`.
+Read `references/field-types.md` before you offer field types, and `references/scope-and-paths.md` before you propose
+paths and scopes.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -119,8 +108,8 @@ pass, using the templates:
 - `${CLAUDE_SKILL_DIR}/templates/test-config-reader-unit.php`
 - `${CLAUDE_SKILL_DIR}/templates/test-source-model-unit.php`
 
-See `${CLAUDE_SKILL_DIR}/references/config-reader-pattern.md` and
-`${CLAUDE_SKILL_DIR}/references/encrypted-fields.md`.
+Read `references/system-xml-anatomy.md` and `references/config-reader-pattern.md` before generating, and
+`references/encrypted-fields.md` for a secret field.
 
 ### Phase 4 — Verify
 
@@ -128,14 +117,9 @@ See `${CLAUDE_SKILL_DIR}/references/config-reader-pattern.md` and
 - `xmllint --noout` on every generated `.xml` file.
 - Run the Phase 3A tests with `{ctx.runner} vendor/bin/phpunit` and confirm they now
   **pass** (they failed before 3B).
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying
-  PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips
-  files that already carry it). If you add a `composer.json` `require` entry, resolve a
-  **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Run `review --diff` (gate: zero Critical/High findings).
 - Check that admin path `Stores → Configuration → {SectionLabel}` shows the group and
   fields (manual or via `bin/magento config:show` in a running instance).
@@ -152,10 +136,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - Test path + red→green evidence
 - Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -164,9 +145,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 /system-config --module=Acme_Catalog --section=acme_catalog --group=api --field=api_key --type=obscure [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -185,36 +164,22 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/system-config/{Vendor}_{Module}-config-{section}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/system-config/`; otherwise default to
-`{ctx.docs_root}/system-config/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `${CLAUDE_SKILL_DIR}/references/system-xml-anatomy.md` — section/group/field
+- `${CLAUDE_SKILL_DIR}/references/system-xml-anatomy.md` — Phase 3: section/group/field
   structure, scope flags, depends, source/backend/frontend model hooks.
-- `${CLAUDE_SKILL_DIR}/references/field-types.md` — text, select, multiselect, textarea,
+- `${CLAUDE_SKILL_DIR}/references/field-types.md` — Phase 1: text, select, multiselect, textarea,
   file, obscure (password), button-via-frontend_model.
-- `${CLAUDE_SKILL_DIR}/references/scope-and-paths.md` — default/website/store scope,
+- `${CLAUDE_SKILL_DIR}/references/scope-and-paths.md` — Phase 1: default/website/store scope,
   config_path convention, showInDefault/Website/Store flags.
-- `${CLAUDE_SKILL_DIR}/references/config-reader-pattern.md` — ScopeConfigInterface +
+- `${CLAUDE_SKILL_DIR}/references/config-reader-pattern.md` — Phase 3: ScopeConfigInterface +
   ScopeInterface, store-aware getters, isSetFlag for booleans, type casting.
-- `${CLAUDE_SKILL_DIR}/references/encrypted-fields.md` — Encrypted backend model,
+- `${CLAUDE_SKILL_DIR}/references/encrypted-fields.md` — Phase 3, a secret field: Encrypted backend model,
   type="obscure", reading via getValue + decrypt.
 - `context/references/naming.md` — naming conventions (including config path).
-- `context/references/tdd-discipline.md` — shared test-first RED/GREEN loop.
-- `context/references/php-coding-style.md` — PER-CS + Magento coding style.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
@@ -226,10 +191,6 @@ run's reports collect under its folder.
 - `templates/config-reader.php` → `Model/Config.php`
 - `templates/test-config-reader-unit.php` → `Test/Unit/Model/ConfigTest.php`
 - `templates/test-source-model-unit.php` → `Test/Unit/Model/Config/Source/{SourceName}Test.php`
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. Every token used must be in the
-Registry there — `tests/test-placeholder-tokens.sh` enforces it.
 
 ## Acceptance Criteria
 

@@ -2,12 +2,10 @@
 name: triage
 version: 1.0.0
 description: >-
-  Read-only: turns a Magento 2 audit/review/security/performance findings report into an ordered,
-  approvable remediation plan, each finding routed to the skill owning its fix. Use for a fix plan,
-  to ask who should fix findings, or to triage a report. Never re-scans or edits code. Consumes
-  magento2-tools:audit output; hand the plan to magento2-tools:remediate or the owning skill (e.g.
-  magento2-tools:fix). Fresh findings: magento2-tools:review, magento2-tools:security or
-  magento2-tools:perf-audit.
+  Turn a Magento 2 audit, review, security or performance report into an ordered fix plan that
+  names the skill for each finding. Use to plan fixes, triage a report, or ask who should fix
+  what. Read-only. To carry out the plan use remediate; one bug: fix; fresh findings: audit or
+  review.
 ---
 
 # Magento 2 Findings Triage
@@ -29,8 +27,7 @@ audit / review / security / perf-audit  ──►  triage  ──►  remediate 
   thing it writes is its own plan under the output root.
 - **JSON is the contract; Markdown is never parsed.** The Markdown report is for humans. Every
   decision is made from the JSON findings document (`context/references/findings-schema.md`).
-- **Never guess an owner.** Routing is resolved by `context/scripts/route-finding.sh`
-  over the matrix in `context/references/fix-routing.md`. A finding with no matching
+- **Never guess an owner.** `build-plan.sh` resolves it with `context/scripts/route-finding.sh`. A finding with no matching
   row is reported in `unrouted[]` — it is never quietly defaulted to `fix`.
 - **A waived finding is reported, never dropped.** It lands in `waived[]` with its verdict,
   reason and author, and is never counted as closed. An **expired** waiver resurfaces the
@@ -39,17 +36,17 @@ audit / review / security / perf-audit  ──►  triage  ──►  remediate 
   evidence to re-check, not work to book, so it is held in `verify_first[]`.
 - **Nothing is silently discarded.** A finding filtered out by `--min-severity` or an owner filter
   is recorded in `skipped[]` with the reason.
-- **Artifact location.** This skill accepts `--docs-root=<path>` (see
-  `context/references/artifact-layout.md`). When set, run the builder with
-  `DOCS_ROOT=<path>` so the plan lands under `<path>/remediation/`; otherwise it defaults to
-  `{ctx.docs_root}/remediation/`.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context
 
-Invoke `context` once. Capture `vendor`, `docs_root`, and `theme.breeze`
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `vendor`, `docs_root`, and `theme.breeze`
 (the Breeze predicate changes who owns a frontend finding).
+
+Phases 1–6 describe what one script does. Run it once, in Phase 7, with the values that these phases settle.
 
 ### Phase 1 — Ingest
 
@@ -68,20 +65,13 @@ continues.
 
 **Markdown is never an input** — it is the human view; JSON is the contract.
 
-**SARIF is a deliberately degraded input.** It carries no `confidence`, `recommendation` or
-`verification`, so every finding read from one is forced to `confidence: needs-triage` and
-held in `verify_first[]` by Phase 4 — a SARIF finding can be *routed and reported* but can
-**never** enter a batch or drive an automated patch. A CI scanner's output is evidence, not
-a diagnosis. Our own SARIF stays identifiable across the round trip because the emitter
-writes the fingerprint to `partialFingerprints["m2FindingFingerprint/v1"]` and keeps the
-finding category in the rule's `name`; a foreign SARIF has neither, so its findings are
-fingerprinted from what they do carry and will not match a waiver written against a JSON
-report.
+**SARIF is a degraded input.** It carries no `confidence`, `recommendation` or `verification`, so every finding from one is
+`needs-triage` and held in `verify_first[]`: it can be routed and reported, but **never** enter a batch or drive an
+automated patch. Findings of a third-party SARIF do not match a waiver that was written against a JSON report.
 
 ### Phase 2 — Fingerprint
 
-Read each finding's `fingerprint`; a pre-1.1 document is fingerprinted on the fly with
-`findings-lib.sh::finding_fingerprint`. Findings sharing a fingerprint across input
+Each finding's `fingerprint` identifies it; a pre-1.1 document gets one on the fly. Findings sharing a fingerprint across input
 documents collapse into one entry that keeps the **highest** severity and records every
 producer that raised it.
 
@@ -106,8 +96,8 @@ only and will reset — commit the file or move it to `.claude/m2/waivers.yml`.
 
 ### Phase 5 — Route
 
-One `route-finding.sh` call per finding, keyed on producer, category, subcategory,
-severity, evidence file and the Breeze predicate. `unrouted` → `unrouted[]`.
+One route per finding, from producer, category, subcategory, severity, evidence file and the Breeze theme. No match →
+`unrouted[]`.
 
 ### Phase 6 — Batch
 
@@ -117,7 +107,13 @@ Group routable findings by owner **and gate**, order the groups per
 
 ### Phase 7 — Emit and present
 
-Run `scripts/build-plan.sh`, then present the plan for approval: batch order, owner and
+```bash
+TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> INPUT_JSON=<--from value, or leave it out> DOCS_ROOT=<output_root> \
+bash ${CLAUDE_SKILL_DIR}/scripts/build-plan.sh > /dev/null
+```
+
+Add the variables of the other flags (see Inputs). It saves the plan as JSON and SARIF and prints the path on stderr. Then
+present the plan for approval: batch order, owner and
 gate per batch, the counts in each bucket, and the `gate: manual` items called out as human
 actions (a burned credential needs rotation, not just a patch). Approval is what turns a
 plan into work — this skill stops here.
@@ -150,21 +146,16 @@ Flags map onto `scripts/build-plan.sh` env vars:
 `outputKind=remediation`, plus a Markdown plan under the base name that `build-plan.sh` prints — the approval
 artifact. Shape and buckets: `references/plan-format.md`.
 
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
+
 ## Reference Files
 
-- `references/plan-format.md` — the `outputKind=remediation` document, its four buckets,
-  and the batch-order rationale.
-- `context/references/fix-routing.md` — the routing matrix itself (finding → owning skill).
-- `context/references/findings-schema.md` — the findings document this skill consumes and
-  the `remediation` output kind it emits.
-- `context/references/severity.md` — the shared five-point severity scale.
-- `context/references/artifact-layout.md` — the output root and filename scheme.
+- `references/plan-format.md` — Phase 7, before you write the Markdown plan: buckets and batch order.
+- `context/references/fix-routing.md` — only to explain why a finding has its owner.
 
 ## Scripts
 
-- `scripts/build-plan.sh` — ingest → waive → filter → route → batch → emit.
-- `scripts/inject-plan-sections.sh` — `POST_JSON_HOOK` that adds the plan's top-level
-  buckets to the emitted document.
+- `${CLAUDE_SKILL_DIR}/scripts/build-plan.sh` — ingest, waive, filter, route, batch, save. Calls `inject-plan-sections.sh`.
 
 ## Acceptance Criteria
 
@@ -183,7 +174,3 @@ artifact. Shape and buckets: `references/plan-format.md`.
 - `review` / `security` / `perf-audit` / `lint` / `a11y-audit` /
   `marketplace` / `breeze-compat` — the individual dimensions; run one directly when
   only that dimension is wanted.
-- `fix`, `feature`, `upgrade`, `extension-point`, `indexer`,
-  `message-queue`, `webapi`, `graphql`, `admin-form`,
-  `admin-listing`, `frontend`, `breeze-adapt`, `i18n`,
-  `test-generate`, `docs` — the owning skills a plan routes to.

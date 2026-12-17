@@ -2,11 +2,10 @@
 name: remediate
 version: 1.0.0
 description: >-
-  Execute an approved remediation plan. Consumes the plan magento2-tools:triage emits (or an audit
-  report, triaged inline), works batch by batch via the skill owning each finding, one approval per
-  batch. Use to fix, remediate, or work through a report's findings. Never edits vendor/; manual
-  items are reported, not executed. For one user-reported bug use magento2-tools:fix; new behaviour
-  magento2-tools:feature; to find or re-check findings use magento2-tools:audit (read-only).
+  Work through a Magento 2 report and fix its findings: executes a triage plan (or an audit
+  report) batch by batch, one approval per batch. Use to fix or remediate the findings of a
+  report. One bug: fix. New behaviour: feature. Plan only: triage. Find or re-check findings:
+  audit.
 ---
 
 # Magento 2 Findings Remediation
@@ -56,17 +55,16 @@ building new behaviour, this skill orchestrates closing known defects.
 - **The plan is the input, not a suggestion.** Batch order, owner and gate come from the plan;
   this skill does not re-route a finding or re-order a batch. If the routing looks wrong, fix
   `context/references/fix-routing.md` and re-run `triage`.
-- **Artifact location.** This skill accepts `--docs-root=<path>` (see
-  `context/references/artifact-layout.md`) and threads the **same** value into every
-  sub-skill invocation, so one run's artifacts stay in one root. Otherwise the run report lands
-  under `{ctx.docs_root}/remediation/`.
+- **One artifact home.** Pass the **same** `--docs-root=<path>` to every sub-skill.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context and branch
 
-Invoke `context` once; capture `vendor`, `docs_root`, `runner` and `theme.breeze`.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`); capture `vendor`, `docs_root`, `runner` and `theme.breeze`.
 
 Then resolve the working branch:
 
@@ -142,12 +140,12 @@ fix --from-finding=<plan.json>#<finding-id> --docs-root=<root>
 ```
 
 and, for a generator owner, the finding's evidence and recommendation plus the same
-`--docs-root`. The per-owner contract is in `references/batch-execution.md`.
+`--docs-root`. Read `references/batch-execution.md` before the first batch: it has the contract per owner.
 
 After each finding:
 
 1. Run the finding's `verification`.
-2. Commit that finding alone, per `references/commit-format.md`.
+2. Commit that finding alone, per `references/commit-format.md` (read it before the first commit).
 3. Record the outcome:
 
 | Outcome | When |
@@ -228,25 +226,18 @@ Deprecated and still accepted: `--yes-auto` (use `--yes`). Start the reply with 
 {output_root}/audits/{Vendor}_{Module}-closure-{date}.*         # audit --compare (Phase 5)
 ```
 
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
+
 Plus one git commit per closed finding on `remediation/{slug}`, each carrying its
 `Closes-Finding` trailer. This skill does **not** push, open a PR, or merge — the branch is
 handed back for review.
 
 ## Reference Files
 
-- `references/batch-execution.md` — batch order and its rationale, the per-owner invocation
-  contract, how a gate is presented, and the failure policy.
-- `references/commit-format.md` — the `[remediate]` commit and its `Closes-Finding` trailer.
-- `triage/references/plan-format.md` — the plan document this skill consumes.
-- `fix/references/from-finding.md` — report-driven entry, and the gate `fix` delegates
-  upward to this skill.
-- `context/references/fix-routing.md` — the routing matrix and the gate vocabulary. Read,
-  never re-decided, here.
-- `context/references/findings-schema.md` — the finding object, `outputKind=remediation`
-  and `outputKind=closure`.
-- `context/references/artifact-layout.md` — the output root and filename scheme.
-- `feature/references/per-task-commits.md` — the shared per-unit commit discipline this
-  skill's one-commit-per-finding rule follows.
+- `references/batch-execution.md` — Phase 3: batch order, the invocation per owner, failure policy.
+- `references/commit-format.md` — Phase 3: the `[remediate]` commit and its `Closes-Finding` trailer.
+- `triage/references/plan-format.md` — Phase 1, when a field of the plan is unclear.
+- `fix/references/from-finding.md` — Phase 3, for a `fix` batch: the gate that `fix` hands to this skill.
 
 ## Templates
 
@@ -274,9 +265,4 @@ handed back for review.
 | Build new behaviour rather than close a known defect | `feature` |
 | Change **who** owns a finding class | `context/references/fix-routing.md`, then re-run `triage` |
 
-The owning skills a batch invokes — `upgrade`, `fix`, `extension-point`,
-`indexer`, `message-queue`, `webapi`, `graphql`,
-`admin-form`, `admin-listing`, `system-config`,
-`data-migration`, `frontend`, `breeze-adapt`, `i18n`,
-`test-generate`, `lint`, `docs` — each keep their own discipline; this skill
-only decides what runs next and whether it may run.
+The skills a batch invokes keep their own discipline. This skill only decides what runs next and whether it may run.

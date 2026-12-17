@@ -2,11 +2,9 @@
 name: upgrade
 version: 1.2.0
 description: >-
-    Upgrade an existing Magento 2 module to a newer Magento version, newer PHP version,
-    or newer framework dependency. Use when the user wants to bump Magento support,
-    update PHP constraints, replace deprecated API usage, or scan for and remediate BC
-    breaks. Drives: deprecation scan → BC-break detection → patch generation → review →
-    test → report. Calls magento2-tools:review (diff mode) and magento2-tools:test-generate.
+  Make a Magento 2 module work with a newer Magento, PHP or framework version: scan for
+  deprecations and BC breaks, patch, test, report. Use to bump Magento or PHP support, update
+  constraints, or replace deprecated APIs. Coding style only: lint.
 ---
 
 # Magento 2 Module Upgrade
@@ -28,12 +26,14 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
   own commit. Reverting one shouldn't lose others.
 - **Test before declare-done.** A passing test suite is the gate to Phase 7.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture current Magento + PHP versions, framework constraint,
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture current Magento + PHP versions, framework constraint,
 runner, tools (rector, phpstan, semgrep).
 
 ### Phase 1 — Target Resolution
@@ -51,7 +51,9 @@ State the target explicitly. Ask for clarification if multiple targets fit.
 
 ### Phase 2 — Scan
 
-Run scanners in order; record what was available and what wasn't.
+Read `references/magento-version-matrix.md` for a Magento target and `references/php-version-matrix.md` for a PHP target,
+only the rows between the two versions. Run scanners in order; record what was available and what wasn't
+(`references/scanner-tools.md` has the command and the fallback of each).
 
 | Scanner                                                                                 | Purpose                                               |
 |-----------------------------------------------------------------------------------------|-------------------------------------------------------|
@@ -80,9 +82,9 @@ BC-break remediation; default is "report only."
 
 ### Phase 4 — Apply
 
-- Auto-fixable: run Rector with the relevant rule set. One commit per rule set applied.
+- Auto-fixable: run Rector with the relevant rule set (`references/rector-rule-sets.md`). One commit per rule set applied.
 - Manual-fixable: edit each file directly. One commit per logical change.
-- BC-break: write a note in `UPGRADE.md` (template at `templates/upgrade-md.md`) and
+- BC-break: write a note in `UPGRADE.md` (template `templates/upgrade-md.md`, rules `references/bc-break-notification.md`) and
   skip the code change. Fill `{skill_versions}` with the output of
   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh upgrade review context`.
 
@@ -102,9 +104,7 @@ findings.
 ### Phase 7 — Report
 
 Run the emitter below first, and save the Markdown under the base name it prints:
-`{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md`, where
-`{output_root}` is the `--docs-root` value when the caller passed one, else
-`{ctx.docs_root}` (see "Output Root" below):
+`{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md`:
 - Scope (versions, modules, scanners run)
 - Findings (auto-fixed, manually-fixed, BC-breaks)
 - BC-break consumer notice (paste of `UPGRADE.md`)
@@ -114,14 +114,16 @@ Run the emitter below first, and save the Markdown under the base name it prints
 Use `templates/report.md`; fill `{skill_versions}` with the output of
 `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh upgrade review test-generate context`.
 
-The JSON + SARIF siblings: assemble the findings array per the shared schema
-(`context/references/findings-schema.md`; category = `deprecation` / `bc_break` /
-`magento_compat` / `php_compat`, severity per `context/references/severity.md`),
-write it to a temp file, then run `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` with
-`FINDINGS_FILE`, `TARGET_MODULE`, `TARGET_PATH`, `OUTPUT_BASENAME=<Vendor>_<Module>-upgrade-<from>-to-<to>-<date>`,
-and `DOCS_ROOT=<output_root>`. It routes through the shared `context` hub emitter, so
-the JSON is schema-valid and the `.sarif` sibling feeds CI / GitHub Code Scanning like every
-other findings skill.
+The JSON + SARIF siblings: write the findings array to a temp file, per `context/references/findings-schema.md` (category
+`deprecation` / `bc_break` / `magento_compat` / `php_compat`, severity per `context/references/severity.md`), then run:
+
+```bash
+FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> DOCS_ROOT=<output_root> \
+OUTPUT_BASENAME=<Vendor>_<Module>-upgrade-<from>-to-<to>-<date> \
+bash ${CLAUDE_SKILL_DIR}/scripts/emit-report.sh > /dev/null
+```
+
+It saves both files and prints the path on stderr.
 
 Under `--dry-run` the three files hold the scan report, and the Markdown is titled `Dry run`.
 
@@ -143,7 +145,7 @@ Flags:
 - `--yes` — Pre-approve the known-safe Rector rules. All other changes still ask.
 - `--no-cache` — Scan again instead of using the cached scanner output.
 - `--include-bc-breaks` — Attempt automated BC-break remediation.
-- `--docs-root=<path>` — output-root override; see "Output Root" below.
+- `--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 ## Outputs
 
@@ -154,30 +156,16 @@ Flags:
 {ctx.magento_root}/app/code/{Vendor}/{Module}/UPGRADE.md   # Consumer notice (always present after upgrade)
 ```
 
-`{output_root}` (`.docs` by default, `{ctx.docs_root}`) is anchored at the project root,
-never under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location**
-rule in `context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see `context/references/artifact-layout.md`).
-The MD report is authored in-conversation and written under `<path>/upgrades/`; the JSON + SARIF
-are produced by `scripts/emit-report.sh`, which passes `DOCS_ROOT=<path>` to the shared
-`context` hub emitter so both land under `<path>/upgrades/`. When unset they default to
-`{ctx.docs_root}/upgrades/`. Orchestrators such as `feature` pass this to
-collect a run's artifacts under one folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/magento-version-matrix.md` — known BC breaks by Magento version.
-- `references/php-version-matrix.md` — known BC breaks by PHP version.
-- `references/deprecation-map.md` — deprecated → replacement API mapping.
-- `references/rector-rule-sets.md` — Rector sets by Magento version.
-- `references/bc-break-notification.md` — how to write UPGRADE.md entries.
-- `references/scanner-tools.md` — tool probe catalogue.
-- `context/references/severity.md` — shared five-point severity scale for findings.
-- `context/references/findings-schema.md` — JSON findings-document structure and the
-  `outputKind` enum (`upgrade` for this skill).
+- `references/magento-version-matrix.md` — Phase 2, a Magento target: known BC breaks by Magento version.
+- `references/php-version-matrix.md` — Phase 2, a PHP target: known BC breaks by PHP version.
+- `references/deprecation-map.md` — Phase 2: deprecated → replacement API mapping.
+- `references/rector-rule-sets.md` — Phase 4: Rector sets by Magento version.
+- `references/bc-break-notification.md` — Phase 4, a BC-break: how to write UPGRADE.md entries.
+- `references/scanner-tools.md` — Phase 2: tool probe catalogue.
 
 ## Templates
 
@@ -186,8 +174,7 @@ collect a run's artifacts under one folder.
 
 ## Scripts
 
-- `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` — emits the findings JSON + SARIF via the shared
-  `context` hub emitter (`emit-findings.sh`).
+- `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` — saves JSON and SARIF (Phase 7).
 
 ## Acceptance Criteria
 

@@ -2,11 +2,10 @@
 name: admin-form
 version: 1.1.2
 description: >-
-  Generate a Magento 2 adminhtml UI-component edit form: `ui_component/{entity}_form.xml` plus
-  DataProvider, buttons, and New/Edit/Save/Delete controllers wired to a listing. Use to add or
-  scaffold an admin form, entity edit page, backend screen, fieldsets, WYSIWYG field, toggle,
-  dynamic-rows, or file/image uploaders in the Magento admin. Detects edition and flags
-  Commerce-only features. For the grid use magento2-tools:admin-listing.
+  Generate a Magento 2 admin edit form (adminhtml UI component): form XML, DataProvider, buttons,
+  New/Edit/Save/Delete controllers. Use to add an admin form, entity edit page or backend screen,
+  with fieldsets, WYSIWYG, toggle, dynamic rows, file or image upload. For the grid use
+  admin-listing.
 ---
 
 # Magento 2 Adminhtml Form
@@ -49,26 +48,20 @@ Never the legacy `Magento\Backend\Block\Widget\Form`.
   `references/edition-differences.md`.
 - **Test-first.** Write the failing test before the form code (red → green) and **watch it fail
   for the right reason**. See `context/references/tdd-discipline.md`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 baseline, Magento 2 standard taking
-  precedence; `--standard=Magento2` PHPCS is the gate. See
-  `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `{ctx}`. Abort with a clear message if the target module
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort with a clear message if the target module
 does not exist (offer `module-create`) or if `{ctx.magento_root}` is unresolved.
 
 ### Phase 1 — Resolve Inputs
@@ -86,14 +79,13 @@ Ask for any missing values:
 | Listing to return to | (ask) | Name of the grid the Back button / save redirect target (or "none yet") |
 | ACL resource | `{Vendor}_{Module}::{entity}` | Guards Save/Delete controllers |
 
-Consult `references/field-types.md`, `references/validation-rules.md`,
-`references/edition-differences.md` while asking so offered options match `{ctx.edition}`.
+Read `references/field-types.md` before you offer field options, `references/validation-rules.md` when a field has rules,
+and `references/edition-differences.md` when a request may need Adobe Commerce, so the options match `{ctx.edition}`.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
 Present the file plan (every path to create/modify, surfaces enabled, ACL/route/menu touches).
-Wait for approval:
-`context/references/approval-gate.md`.
+Wait for approval: `context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -106,7 +98,9 @@ report. Run it and confirm it fails for the right reason. See
 `context/references/tdd-discipline.md` and
 `test-generate/references/integration-patterns.md`.
 
-**3B — Generate (GREEN).** Write the minimal files from `templates/` to turn 3A green:
+**3B — Generate (GREEN).** Read `references/form-xml-anatomy.md`, `references/dataprovider-patterns.md` and
+`references/controllers-and-routing.md` first. Per enabled surface also: `references/modifier-patterns.md`,
+`references/dependent-fields.md`, `references/uploaders-wysiwyg.md`. Write the minimal files from `templates/` to turn 3A green:
 
 - `templates/form.xml` → `view/adminhtml/ui_component/{entity}_form.xml`
 - `templates/data-provider.php` → `Model/{Entity}/DataProvider.php`
@@ -122,15 +116,14 @@ report. Run it and confirm it fails for the right reason. See
 - `php -l` on every PHP file.
 - Run the Phase 3A test with `{ctx.runner} vendor/bin/phpunit`; confirm it now **passes**; run
   the module suite to confirm no regressions.
-- Confirm the five naming-contract names agree (the blank-form check).
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that already
-  carry it). If you add a `composer.json` `require` entry, resolve a **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Confirm the five naming-contract names agree (the blank-form check). Read `references/pitfalls.md` when the form stays
+  blank, does not save or gives a 404.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Optionally run `review` on the module → zero Critical/High.
-- `scripts/verify-form.sh` runs the XML + PHP lints in one pass.
+- `bash ${CLAUDE_SKILL_DIR}/scripts/verify-form.sh <module_root> {Entity}` runs the XML + PHP lints in one pass and prints
+  each failure.
 
 ### Phase 5 — Report
 
@@ -144,10 +137,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - The form's admin URL + ACL resource to grant
 - Links to `review` and `test-generate`
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -155,9 +145,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 /admin-form --module=Acme_Faq --entity=Faq --primary=faq_id --wysiwyg=content --listing=acme_faq_listing [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -176,48 +164,25 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`. See the **Artifact location** rule in `context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/adminhtml-forms/`; otherwise default to
-`{ctx.docs_root}/adminhtml-forms/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/form-xml-anatomy.md` — `{entity}_form.xml` structure + the naming contract.
-- `references/dataprovider-patterns.md` — DataProvider base classes, `getData()` shape, persistor.
-- `references/modifier-patterns.md` — `ModifierInterface` + Pool (optional surface).
-- `references/field-types.md` — `formElement`/`dataType` map; toggle, dynamicRows.
-- `references/validation-rules.md` — `required-entry`, `validate-number`, custom + server-side.
-- `references/dependent-fields.md` — show/hide via `imports`/`exports`, `switcherConfig`.
-- `references/controllers-and-routing.md` — controllers, ACL, routes, layout handle derivation.
-- `references/uploaders-wysiwyg.md` — image/file uploader controller + WYSIWYG wiring.
-- `references/edition-differences.md` — Open Source vs Adobe Commerce (staging, B2B).
-- `references/pitfalls.md` — blank-form / silent-save / 404 root causes and fixes.
-- `context/references/tdd-discipline.md` — shared test-first loop (Phase 3A).
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/form-xml-anatomy.md` — Phase 3: `{entity}_form.xml` structure + the naming contract.
+- `references/dataprovider-patterns.md` — Phase 3: DataProvider base classes, `getData()` shape, persistor.
+- `references/modifier-patterns.md` — Phase 3, modifier surface: `ModifierInterface` + Pool (optional surface).
+- `references/field-types.md` — Phase 1: `formElement`/`dataType` map; toggle, dynamicRows.
+- `references/validation-rules.md` — Phase 1, fields with rules: `required-entry`, `validate-number`, custom + server-side.
+- `references/dependent-fields.md` — Phase 3, dependent fields: show/hide via `imports`/`exports`, `switcherConfig`.
+- `references/controllers-and-routing.md` — Phase 3: controllers, ACL, routes, layout handle derivation.
+- `references/uploaders-wysiwyg.md` — Phase 3, uploader or WYSIWYG: image/file uploader controller + WYSIWYG wiring.
+- `references/edition-differences.md` — Phase 1, a feature that may be Commerce-only: Open Source vs Adobe Commerce (staging, B2B).
+- `references/pitfalls.md` — Phase 4: blank-form / silent-save / 404 root causes and fixes.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/form.xml`
-- `templates/data-provider.php`
-- `templates/controller-new.php`, `controller-edit.php`, `controller-save.php`, `controller-delete.php`
-- `templates/generic-button.php`, `back-button.php`, `save-button.php`, `delete-button.php`,
-  `save-and-continue-button.php`
-- `templates/routes.xml`, `acl.xml`, `menu.xml`, `layout-edit.xml`
-- `templates/modifier.php`, `di-modifier-pool.xml` (modifier surface)
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md` using the `{Vendor}` / `{Module}` /
-`{Entity}` / `{entity}` convention. Every token used must be registered there —
-`tests/test-placeholder-tokens.sh` enforces it.
+Every file in `templates/` is named in Phase 3.
 
 ## Scripts
 
