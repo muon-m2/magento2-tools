@@ -3,7 +3,7 @@
 Single source of truth for **who owns the remediation of a finding**. Every finding-producing
 skill (`review`, `security`, `perf-audit`, `upgrade`, `lint`, `marketplace`, `a11y-audit`,
 `breeze-compat`, and the consolidated `audit`) emits findings against the category vocabulary in
-`findings-schema.md`; this file joins each `(producer, category)` pair to the skill that fixes it.
+`finding-shape.md` and `findings-schema.md`; this file joins each `(producer, category)` pair to the skill that fixes it.
 
 Routing is a **contract, not a judgement call**. Skills must not restate this table and must not
 pick an executing skill ad hoc — resolve through `context/scripts/route-finding.sh`.

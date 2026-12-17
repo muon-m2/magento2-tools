@@ -2,16 +2,29 @@
 
 Part of the `feature` skill — read at the start of each of Phases 1–4 (gate steps stay in SKILL.md).
 
+## Files
+
+Read a file when its phase starts, and no other reference of this skill. `references/core-rules-detail.md` is for
+an edge case of a Core Rule.
+
+| Phase | Always | Only when |
+|-------|--------|-----------|
+| 1 | `references/modes.md` | another mode than `feature`: its file, named there |
+| 2 | `references/feature-blueprint-format.md`, `references/feature-folder-structure.md` | — |
+| 3 | `references/module-schema-guide.md`, `module-create/references/surfaces.md` | — |
+| 4 | `references/task-breakdown-guide.md` | TDD on: `references/tdd-mode.md` |
+
 ## Phase 1 — Elicit and Analyze
 
 **Goal:** understand the feature well enough to write a complete blueprint.
 
-0. **Pick a mode.** Read `references/modes.md`. Choose `feature` (default), `hotfix`,
+0. **Pick a mode.** Read `references/modes.md`, then the file of the chosen mode that its table names
+   (none for `feature`). Choose `feature` (default), `hotfix`,
    `extend`, or `spike` based on the request. State the chosen mode explicitly:
    > Mode: `hotfix`. Skipping Phases 3-4 — small change scope.
    In `hotfix` mode, Phases 3-4 are skipped. In `extend` mode, Phase 3 is skipped but a
    minimal Phase 4 still runs to write `plan.md` (with its `## Current State` checklist) —
-   it is **not** skipped. See `references/modes.md` for the exact per-mode pipeline.
+   it is **not** skipped. The mode's file has the exact pipeline.
    In `spike` mode, Phases 6-7 are reduced and findings are logged at Info.
 
 1. **Resolve `{Vendor}`** — do not assume a fixed vendor name:

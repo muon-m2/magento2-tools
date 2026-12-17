@@ -27,8 +27,7 @@ Determine:
    routes exist; omit `graphql-reference` when no GraphQL operations are found.
 
    `http-client.env.json` is emitted if and only if `{slug}.http` is.
-   `{slug}` is derived in `references/doc-structure.md` → *REST API Description
-   Artifacts*; it is what a consumer already sees in the URL, so the spec file, the
+   The script derives `{slug}` (`references/doc-api-artifacts.md` → *`{slug}` derivation*); it is what a consumer already sees in the URL, so the spec file, the
    collection and the endpoint stay greppable by one string.
 
    **GraphQL has no derivative artifact.** `etc/schema.graphqls` is already

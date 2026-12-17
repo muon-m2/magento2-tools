@@ -3,7 +3,7 @@
 Every Magento `getList`-style REST route takes a single
 `Magento\Framework\Api\SearchCriteriaInterface` parameter. The DTO walker in
 `scripts/extract-surface.sh` resolves types **module-locally** (see
-`references/surface-extraction.md`, surface 14, step 2), so that parameter falls
+`references/surface-rest.md`, surface 14, step 2), so that parameter falls
 outside the module and degrades to `"string"` — a body parameter that does not exist.
 
 Widening the walker to reach into `Magento\Framework` is not the fix: it would drag the
