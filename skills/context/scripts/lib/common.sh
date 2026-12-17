@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# common.sh — shared shell helpers for every script in this plugin. Source it, do not run it.
+#
+#   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+#   source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+#   m2_handle_help "$@"
+#
+# Provides:
+#   m2_info|m2_warn|m2_fail|m2_skip <message…>   one line on stderr, never stdout
+#   m2_usage_error <message…>                    FAIL line, then exit 2
+#   m2_die <message…>                            FAIL line, then exit 1
+#   m2_require <VAR> [<hint>]                    usage error unless that variable is non-empty
+#   m2_handle_help "$@"                          first argument --help/-h: print the calling
+#                                                script's header comment, exit 0
+#   m2_skill_version [<skill>]                   version from that skill's SKILL.md frontmatter;
+#                                                default: the skill that owns the calling script
+#   m2_plugin_version                            version from .claude-plugin/plugin.json
+#   m2_context_get <key>                         one top-level value from the context JSON
+#                                                ($CONTEXT_FILE, default .claude/.cache/context.json)
+#
+# Log line: "LEVEL: script: message", or "LEVEL: [run id] script: message" when M2_RUN_ID is set.
+# Sourcing changes no shell option, so a caller keeps its own `set` line. Works in bash 3.2.
+# The rules behind this file: docs/authoring-standard.md.
+
+if [ -n "${_M2_COMMON_LOADED:-}" ]; then return 0; fi
+_M2_COMMON_LOADED=1
+
+_M2_PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+
+_m2_log() {
+    local level="$1"; shift
+    local name; name="$(basename "$0")"
+    printf '%s: %s%s: %s\n' "$level" "${M2_RUN_ID:+[${M2_RUN_ID}] }" "${name%.sh}" "$*" >&2
+}
+m2_info() { _m2_log INFO "$@"; }
+m2_warn() { _m2_log WARN "$@"; }
+m2_fail() { _m2_log FAIL "$@"; }
+m2_skip() { _m2_log SKIP "$@"; }
+
+m2_die()         { m2_fail "$@"; exit 1; }
+m2_usage_error() { m2_fail "$@"; exit 2; }
+
+m2_require() { [ -n "${!1:-}" ] || m2_usage_error "$1 is required${2:+ ($2)}"; }
+
+m2_handle_help() {
+    case "${1:-}" in
+        --help|-h) awk 'NR==1 && /^#!/{next} /^#/{sub(/^# ?/, ""); print; next} {exit}' "$0"; exit 0 ;;
+    esac
+}
+
+m2_skill_version() {
+    local skill="${1:-}" dir version
+    if [ -z "$skill" ]; then
+        dir="$(cd "$(dirname "$0")" && pwd)"
+        case "$dir" in
+            "${_M2_PLUGIN_ROOT}/skills/"*) skill="${dir#"${_M2_PLUGIN_ROOT}/skills/"}"; skill="${skill%%/*}" ;;
+            *) m2_fail "m2_skill_version: $0 is not inside a skill, name one"; return 1 ;;
+        esac
+    fi
+    version="$(awk '/^---[[:space:]]*$/{c++; next} c==1 && /^version:/{print $2; exit}' \
+        "${_M2_PLUGIN_ROOT}/skills/${skill}/SKILL.md" 2>/dev/null)"
+    if [ -z "$version" ]; then m2_fail "no version in the frontmatter of skill '${skill}'"; return 1; fi
+    printf '%s\n' "$version"
+}
+
+m2_plugin_version() {
+    local version
+    version="$(sed -n -E 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' \
+        "${_M2_PLUGIN_ROOT}/.claude-plugin/plugin.json" 2>/dev/null | head -1)"
+    if [ -z "$version" ]; then m2_fail "no version in .claude-plugin/plugin.json"; return 1; fi
+    printf '%s\n' "$version"
+}
+
+# Prints nothing for a null or absent key. Returns 1 when the context cannot be read, so
+# "not configured" and "not resolved" stay distinguishable.
+m2_context_get() {
+    local file="${CONTEXT_FILE:-.claude/.cache/context.json}"
+    if [ ! -f "$file" ]; then m2_fail "context not found at ${file}, run the context skill first"; return 1; fi
+    python3 - "$file" "$1" <<'PY' || { m2_fail "context at ${file} is not readable JSON"; return 1; }
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding='utf-8') as fh:
+        value = json.load(fh).get(sys.argv[2])
+except (OSError, ValueError, AttributeError):
+    sys.exit(1)
+if value is not None:
+    print(value if isinstance(value, str) else json.dumps(value))
+PY
+}
