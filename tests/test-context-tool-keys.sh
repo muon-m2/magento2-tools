@@ -10,12 +10,12 @@ keys="$(awk '/^  "tools": \{/{t=1;next} t&&/^  \}/{exit} t' skills/context/scrip
 
 while IFS=: read -r file line ref; do
     key="${ref#ctx.tools.}"
-    printf '%s\n' "$keys" | grep -qxF -- "$key" || { echo "FAIL: $file:$line uses $ref, which the context does not have"; FAIL=1; }
+    grep -qxF -- "$key" <<< "$keys" || { echo "FAIL: $file:$line uses $ref, which the context does not have"; FAIL=1; }
 done < <(grep -rnoE 'ctx\.tools\.[a-z0-9_-]+' skills commands agents)
 
 # The same for the sample of the map in the tool matrix of lint.
 while IFS= read -r key; do
-    printf '%s\n' "$keys" | grep -qxF -- "$key" || { echo "FAIL: tool-matrix.md shows the key \"$key\", which the context does not have"; FAIL=1; }
+    grep -qxF -- "$key" <<< "$keys" || { echo "FAIL: tool-matrix.md shows the key \"$key\", which the context does not have"; FAIL=1; }
 done < <(awk '/^```json/{j=1;next} /^```/{j=0} j' skills/lint/references/tool-matrix.md | sed -n 's/^ *"\([^"]*\)": *"vendor.*/\1/p')
 
 [ "$FAIL" = 0 ] && echo "PASS: every tool key in the skills exists in the context"

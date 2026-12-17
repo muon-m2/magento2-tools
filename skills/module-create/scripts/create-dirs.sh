@@ -83,6 +83,11 @@ for arg in "$@"; do
     elif [[ "$arg" == "--verbose" ]]; then
         VERBOSE=1
     else
+        case "$arg" in
+            core|persistence|service_contracts|admin_config|admin_ui|frontend_ui|rest_api|graphql|cron|queue) ;;
+            i18n|tests|extensions) ;;   # sections of references/surfaces.md, always or automatically handled
+            *) m2_usage_error "unknown surface '$arg', nothing was created. See --help" ;;
+        esac
         SURFACES+=("$arg")
     fi
 done

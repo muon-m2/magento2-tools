@@ -134,7 +134,7 @@ CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_
 CACHE_TTL="${M2_CACHE_TTL:-86400}"
 if [[ "$USE_CACHE" == "true" && -f "$CACHE_FILE" ]]; then
     cache_stale=0
-    if [[ "$CACHE_TTL" -gt 0 ]] && find "$CACHE_FILE" -mmin +"$((CACHE_TTL / 60))" 2>/dev/null | grep -q .; then
+    if [[ "$CACHE_TTL" -gt 0 ]] && [[ -n "$(find "$CACHE_FILE" -mmin +"$((CACHE_TTL / 60))" 2>/dev/null)" ]]; then
         cache_stale=1
     fi
     cached_key=$(jget_php "$CACHE_FILE" "cacheKey")
@@ -356,7 +356,7 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
         [[ -n "$container" ]] && container_src=".claude/m2.json"
     fi
     # Drop a configured-but-not-running container so the patterns can try.
-    if [[ -n "$container" ]] && ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$container"; then
+    if [[ -n "$container" ]] && ! grep -qx "$container" <<< "$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
         container=""
         container_src=""
     fi
@@ -973,7 +973,7 @@ case "$RUNNER_KIND" in
         elif [[ -n "$LOCK_FILE" ]]; then
             for name in n98-magerun2 magerun2 n98-magerun2.phar; do
                 # shellcheck disable=SC2016  # $1 belongs to the shell in the container
-                if ${RUNNER} sh -c 'command -v "$1"' sh "$name" </dev/null 2>/dev/null | grep -q "/${name}\$"; then
+                if grep -q "/${name}\$" <<< "$(${RUNNER} sh -c 'command -v "$1"' sh "$name" </dev/null 2>/dev/null)"; then
                     T_MAGERUN2="\"${name}\""
                     MAGERUN2_SRC="runner: PATH"
                     break

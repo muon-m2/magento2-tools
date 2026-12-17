@@ -6,7 +6,8 @@
 #   - New phrases are appended at the end with empty translation columns.
 #   - Phrases present in the locale CSV but missing from the fresh extraction are
 #     considered obsolete and written to <locale>.obsolete.csv (NOT commented in-line —
-#     comments break Magento's translation loader).
+#     comments break Magento's translation loader). Phrases that this file already has stay in it,
+#     and a phrase that is back in the code gets its translation back from there.
 #   - Output is always valid Magento i18n CSV: two columns ("source","translation"),
 #     CRLF or LF preserved from the original locale CSV.
 #
@@ -20,7 +21,8 @@
 #
 # Exit codes:
 #   0   success (writes summary to stderr)
-#   2   bad arguments / file missing
+#   2   bad arguments / file missing / no phrase in the fresh CSV, so that a failed extraction
+#       cannot empty the locale
 #   3   python3 not available
 
 set -uo pipefail
@@ -84,6 +86,11 @@ obsolete_path = os.environ['OBSOLETE']
 fresh_rows, _ = read_rows(fresh_path)
 locale_rows, nl = read_rows(locale_path)
 
+if locale_rows and not fresh_rows:
+    print(f'FAIL: merge-csv: no phrase in {fresh_path}, so {locale_path} was not changed', file=sys.stderr)
+    sys.exit(2)
+parked = dict(read_rows(obsolete_path)[0]) if os.path.exists(obsolete_path) else {}
+
 fresh_keys = {r[0]: r for r in fresh_rows}
 locale_keys = {r[0]: r for r in locale_rows}
 
@@ -98,14 +105,17 @@ for src, tr in locale_rows:
         merged.append([src, tr])  # keep existing translation
     # else: source is no longer in fresh — handled below as obsolete
 
-# 2. Append new phrases from fresh, in fresh order, with empty translation.
+# 2. Append new phrases from fresh, in fresh order. The translation is empty, unless an earlier run
+#    moved the phrase to the obsolete file.
 for src, _ in fresh_rows:
     if src not in seen_in_locale:
-        merged.append([src, ''])
+        merged.append([src, parked.get(src, '')])
         seen_in_locale.add(src)
 
-# 3. Collect obsolete phrases.
-obsolete = [r for r in locale_rows if r[0] not in fresh_keys]
+# 3. Collect obsolete phrases: those of earlier runs first. The locale knows the newer translation.
+newly_obsolete = [r for r in locale_rows if r[0] not in fresh_keys]
+obsolete = [[src, tr] for src, tr in parked.items() if src not in fresh_keys and src not in locale_keys]
+obsolete += newly_obsolete
 
 # Write merged locale CSV.
 write_rows(locale_path, merged, nl)
@@ -119,7 +129,7 @@ else:
 
 added = sum(1 for r in merged if r[0] not in {x[0] for x in locale_rows})
 sys.stderr.write(
-    f"INFO: merge-csv: kept={len(merged) - added} added={added} obsolete={len(obsolete)} "
+    f"INFO: merge-csv: kept={len(merged) - added} added={added} obsolete={len(newly_obsolete)} "
     f"(locale={locale_path})\n"
 )
 if obsolete:

@@ -85,7 +85,8 @@ if [ -d var ]; then
     TAR_PATHS+=(var)
 fi
 
-if [ "$INCLUDE_VENDOR" = "1" ] && [ -d vendor ]; then
+if [ "$INCLUDE_VENDOR" = "1" ]; then
+    [ -d vendor ] || m2_die "--include-vendor requested but there is no vendor/ in $PWD"
     TAR_PATHS+=(vendor)
 fi
 

@@ -52,7 +52,7 @@ if [ -n "$MAGENTO_CLI" ]; then
     # layouts and is bind-mounted into the container, so it is visible on the host.
     cli_out_rel="var/.i18n-extract.$$.csv"
     host_out="${MAGENTO_ROOT%/}/${cli_out_rel}"
-    if "${cli_argv[@]}" i18n:collect-phrases "$MODULE_PATH" -o "$cli_out_rel" 2>/dev/null; then
+    if "${cli_argv[@]}" i18n:collect-phrases "$MODULE_PATH" -o "$cli_out_rel" >/dev/null 2>&1; then
         # The CLI wrote to $cli_out_rel relative to the Magento root. That same file is
         # visible on the host at $host_out (bind mount for docker; identical path for
         # bare). Move it to the caller's requested $OUTPUT.
@@ -70,6 +70,7 @@ if [ -n "$MAGENTO_CLI" ]; then
         # the regex scan rather than letting the merge read a nonexistent file.
         m2_warn "collect-phrases output not visible on host ($host_out); using regex fallback"
     fi
+    rm -f "$host_out"   # what a failed run may have left
 fi
 
 # Regex fallback
