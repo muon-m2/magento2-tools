@@ -52,17 +52,23 @@ If a path is unavailable, proceed from your Magento 2 expertise and note this in
    or `src/app/code/<Vendor>/<Module>` (or another path from the brief). Use `Glob`/`Bash` to
    confirm the actual root.
 
-2. **Enumerate the relevant surface** — use `Glob` and `Grep` to list all PHP classes, XML configs,
-   and layout files relevant to the question. Focus on:
-   - Routes and controllers (`routes.xml`, `*Controller*.php`)
-   - Service-layer classes (`*Interface.php`, `*Service.php`, `*Repository.php`, `*Management.php`)
-   - Models and resource models (`Model/*.php`, `Model/ResourceModel/*.php`)
-   - DI wiring (`etc/di.xml`) — virtualTypes, preferences, plugins, constructor injection
-   - Events and observers (`etc/events.xml`, `Observer/*.php`)
-   - Plugins (`Plugin/*.php`, `Interceptor` references in `di.xml`)
-   - Preferences (type overrides in `di.xml`)
-   - Service contracts (`Api/*.php`, `Api/Data/*.php`)
-   - Cross-module dependencies (`module.xml` `<sequence>`, `composer.json` `require`)
+2. **Get the wiring from the index** — run these scripts, do not read them. They print a few lines with
+   `file:line`, module, area and the result where several modules touch one thing:
+
+   ```bash
+   CTX="${CLAUDE_PLUGIN_ROOT}/skills/context/scripts"
+   "$CTX/task-brief.sh" Acme_Checkout            # files, extension points, dependents, risks; add class names for detail
+   "$CTX/wiring-query.sh" --class='Acme\Checkout\Model\Total'  # or --event= --table= --route= --handle= --topic= --module=
+   ```
+
+   - Run them from the project root. They write nothing but `.claude/.cache/wiring.json`.
+   - A class also inherits plugins from its parents and interfaces. Query each of those names too.
+   - Exit code 2, or an `INCOMPLETE` line: search the named files, or all `di.xml`, `events.xml`, `routes.xml`,
+     `webapi.xml`, `crontab.xml`, `db_schema.xml`, queue and layout XML, with `Grep` instead. Say so in the map.
+
+   Then find with `Glob` and `Grep` what XML does not show: controllers, service and model classes
+   (`*Interface.php`, `*Service.php`, `*Repository.php`, `*Management.php`, `Model/`), plugin methods (`Plugin/*.php`),
+   observers (`Observer/*.php`), service contracts (`Api/`), `dispatch(` calls, and `composer.json` `require`.
 
 3. **Read the key files** — `Read` the files that are directly in scope. Cite every claim as
    `file:line`.
@@ -135,6 +141,6 @@ appeared suspicious). Do not speculate — only list what was actually ambiguous
 
 ---
 
-**Read-only constraint:** Do **not** modify any file. Do **not** emit severity-ranked findings —
+**Read-only constraint:** Do **not** modify any file (the two scripts above keep their own cache). Do **not** emit severity-ranked findings —
 refer to `reviewer` for quality review after the caller has this comprehension map.
 Cite all evidence as `file:line`.

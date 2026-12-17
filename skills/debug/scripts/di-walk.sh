@@ -9,6 +9,9 @@
 # parent classes or implemented interfaces, and does NOT expand virtualType entries.
 # For authoritative inheritance-aware resolution use `bin/magento dev:di:info`.
 #
+# Reads each XML file from .claude/.cache/wiring.json when that index holds its current content, else from the
+# file itself. The answer is the same. A file that cannot be read is named on stderr.
+#
 # Inputs (env vars, optional): CONTEXT_FILE, for the default module root.
 #
 # Exits: 0 ok; 2 usage or environment error.
@@ -57,17 +60,20 @@ done
 if [ "${#EXISTING_ROOTS[@]}" -eq 0 ]; then
     m2_usage_error "no DI roots found (looked in: ${ROOTS[*]})"
 fi
-FILES="$(find "${EXISTING_ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
 
-FQCN="$FQCN" FILES="$FILES" python3 -I <<'PY'
+# The list goes through descriptor 3: a large vendor/ does not fit into an environment variable.
+FQCN="$FQCN" LIB="${SCRIPT_DIR}/../../context/scripts/lib" python3 -I -B - <<'PY' \
+    3< <(find "${EXISTING_ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null)
 import json
 import os
-import re
 import sys
-import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.environ['LIB'])
+from wiring import Records  # noqa: E402
 
 fqcn = os.environ['FQCN']
-files = os.environ.get('FILES', '').strip().splitlines()
+files = os.fdopen(3, errors='surrogateescape').read().splitlines()
+read = Records().get_or_warn
 
 preferences = []
 plugins = []
@@ -81,35 +87,27 @@ def normalize(s: str) -> str:
 target = normalize(fqcn)
 
 for path in files:
-    if not path:
-        continue
-    try:
-        tree = ET.parse(path)
-    except Exception:
-        continue
-    for el in tree.iter():
-        tag = el.tag.split('}')[-1]
-        if tag == 'preference' and normalize(el.get('for') or '') == target:
-            preferences.append({'file': path, 'impl': el.get('type')})
-        if tag == 'type' and normalize(el.get('name') or '') == target:
-            for child in list(el):
-                ctag = child.tag.split('}')[-1]
-                if ctag == 'plugin':
-                    plugins.append({
-                        'file': path,
-                        'name': child.get('name'),
-                        'class': child.get('type'),
-                        'sortOrder': int(child.get('sortOrder', '0')),
-                        'disabled': child.get('disabled', 'false'),
-                    })
-                if ctag == 'arguments':
-                    for arg in child.findall('{*}argument'):
-                        args.append({
-                            'file': path,
-                            'arg': arg.get('name'),
-                            'type': arg.get('{http://www.w3.org/2001/XMLSchema-instance}type'),
-                            'value': (arg.text or '').strip(),
-                        })
+    for rec in read(path, 'di', 'di-walk'):
+        kind = rec['k']
+        if kind == 'preference' and normalize(rec.get('for') or '') == target:
+            preferences.append({'file': path, 'impl': rec.get('type')})
+        if rec.get('virtual') or normalize(rec.get('on') or '') != target:
+            continue
+        if kind == 'plugin':
+            plugins.append({
+                'file': path,
+                'name': rec.get('name'),
+                'class': rec.get('type'),
+                'sortOrder': int(rec.get('sort', '0')),
+                'disabled': rec.get('disabled', 'false'),
+            })
+        if kind == 'arg':
+            args.append({
+                'file': path,
+                'arg': rec.get('name'),
+                'type': rec.get('xsi'),
+                'value': rec['value'],
+            })
 
 plugins.sort(key=lambda p: (p['sortOrder'], p['name'] or ''))
 
