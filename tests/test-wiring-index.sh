@@ -83,13 +83,14 @@ ask 2; ask 2 --event=a --table=b; ask 2 --event=a --nope; ask 2 --event=a --limi
 # --- freshness: every kind of change is noticed without a rebuild ----------------------------------------
 state() { bash "$BUILD" --check > "$WORK/state" 2>&1; echo $?; }
 [ "$(state)" = 0 ] || fail "--check after a query: $(cat "$WORK/state")"
-before="$(cat "$INDEX")"; ask 0 --event=x; [ "$(cat "$INDEX")" = "$before" ] || fail "the index is rewritten without a change"
 
 SHOP=app/code/Acme/Shop/etc
 cp -p "$SHOP/events.xml" "$WORK/keep"
 # Same size, same date: only ctime differs. Waiting moves the file out of the window that compares content.
 sleep 3.2; rm -f "$INDEX"; ask 0 --event=thing_save_after
 grep -q '"sha"' "$INDEX" && fail "old files are still compared by content"
+# Only now: an index of new files is written once more when they leave that window.
+before="$(cat "$INDEX")"; ask 0 --event=x; [ "$(cat "$INDEX")" = "$before" ] || fail "the index is rewritten without a change"
 sed 's/Observer\\Log/Observer\\Lag/' "$WORK/keep" > "$SHOP/events.xml"; touch -r "$WORK/keep" "$SHOP/events.xml"
 [ "$(state)" = 1 ] || fail "--check misses a change that keeps size and date"
 ask 0 --event=thing_save_after; has 'Acme\Shop\Observer\Lag'; has_not 'Observer\Log'
@@ -101,6 +102,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import wiring
 path = sys.argv[2]
+os.utime(path)  # "just now", however slow this machine is
 entry = wiring.entry_for(path, 'events')
 assert 'sha' in entry, 'a file changed just now is not marked'
 with open(path, 'r+b') as fh:

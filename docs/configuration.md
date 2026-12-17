@@ -62,7 +62,7 @@ Env vars win over `.claude/m2.json`:
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `M2_PHP_CONTAINER` | auto-detect | Name of the running PHP container. If the named container isn't running, detection falls through to generic name patterns, and takes only a container that mounts this project or whose Compose project lives in it. |
+| `M2_PHP_CONTAINER` | auto-detect | Name of the running PHP container. It wins over a `Runner:` line in `CLAUDE.md` and over detection. If it isn't running, `doctor` says so and detection goes on: the `CLAUDE.md` line, Compose, then name patterns, which take only a container that mounts this project or whose Compose project lives in it. |
 | `M2_MAGENTO_ROOT` | auto-detect (`.` or `src`) | Magento root inside the repo. |
 | `M2_CHECK_TIMEOUT` | `60` | Seconds that `doctor`, the pending-work check of `deploy` and magerun2 wait for one command. |
 | `M2_CACHE_TTL` | `86400` (24h) | Context cache TTL in seconds; `0` disables caching. |

@@ -26,11 +26,31 @@ Observer/Save.php|observer
 Cron/Clean.php|cron
 Controller/Index/Index.php|controller
 ViewModel/Note.php|viewmodel
+Console/Command/Sync.php|command
+Ui/Component/Listing/Column/Actions.php|ui
+Setup/Patch/Data/AddNotes.php|setup
+Setup/Patch/Data/AddMore.php|-
+Setup/Patch/Data/AddOld.php|-
+Helper/Data.php|helper
+Gateway/Client.php|other
+Modeling/Shape.php|other
+Api/NoteInterface.php|-
+Api/Both.php|api
+view/frontend/helper.php|-
+etc/config.php|-
+.cache/Dump.php|-
+rector.php|-
 registration.php|-
 Service/readme.md|-'
 while IFS='|' read -r f kind; do mkdir -p "m/$(dirname "$f")"; echo '<?php' > "m/$f"; done <<< "$LIST"
 # The test of the other Price: a name alone does not count, the place does.
 mkdir -p m/Test/Unit/Service/Sub; echo '<?php' > m/Test/Unit/Service/Sub/PriceTest.php
+
+mkdir -p m/Test/Integration/Setup/Patch/Data m/Test/Unit/Setup/Patch/Data
+echo '<?php' > m/Test/Integration/Setup/Patch/Data/AddMoreTest.php
+echo '<?php' > m/Test/Unit/Setup/Patch/Data/AddOldTest.php
+printf '<?php\n/** The class that stores notes. */\ninterface NoteInterface\n{\n}\n' > m/Api/NoteInterface.php
+printf '<?php\ninterface A {}\nfinal class Both implements A {}\n' > m/Api/Both.php
 
 run m/
 [ "$rc" = 0 ] || fail "exit $rc: $(cat err)"
@@ -39,7 +59,8 @@ import json, os
 got = json.load(open('out'))['untested']
 want = sorted(tuple(x.split('|')) for x in os.environ['LIST'].splitlines() if not x.endswith('|-'))
 assert sorted((x['source'], x['type']) for x in got) == want, want
-assert all(x['expected_test'] == 'Test/Unit/' + x['source'][:-4] + 'Test.php' for x in got)
+suite = lambda x: 'Integration' if x['type'] == 'setup' else 'Unit'
+assert all(x['expected_test'] == f"Test/{suite(x)}/{x['source'][:-4]}Test.php" for x in got)
 PY
 run; [ "$rc" = 2 ] || fail "no path: exit $rc"
 run nowhere; [ "$rc" = 2 ] && [ ! -s out ] || fail "a missing path: exit $rc"

@@ -28,6 +28,7 @@ for name in RECORDS:
 if '`--parent=<run id>`' not in read(REF + 'cli-contract.md'): bad.append('cli-contract.md: no --parent')
 if not re.search(r'failed write never stops the work', use): bad.append('run-manifest.md: a failed write must not stop the work')
 
+if 'dry run writes no run record' not in use: bad.append('run-manifest.md: "Use in a skill", the part that skills read, does not rule out a dry run')
 if 'hooks/run-tracker.sh' not in use or re.search(r'^\|.*`subagent ', use, re.M):
     bad.append('run-manifest.md: subagents are recorded by the hook, not by hand')
 

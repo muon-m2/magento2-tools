@@ -1,6 +1,6 @@
 ---
 name: test-generate
-version: 1.3.0
+version: 1.3.1
 description: >-
   Generate tests for an existing Magento 2 module: unit, integration, REST/GraphQL API, JavaScript
   (Jasmine), MFTF. Use when tests are missing or coverage is below a target. Asks before it
@@ -48,8 +48,8 @@ Use the context document already in this conversation, else invoke `context` ("R
 
 Per module, `bash ${CLAUDE_SKILL_DIR}/scripts/coverage-gap.sh <module-path>` prints the gaps as JSON. Identify:
 
-- Source classes lacking tests (Service, Plugin, Observer, Resolver, Controller, Cron,
-  Consumer)
+- Source classes lacking tests, with their type. A setup patch needs an integration test. Pure data containers
+  and constants-only classes need none (`references/test-types.md`)
 - Coverage gap from latest Clover/JUnit reports (if present in `var/log/`)
 - Surfaces warranting non-unit tests (persistence → integration, rest_api/graphql → API,
   frontend_ui with JS → Jasmine, admin_ui → MFTF)

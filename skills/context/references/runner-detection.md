@@ -21,33 +21,37 @@ mode — read `runner_kind` instead.
 
 ## Priority Order
 
-1. **`CLAUDE.md` hint.** If `CLAUDE.md` contains `Docker prefix:` or `Runner:` (e.g.
-   `Docker prefix: docker exec -it my-php`), use the value verbatim.
-   `runner_kind = "custom"`. `resolution_source.runner = "CLAUDE.md hint"`.
+1. **A container the user named**, while it runs: the `M2_PHP_CONTAINER` environment variable, else
+   `"php_container"` in `.claude/m2.json`.
+    - `runner = "docker exec -i {container}"`, `runner_kind = "docker-exec"`.
+    - When it is the container of the Compose service that step 3 would pick, the runner is the Compose command
+      of step 3, because that sets the user. `resolution_source.runner` names both.
+    - One that does not run is dropped, and detection goes on. `doctor` reports it.
 
-2. **Docker Compose running container.**
-    - Probe: `docker compose ps --services --filter status=running` and check membership of `php`.
-    - If matched → `runner = "docker compose exec -T -u {magento_user} php"`,
+2. **`CLAUDE.md` hint.** If `CLAUDE.md` contains `Docker prefix:` or `Runner:` (e.g.
+   `Docker prefix: docker exec -i my-php`), use the value verbatim.
+   `runner_kind = "custom"`, or `bare` for `Runner: php`. `resolution_source.runner = "CLAUDE.md hint"`.
+
+3. **Docker Compose running container.**
+    - Probe: `docker compose ps --services --filter status=running`. A service named `php`, `phpfpm` or `php-fpm`
+      is taken first, then `fpm` or `web`.
+    - If matched → `runner = "docker compose exec -T -u {magento_user} {service}"`,
       `runner_kind = "docker-compose"`.
     - `{magento_user}` resolves from `CLAUDE.md` `Docker user:` or defaults to `magento`.
 
-3. **Bare `docker exec` with a known container.** Resolution order (most specific wins):
-    - `M2_PHP_CONTAINER` environment variable, if set.
-    - `.claude/m2.json` `"php_container"` key, if present.
-    - Otherwise generic name patterns: `magento.*php`, `m2.*php`, any `<name>-php`
-      (optionally suffixed `-1`), or a bare `php` container. No project name is hardcoded.
-      The container must also belong to this project: it mounts the project, or its Compose project
+4. **A container found by its name.** Patterns: `magento.*php`, `m2.*php`, any `<name>-php`
+   (optionally suffixed `-1`), or a bare `php` container. No project name is hardcoded.
+    - The container must also belong to this project: it mounts the project, or its Compose project
       lives there. Others are ignored with a warning, because a command in another project's
       container would change the wrong store.
-    - A configured container that is not running falls through to the patterns.
     - Matched → `runner = "docker exec -i {container}"`, `runner_kind = "docker-exec"`.
 
-4. **Bare PHP.**
+5. **Bare PHP.**
     - Probe: `command -v php && php --version` — both must succeed.
     - `runner = ""` (empty) and `runner_kind = "bare"`.
     - `resolution_source.runner = "bare php on PATH"`.
 
-5. **No runner.** `runner = ""`, `runner_kind = "null"`. Consumers that require PHP must
+6. **No runner.** `runner = ""`, `runner_kind = "null"`. Consumers that require PHP must
    report "no PHP runner available" and refuse to proceed.
 
 ## Magento CLI Resolution
@@ -73,7 +77,7 @@ with `WORKDIR /var/www/html`, the command resolves inside the container's workdi
 Magento installs that have a `docker-compose.yml` define the correct PHP version,
 extensions, and Magento root layout. Host PHP may differ. Use Docker when both are
 available; override via `CLAUDE.md` (`Runner: php`) to force bare PHP — that path also
-sets `runner_kind = "custom"`.
+sets `runner_kind = "bare"`.
 
 ## Why `-T` and `-u magento`
 

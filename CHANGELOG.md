@@ -6,11 +6,25 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.0.1] — 2026-12-17 — The PHP container you name is the one that is used
+
+Small corrections to 3.0.0. If you set a PHP container and also have a `Runner:` line in `CLAUDE.md` or a running
+Compose project, check once with `/magento2-tools:doctor` which one is used now.
 
 ### Fixed
+- **context:** a running container named in `M2_PHP_CONTAINER`, or as `php_container` in `.claude/m2.json`, now wins
+  over a `Runner:` line in `CLAUDE.md` and over Compose, as documented. Before, it was ignored without a word. If it is
+  the container of the Compose service, commands still run as the same user as before; in any other container they run as
+  that container's default user. The cached project context is built anew once after the update.
+- **doctor** reports a named container that is not running also when Compose or `CLAUDE.md` takes its place.
+- **test-generate:** the list of untested classes covers every folder of the module. Classes in `Console/`, `Ui/`,
+  `Setup/`, `Helper/` and folders of your own were never listed. A setup patch asks for an integration test.
+  Interfaces are no longer listed.
+- **Run records:** a dry run, such as `upgrade --dry-run`, no longer writes one. A run that finished no longer
+  shows a step as still "started".
 - **Test suite:** checks of the form `tool | grep -q` could fail by chance on a busy machine, which stopped the first
   publishing run of 3.0.0, or pass when they should not. All tests now read the output first, and a test keeps the form out.
+  Two more tests no longer depend on the speed of the machine or on your git signing setup.
 
 ## [3.0.0] — 2026-12-17 — One way of working in every skill
 

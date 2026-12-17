@@ -24,7 +24,7 @@ the rules for bumping.
 | breeze-compat   | 1.2.0   |
 | breeze-theme    | 1.1.0   |
 | cli-command     | 1.2.0   |
-| context         | 1.17.0  |
+| context         | 1.17.1  |
 | data-migration  | 1.4.0   |
 | debug           | 2.0.0   |
 | deploy          | 1.6.0   |
@@ -47,9 +47,9 @@ the rules for bumping.
 | review          | 2.6.0   |
 | security        | 2.2.0   |
 | system-config   | 1.2.0   |
-| test-generate   | 1.3.0   |
+| test-generate   | 1.3.1   |
 | triage          | 1.1.0   |
-| upgrade         | 1.3.0   |
+| upgrade         | 1.3.1   |
 | webapi          | 1.1.0   |
 | widget          | 1.1.0   |
 <!-- END GENERATED: versions -->

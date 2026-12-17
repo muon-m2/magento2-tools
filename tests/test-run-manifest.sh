@@ -46,6 +46,18 @@ rm "$DOCS_ROOT/runs/.lock"
 bash "$RM" finish "$id" completed || fail "finish"
 refuses 1 "write after finish"        phase "$id" 8 started
 
+# "completed" closes a phase whose end was not recorded and says so. Another outcome keeps where the run stopped.
+phases() { bash "$RM" show "$1" | python3 -I -c 'import json, sys
+print(*(f"{p['"'id'"']}:{p['"'status'"']}:{p['"'reason'"']}:{bool(p['"'endedAt'"'])}" for p in json.load(sys.stdin)["phases"]))'; }
+for how in completed partial; do
+    open_id="$(bash "$RM" start fix)"
+    bash "$RM" phase "$open_id" 1 started; bash "$RM" phase "$open_id" 1 completed
+    bash "$RM" phase "$open_id" 2 skipped --reason=none; bash "$RM" phase "$open_id" 3 started
+    bash "$RM" finish "$open_id" "$how" --reason=x
+    case "$how" in completed) last="completed:closed by finish:True" ;; *) last="started:None:False" ;; esac
+    [ "$(phases "$open_id")" = "1:completed:None:True 2:skipped:none:True 3:$last" ] || fail "finish $how: $(phases "$open_id")"
+done
+
 DOC="$DOCS_ROOT/runs/$id.json" ID="$id" python3 - <<'PY' || FAIL=1
 import json, os, re, sys
 d = json.load(open(os.environ['DOC'])); bad = []

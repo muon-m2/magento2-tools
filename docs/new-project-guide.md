@@ -52,7 +52,7 @@ non-standard setups, commit a `.claude/m2.json`:
 ```
 
 or export `M2_PHP_CONTAINER` / `M2_MAGENTO_ROOT` (env wins over file). A configured
-container that is not running falls through to generic detection, and changing any
+container wins over a `Runner:` line in `CLAUDE.md`. One that is not running falls through to detection, and changing any
 override busts the resolver cache automatically.
 
 ## Step 3 — Validate the context

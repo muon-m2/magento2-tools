@@ -12,7 +12,7 @@ that the summary leaves out.
   "skill": "context",
   "skillVersion": "{version}",
   "resolvedAt": "2026-05-26T14:30:00Z",
-  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:3",
+  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:4",
 
   "vendor": "Acme",
   "vendor_lower": "acme",
@@ -136,7 +136,7 @@ that the summary leaves out.
 - `execution_mode` — `agents`, `inline` or `auto` from `.claude/m2.json`, else `null`. See
   `context/references/execution-modes.md`.
 - `cacheKey` — what the document was resolved from:
-  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:<n>`. `doc` is the shape of
-  this document, raised with a new field. The resolver returns the
+  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:<n>`. `doc` stands for the
+  plugin's own rules, raised with a new field or when the same input gives another value. The resolver returns the
   cached document only when the recomputed key is byte-identical.
 - `resolution_source` — where each value came from, or why it is `null`.

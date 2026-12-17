@@ -531,6 +531,10 @@ elif command == 'finish':
         stop(2, f"outcome {args['outcome']} needs --reason")
     doc['outcome'], doc['outcomeReason'] = args['outcome'], reason
     doc['endedAt'], doc['durationSeconds'] = now, seconds(doc['startedAt'], now)
+    if args['outcome'] == 'completed':
+        for phase in rows(doc, 'phases'):
+            if phase.get('status') == 'started':
+                phase['status'], phase['endedAt'], phase['reason'] = 'completed', now, 'closed by finish'
 elif command == 'resume':
     fits = resume(doc)
     doc['resumes'].append({'at': now, 'unchanged': fits})
