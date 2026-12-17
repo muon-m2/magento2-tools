@@ -122,7 +122,7 @@ X
 ask 0
 has 'Laminas\Error\Error: Wrapped'; has 'app/code/Acme/Shop/Model/Thing.php:5'
 has '   - Acme_Shop, Acme\Shop\Model\Thing, app/code/Acme/Shop/Model/Thing.php'
-printf '{"vendor":"Other"}' > "$WORK/context.json"
+printf '{"vendor":"Baz"}' > "$WORK/context.json"
 CONTEXT_FILE="$WORK/context.json" ask 0; has 'fix, in the repository of this package'
 
 # --- customer data ----------------------------------------------------------------------------------------------
