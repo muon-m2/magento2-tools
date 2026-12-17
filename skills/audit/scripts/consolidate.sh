@@ -153,6 +153,9 @@ for path in sys.argv[1:]:
                 f['dimensions'] = dims
                 merged[key] = f
 
+if not coverage:
+    sys.exit('FAIL: consolidate: none of the dimension documents could be read')
+
 findings = sorted(merged.values(),
                   key=lambda f: SEV_RANK.get(f.get('severity', 'info'), 0), reverse=True)
 

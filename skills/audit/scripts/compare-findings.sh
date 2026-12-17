@@ -224,11 +224,16 @@ for tool, status in (cur.get("tools") or {}).items():
     if status in BAD_STATUS and (base.get("tools") or {}).get(tool) != status:
         untrusted.add(owner_of(tool, None))
 
-# The dimensions that ran now; None when an audit document does not list them.
-if cur.get("skill") == "audit":
-    ran = {c.get("dimension") for c in cur.get("dimension_coverage") or []} or None
-else:
+# The dimensions that ran now. None, for "unknown", is only for an older audit document without the
+# list. An empty list, or one that is missing because its hook failed, means that nothing is proven.
+if cur.get("skill") != "audit":
     ran = {cur.get("skill", "")}
+elif "dimension_coverage" in cur or any(
+        isinstance(e, dict) and e.get("scanner") in ("post-json-hook", "consolidate")
+        for e in cur.get("scanner_errors") or []):
+    ran = {c.get("dimension") for c in cur.get("dimension_coverage") or []}
+else:
+    ran = None
 
 
 def rerun_is_trusted(finding):

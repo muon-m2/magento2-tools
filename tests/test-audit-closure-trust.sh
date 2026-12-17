@@ -66,5 +66,26 @@ closure "found again although a scanner failed" "P:closed S:still_open" "$WORK/b
 closure "the same scanner already failed in the baseline" "P:closed S:closed" "$WORK/baseX.json" "$WORK/crash.json"
 closure "only the SARIF copy failed" "P:closed S:closed" "$WORK/base.json" "$WORK/sarif.json"
 
+# The coverage list is written by a hook. When that failed, or the list is empty, nothing proves a re-run.
+cover() { # cover <name> <python statement on d>
+    python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(d, open(sys.argv[3], "w"))' \
+        "$WORK/clean.json" "$2" "$WORK/$1.json"
+}
+cover empty 'd["dimension_coverage"] = []'
+cover nohook 'del d["dimension_coverage"]; d["scanner_errors"] = [{"scanner": "post-json-hook", "stderr": "x"}]'
+cover old 'del d["dimension_coverage"]'
+closure "an empty coverage list" "P:skipped S:skipped" "$WORK/base.json" "$WORK/empty.json"
+closure "the coverage hook failed" "P:skipped S:skipped" "$WORK/base.json" "$WORK/nohook.json"
+closure "an older document without the list" "P:closed S:closed" "$WORK/base.json" "$WORK/old.json"
+
+# An audit that could read none of its inputs must not pass.
+echo 'not json' > "$WORK/broken.json"
+INPUT_JSONS="$WORK/broken.json" TARGET_MODULE=Acme_Test TARGET_PATH=app/code/Acme/Test \
+    OUTPUT_DIR="$WORK/unreadable" bash "$REPO/skills/audit/scripts/consolidate.sh" >/dev/null 2>&1
+rc=$?
+[ "$rc" -eq 4 ] || { echo "FAIL: consolidate exited $rc with no readable input, expected 4"; FAIL=1; }
+[ -z "$(ls "$WORK/unreadable" 2>/dev/null)" ] || { echo "FAIL: consolidate wrote a report from no input"; FAIL=1; }
+
 [ "$FAIL" -eq 0 ] && echo "PASS: no finding is closed by a scan that did not run"
 exit "$FAIL"
