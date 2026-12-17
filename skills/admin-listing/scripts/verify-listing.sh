@@ -23,7 +23,7 @@ MODULE_ROOT="${1:-}"
 [ -n "$MODULE_ROOT" ] || m2_usage_error "usage: verify-listing.sh <module_root> [Entity]"
 [ -d "$MODULE_ROOT" ] || m2_usage_error "not a directory: $MODULE_ROOT"
 
-# The slash: find does not enter a link without it, and nothing checked would read as fine.
+# The slash: without it find does not enter a module that is a link.
 find "${MODULE_ROOT%/}/" -type f \( \
        -path '*/view/adminhtml/ui_component/*_listing.xml' \
     -o -path '*/view/adminhtml/layout/*.xml' \

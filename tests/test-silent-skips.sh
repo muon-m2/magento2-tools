@@ -73,7 +73,7 @@ printf '<?php\nparse error here(\n' > app/code/Acme/Note/Controller/Adminhtml/Br
 if command -v php >/dev/null 2>&1; then
     run bash "$S/review/scripts/collect-evidence.sh" link; out 'Errors parsing' "collect-evidence on a link"
     for s in admin-form/scripts/verify-form.sh admin-listing/scripts/verify-listing.sh; do
-        run bash "$S/$s" link; [ "$rc" != 0 ] || fail "$s: a broken controller passes when the module is a link"
+        run bash "$S/$s" link; out 'Broken.php' "$s on a link"
     done
 fi
 rm app/code/Acme/Note/Controller/Adminhtml/Broken.php
