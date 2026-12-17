@@ -2,7 +2,10 @@
 # resolve-context.sh — resolve Magento 2 project context and emit JSON to stdout.
 #
 # Usage:
-#   ./scripts/resolve-context.sh [--no-cache]
+#   ./scripts/resolve-context.sh [--no-cache | --no-write]
+#
+#   --no-cache  resolve again even when the cache is still valid
+#   --no-write  the same, and leave the cache file as it is
 #
 # Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
 # Returns a single JSON object matching references/context-schema.md.
@@ -17,7 +20,11 @@ m2_handle_help "$@"
 
 CACHE_FILE=".claude/.cache/context.json"
 USE_CACHE=true
-[[ "${1:-}" == "--no-cache" ]] && USE_CACHE=false
+WRITE_CACHE=true
+case "${1:-}" in
+    --no-cache) USE_CACHE=false ;;
+    --no-write) USE_CACHE=false; WRITE_CACHE=false ;;
+esac
 
 # --- JSON parser (PHP-first, jq fallback) ---
 # Usage: jget <file> <jq-path-or-php-path>
@@ -116,7 +123,7 @@ M2_FILE=""
 # hashes, the optional .claude/m2.json override file, and the M2_* env overrides — so
 # changing any override busts the cache instead of returning a stale result. `doc` is the shape of the
 # document: raise it with a new field, so that a cache written by an older plugin version is not used.
-CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:2"
+CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:3"
 
 # --- Cache check ---
 # The cache key busts on content change (lock/json/CLAUDE.md/m2.json hashes + env overrides),
@@ -949,16 +956,50 @@ T_GH=$(probe_tool gh 'command -v gh' "gh")
 T_CURL=$(probe_tool curl 'command -v curl' "curl")
 T_HEADLESS_BROWSER=$(probe_headless_browser)
 
+# n98-magerun2 or magerun2, for a few read-only extras (magerun.sh). It needs the PHP and the database
+# connection of the store, so a copy inside the runner comes first and one on the host is the last choice.
+# The value has no runner prefix, like the vendor/bin tools; the source says where it runs.
+T_MAGERUN2="null"
+MAGERUN2_SRC=""
+MAGERUN2_LOCAL="${MAGENTO_ROOT%/}/vendor/bin/n98-magerun2"
+[[ "$MAGENTO_ROOT" == "." ]] && MAGERUN2_LOCAL="vendor/bin/n98-magerun2"
+case "$RUNNER_KIND" in
+    docker-compose|docker-exec|custom)
+        if [[ "$(probe_vendor_tool n98-magerun2)" != "null" ]]; then
+            T_MAGERUN2='"vendor/bin/n98-magerun2"'
+            MAGERUN2_SRC="runner: vendor/bin"
+        elif [[ -n "$LOCK_FILE" ]]; then
+            for name in n98-magerun2 magerun2 n98-magerun2.phar; do
+                # shellcheck disable=SC2016  # $1 belongs to the shell in the container
+                if ${RUNNER} sh -c 'command -v "$1"' sh "$name" </dev/null 2>/dev/null | grep -q "/${name}\$"; then
+                    T_MAGERUN2="\"${name}\""
+                    MAGERUN2_SRC="runner: PATH"
+                    break
+                fi
+            done
+        fi ;;
+    bare)
+        if [[ -x "$MAGERUN2_LOCAL" ]]; then
+            T_MAGERUN2="\"$(json_str "$MAGERUN2_LOCAL")\""
+            MAGERUN2_SRC="host: vendor/bin"
+        fi ;;
+esac
+if [[ "$T_MAGERUN2" == "null" ]]; then
+    for name in n98-magerun2 magerun2 n98-magerun2.phar; do
+        if command -v "$name" >/dev/null 2>&1; then
+            T_MAGERUN2="\"${name}\""
+            MAGERUN2_SRC="host: PATH"
+            break
+        fi
+    done
+fi
+
 # --- Assemble JSON ---
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 CONTEXT_SKILL_VERSION="$(m2_skill_version context)"
 
-mkdir -p "$(dirname "$CACHE_FILE")"
-
-# Write to a sibling temp file then atomically rename, so a concurrent reader never sees a
-# half-written cache (and a crash mid-write leaves the old cache intact).
-CACHE_TMP="${CACHE_FILE}.tmp.$$"
-cat > "$CACHE_TMP" <<EOF
+emit_document() {
+    cat <<EOF
 {
   "schemaVersion": "1.0",
   "skill": "context",
@@ -1020,6 +1061,7 @@ cat > "$CACHE_TMP" <<EOF
     "pa11y": ${T_PA11Y},
     "gh": ${T_GH},
     "curl": ${T_CURL},
+    "magerun2": ${T_MAGERUN2},
     "headless_browser": ${T_HEADLESS_BROWSER}
   },
 
@@ -1035,10 +1077,23 @@ cat > "$CACHE_TMP" <<EOF
     "php_version": $(json_or_null "$PHP_VERSION_SRC"),
     "execution_mode": $(json_or_null "$EXECUTION_MODE_SRC"),
     "theme.frontend": $(json_or_null "$THEME_FRONTEND_SRC"),
-    "theme.adminhtml": $(json_or_null "$THEME_ADMIN_SRC")
+    "theme.adminhtml": $(json_or_null "$THEME_ADMIN_SRC"),
+    "tools.magerun2": $(json_or_null "$MAGERUN2_SRC")
   }
 }
 EOF
+}
 
+if [[ "$WRITE_CACHE" == "false" ]]; then
+    emit_document
+    exit 0
+fi
+
+mkdir -p "$(dirname "$CACHE_FILE")"
+
+# Write to a sibling temp file then atomically rename, so a concurrent reader never sees a
+# half-written cache (and a crash mid-write leaves the old cache intact).
+CACHE_TMP="${CACHE_FILE}.tmp.$$"
+emit_document > "$CACHE_TMP"
 mv -f "$CACHE_TMP" "$CACHE_FILE"
 cat "$CACHE_FILE"

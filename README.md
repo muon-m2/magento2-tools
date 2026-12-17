@@ -214,6 +214,7 @@ gate. They are always namespaced:
 | `/magento2-tools:context` | `context` | Resolve the Magento 2 project context — vendor, runner, versions, theme, tools |
 | `/magento2-tools:deploy` | `deploy` | Deploy Magento 2 module(s) — pre-flight, ordered deploy, rollback |
 | `/magento2-tools:docs` | `docs` | Generate or refresh a module's technical documentation from its own code — README, guides, API references, CHANGELOG scaffold |
+| `/magento2-tools:doctor` | `context` | Check the plugin setup — why a tool is missing, which runner is used, whether overrides and hooks work |
 | `/magento2-tools:feature` | `feature` | End-to-end Magento 2 feature implementation orchestrator |
 | `/magento2-tools:i18n` | `i18n` | Extract translatable strings and manage locale CSV files for a Magento 2 module |
 | `/magento2-tools:lint` | `lint` | Run the static-analysis gate (phpcs, phpstan, phpmd, php-cs-fixer, rector) and apply safe auto-fixes for a Magento 2 module |
@@ -283,7 +284,7 @@ detection. Changing any override busts the resolver cache automatically.
   plugin.json        # plugin manifest
   marketplace.json   # this repo doubles as its own marketplace ("muon-m2")
 skills/              # 36 skills (auto-discovered by Claude Code)
-commands/            # 22 /magento2-tools:<verb> shortcut commands (auto-discovered)
+commands/            # 23 /magento2-tools:<verb> shortcut commands (auto-discovered)
 agents/              # first-party read-only subagents: reviewer (per-dimension review) + explorer (code comprehension/tracing)
 hooks/               # .docs/ path guard (PreToolUse) + warn-only context-budget hook (UserPromptSubmit / Skill) + run tracker (Agent / after compaction)
 tests/               # contract test harness

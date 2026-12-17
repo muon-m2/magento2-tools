@@ -11,6 +11,7 @@ FAIL=0
 
 # expected: command verb -> target skill
 EXPECTED="context:context
+doctor:context
 snapshot:debug
 review:review
 security:security
