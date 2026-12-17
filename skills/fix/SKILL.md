@@ -17,7 +17,7 @@ root-cause analysis, the minimal fix, a regression test, and review.
 
 - **TDD is the preferred approach.** Implement every fix test-first (red → green → refactor): write the failing
   regression test, watch it fail for the right reason, then write the minimal production code that makes it pass. Use
-  another flow only when the bug is genuinely untestable (see the regression-test rule below), and document why.
+  another flow only when the bug is genuinely untestable (regression-test rule below), and document why.
   The shared loop is in `context/references/tdd-discipline.md`.
 - **One approval gate.** Do not change any production code until the user approves the
   root cause + proposed fix in Phase 3.
@@ -78,7 +78,7 @@ commits land on that branch; the skill never pushes.
 3. Pull relevant log files. **With `--from-finding`,** do this only when the finding's
    category is runtime-class (`controllers`, `cron`, `queue`, `api`, `graphql-auth`,
    `n_plus_one`, `slow_query`); a purely static finding has nothing in `var/log` to find.
-   Defaults (resolved against `{ctx.magento_root}`):
+   Defaults, in `{ctx.magento_root}`:
     - `var/log/system.log`
     - `var/log/exception.log`
     - `var/log/debug.log`
@@ -111,9 +111,8 @@ Save the recipe to `{output_root}/bug-fixes/{slug}/reproduction.md`.
 
 1. Follow the stack trace from the entry point through the module(s). Read `references/stack-trace-reading.md` when the
    trace has plugin, observer or preference frames. In `agents` mode give this path-tracing to the read-only `explorer`
-   agent and work from its map; the default is **auto** (`agents` when the context-budget hook attached a note, else
-   `inline`), and `context/references/execution-modes.md` has the order of precedence. The RCA approval gate below always runs in the main
-   conversation, in either mode.
+   agent and work from its map; name the module and the suspect classes for its task brief (`context/references/execution-modes.md`, also for the
+   order of precedence). The default is **auto** (`agents` when the context-budget hook attached a note, else `inline`). The RCA approval gate below always runs in the main conversation.
 2. For each frame: is the call legitimate? Does it return the expected value?
 3. Identify the first frame where behaviour diverges from intent.
 4. Read the surrounding code, `git blame`, and recent commits.

@@ -258,6 +258,11 @@ fields, without the id, into `EDITABLE_FIELDS` of `Save.php`: it drops every pos
 **Files (with templates):**
 
 - `etc/webapi.xml` — `webapi/templates/webapi.xml`, without the `activate` example route
+- `etc/acl.xml` (if not already present) — `webapi/templates/acl.xml`
+
+The routes name `{Vendor}_{ModuleName}::view` and `::manage`. A resource that no `acl.xml` declares cannot be granted: only
+a role or integration with access to everything gets through. Add both to an `acl.xml` that lacks them. When every route
+is `self` or `anonymous` there is nothing to declare.
 
 **Rules for every route:**
 
@@ -442,6 +447,7 @@ without recreating the module shell.
 | --- | --- |
 | `persistence` + `service_contracts` | Repository uses ResourceModel; DI preference declared in `etc/di.xml` |
 | `service_contracts` + `rest_api` | `webapi.xml` handler maps to the repository interface |
+| `rest_api` + `admin_ui` or `admin_config` | One `etc/acl.xml`, the `admin-listing` one: it has `::view` and `::manage` |
 | `admin_ui` + `admin_config` | Shared `etc/acl.xml` with `::main` and `::config` resources |
 | `admin_ui` + `persistence` | Grid uses UiComponent listing with ResourceModel collection |
 | `frontend_ui` + any | `i18n/en_US.csv` auto-included |

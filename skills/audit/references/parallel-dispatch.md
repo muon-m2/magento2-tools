@@ -14,8 +14,8 @@ so in the report. The Phase 3 consolidation is identical either way.
 
 - **`reviewer` subagents** — one per review dimension (Architecture/API, Security,
   Frontend/admin, Testing/tooling, Performance/operations). Each gets a self-contained brief (module
-  path + dimension scope) per `review/references/parallel-review.md`, and returns a
-  findings-schema JSON document. Launch them in a single batch so they run concurrently.
+  path + dimension scope + the path of the task brief, see `context/references/execution-modes.md`) per
+  `review/references/parallel-review.md`, and returns its findings, which you save as `SKILL.md` Phase 2 shows. Launch them in a single batch so they run concurrently.
 - **Scripted scanners** — the specialist `build-findings.sh` scripts run directly via Bash and can
   be backgrounded; they do not consume an agent slot.
 

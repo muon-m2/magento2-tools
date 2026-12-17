@@ -132,7 +132,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 - `references/schema-patterns.md` — Phase 1: query, mutation, input, interface, union patterns.
 - `references/resolver-patterns.md` — Phase 3: standard + batch + paginated resolver patterns.
-- `references/auth-patterns.md` — Phase 3, customer or admin auth: @doc(category="store"), auth-check helpers.
+- `references/auth-patterns.md` — Phase 3, customer or admin auth: the checks, and who owns a record that is loaded by id.
 - `references/store-scope.md` — Phase 3, store scope: per-store handling in resolvers.
 - `references/schema-migration.md` — Phase 1, changing a schema: non-breaking vs breaking schema changes.
 - `references/n-plus-one-prevention.md` — Phase 2, unclear resolver type: when to use batch resolver vs eager-load.

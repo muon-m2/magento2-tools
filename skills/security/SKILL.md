@@ -30,8 +30,7 @@ Deep security audit beyond what `review` does. Adds:
   and Adobe's own `vendor/bin/patch-status`; when either source is unavailable the run
   says so in `scanner_errors` ("advisories were NOT checked") instead of silently
   passing. Offline runs therefore cover secrets/EQP/patterns only — stated in the report.
-- **JSON + SARIF always.** Output the shared findings schema (see
-  `context/references/findings-schema.md`). SARIF for GitHub Code Scanning.
+- **JSON + SARIF always.** Output the shared findings schema; the Phase 7 script writes it. SARIF for GitHub Code Scanning.
 - **Tool-agnostic.** Falls back to regex-based secret detection when `gitleaks` /
   `trufflehog` are unavailable.
 - **Severity calibrated to PCI/GDPR impact.** A finding that elevates PCI scope or
@@ -208,6 +207,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 - `references/eqp-rules.md` — Phase 5: PHPCS sniff to severity.
 - `references/pci-context.md` — only when a finding touches payment or card data.
 - `references/severity-security.md` — Phase 7: severity anchors.
+- `context/references/finding-shape.md` — only when you write findings of your own (manual or agent pass).
 
 ## Scripts
 

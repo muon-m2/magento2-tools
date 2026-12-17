@@ -1,6 +1,6 @@
 """wiring.py — reads Magento wiring XML and keeps it in an index that checks itself.
 
-Used by build-wiring.sh, wiring-query.sh and task-brief.sh, and by the scripts of the debug skill.
+Used by build-wiring.sh, wiring-query.sh and task-brief.sh.
 Start it as `python3 -I -B`. Standard library only, no PHP, no network.
 
 What makes the index safe to trust:
@@ -360,35 +360,6 @@ def load_index(path=INDEX_PATH):
     if isinstance(doc, dict) and doc.get('code') == code_hash() and isinstance(doc.get('files'), dict):
         return doc
     return None
-
-
-class Records:
-    """Records of single files: from the index where the file is unchanged, else parsed now.
-
-    Every file is checked by itself, so an old or partial index costs time, never correctness.
-    """
-
-    def __init__(self, index_path=INDEX_PATH):
-        doc = load_index(index_path)
-        self.files = doc['files'] if doc else {}
-
-    def get(self, path, kind):
-        entry = self.files.get(os.path.normpath(path))
-        if isinstance(entry, dict) and entry.get('kind') == kind and unchanged(path, entry):
-            if 'error' in entry:
-                raise Unreadable(entry['error'])
-            return entry['records'], entry.get('note')
-        records, _sig, _data, note = parse_file(path, kind)
-        return records, note
-
-    def get_or_warn(self, path, kind, script):
-        try:
-            records, note = self.get(path, kind)
-        except Unreadable as exc:
-            records, note = [], str(exc)
-        if note:
-            print('WARN: %s: not fully read: %r: %s' % (script, path, note), file=sys.stderr)
-        return records
 
 
 # --- finding the files ------------------------------------------------------------------------------------

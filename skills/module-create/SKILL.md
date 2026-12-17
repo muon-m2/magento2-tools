@@ -18,8 +18,8 @@ checklist with zero post-creation fixes required.
 - **Never guess.** If module name, purpose, or surfaces are ambiguous, ask before generating any files.
 - **Surface-driven.** Create only files required by explicitly declared surfaces. Do not create empty
   placeholder directories or stub files for undeclared surfaces.
-- **Use a template for every file.** Every file type in `references/surfaces.md` has one under `templates/`. Never invent
-  file content from prose, only fill in what is specific to the module.
+- **Use a template for every file.** `references/surfaces.md` names the one for each, in this skill's `templates/` or in
+  another skill's. Never invent file content from prose, only fill in what is specific to the module.
 - **Compliance-first.** Every generated file satisfies all applicable review categories on creation.
   No compliance TODOs remain after the skill completes.
 - **Verify before done.** Run available static tools after generation. Do not mark creation complete if
@@ -92,11 +92,11 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 
 ### Step 4 — Generate implementation files
 
-- Work surface by surface in the order from the "Generate surfaces in order" Core Rule, using `templates/` as the base for every file. Apply
+- Work surface by surface in the order from the "Generate surfaces in order" Core Rule, with the template that `references/surfaces.md` names for each file. Apply
   `references/naming-conventions.md` and `references/composer-metadata.md`; PHPDoc on every public method.
 - No `ObjectManager::getInstance()`, no `echo`/`print`/`die()`/`exit()`/`var_dump()`/`eval()`/`@`; do not hand-write the copyright header (Step 5 stamps it).
-- **Read `references/workflow-surfaces.md` before starting this step.** `references/template-inventory.md` lists the
-  templates per surface, and `references/phpdoc-rules.md` settles a PHPDoc question.
+- **Read `references/workflow-surfaces.md` before starting this step.** When a template seems to be
+  missing, read `references/template-inventory.md`; `references/phpdoc-rules.md` settles a PHPDoc question.
 
 ### Step 5 — Verify compliance
 
@@ -213,7 +213,7 @@ run report `{output_root}/modules/{Vendor}_{ModuleName}-module-{date}.md`.
 
 - `references/surfaces.md` — Steps 1–3: files, templates and directories per surface, and the integration rules.
 - `references/workflow-surfaces.md` — Step 4: generation rules per file type.
-- `references/template-inventory.md` — Step 4: the templates per surface.
+- `references/template-inventory.md` — Step 4, only when a template seems to be missing.
 - `references/naming-conventions.md`, `references/composer-metadata.md` — Step 4.
 - `references/phpdoc-rules.md` — Step 4, for a PHPDoc question.
 - `references/documentation-guide.md` — Step 6; `references/docs-format.md` points to the format that `docs` owns.
@@ -223,7 +223,9 @@ run report `{output_root}/modules/{Vendor}_{ModuleName}-module-{date}.md`.
 
 ## Templates
 
-`templates/` has a template for every file type any surface can produce, listed in `references/template-inventory.md`.
+`templates/` holds only what no other skill owns. The rest are in `admin-form`, `admin-listing`, `webapi`, `graphql`,
+`message-queue`, `cli-command`, `eav-attribute` and `frontend`. `references/surfaces.md` gives the path of each, as
+`{skill}/templates/{file}` from the plugin's `skills/` directory.
 
 ## Scripts
 

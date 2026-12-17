@@ -37,6 +37,8 @@ Never the legacy `Magento\Backend\Block\Widget\Form`.
 - **Save reads FLAT post data.** A standard UI form posts fields flat;
   `$this->getRequest()->getPostValue()` → `[{entity}_id, …fields]`. Do **not** unwrap a
   `data`/`general` key. Normalise empty id to `null` before `repository->save()`.
+- **Only `EDITABLE_FIELDS` are saved.** `Save.php` drops every posted key that is not in that list, so it holds exactly the
+  form's fields without the id. Add each new form field to it, also in a later change.
 - **The modifier/Pool is an OPTIONAL surface.** Default to modifier-less for a new simple form.
   Generate a `Modifier` + `di-modifier-pool.xml` only when extending an existing form
   (product/customer) or building fields dynamically. See `references/modifier-patterns.md`.
@@ -190,7 +192,7 @@ Every file in `templates/` is named in Phase 3.
 
 ## Acceptance Criteria
 
-- The five naming-contract names agree; the form loads existing data and saves it.
+- The five naming-contract names agree; the form loads existing data and saves it. Every form field is in `EDITABLE_FIELDS`.
 - Button block classes exist for every `<button>` referenced by the form.
 - DataProvider returns `[$id => [...]]` and injects `DataPersistorInterface`.
 - `acl.xml` has no `translate` attribute; every XML passes `xmllint --noout`.
@@ -204,6 +206,7 @@ Every file in `templates/` is named in Phase 3.
 | Pitfall | How the skill avoids it |
 |---------|--------------------------|
 | Blank form on Edit | The five-name naming contract is generated consistently |
+| A new field never saves, no error | It is in `EDITABLE_FIELDS` of `Save.php` |
 | Save writes empty/garbage rows | Flat `getPostValue()`; empty id normalised to `null` |
 | Form errors on load | Button block classes always generated for referenced buttons |
 | New-record / failed-save loses input | `DataPersistorInterface` injected into the DataProvider |

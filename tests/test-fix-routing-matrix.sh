@@ -6,7 +6,8 @@
 # that exists on disk (or one of the sanctioned pseudo-owners).
 #
 # The expectations are DERIVED from those two files, so adding a category there without a
-# routing row fails the suite instead of silently becoming unroutable at runtime.
+# routing row fails the suite instead of silently becoming unroutable at runtime. A category that only a
+# checklist names is the same gap one step earlier, so every "category: `x`" of a checklist must be declared.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -53,8 +54,37 @@ for block in blocks:
 if not pairs:
     sys.exit("FAIL: parsed zero (producer, category) pairs from " + " and ".join(SCHEMAS))
 
-skills = {d for d in os.listdir("skills") if os.path.isdir(os.path.join("skills", d))}
+# "(category: `x`)" in a heading and the "`x`" column of a table, in the references of a producer.
+declared = {}
+for producer, category in pairs:
+    declared.setdefault(producer, set()).add(category)
+checked = 0
+checklists = []
+for producer in declared:
+    folder = os.path.join("skills", producer, "references")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".md"):
+            checklists.append((producer, os.path.join(folder, name)))
 problems = []
+for producer, path in checklists:
+    text = open(path, encoding="utf-8").read()
+    named = set(re.findall(r"\(category: `([a-z0-9_-]+)`\)", text))
+    column = None
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else None
+        if cells is None:
+            column = None
+        elif column is None:
+            column = next((i for i, c in enumerate(cells) if c.lower() == "category"), -1)
+        elif 0 <= column < len(cells) and re.fullmatch(r"`[a-z0-9_-]+`", cells[column]):
+            named.add(cells[column].strip("`"))
+    checked += len(named)
+    for category in sorted(named - declared[producer]):
+        problems.append(f"{path}: category '{category}' is not in the vocabulary of {producer}")
+if not checked:
+    sys.exit("FAIL: no checklist names a category any more; adjust this test to their new form")
+
+skills = {d for d in os.listdir("skills") if os.path.isdir(os.path.join("skills", d))}
 
 for producer, category in sorted(set(pairs)):
     out = subprocess.run(

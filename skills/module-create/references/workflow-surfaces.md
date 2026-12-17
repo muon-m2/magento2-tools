@@ -50,7 +50,7 @@ Part of the `module-create` skill — read at Step 4 (Generate implementation fi
     - Well-formed XML with correct `xsi:noNamespaceSchemaLocation` per file type.
     - `etc/module.xml`: no `setup_version`; `<sequence>` only for concrete load-order dependencies.
     - `etc/acl.xml`: root resource `{Vendor}_{ModuleName}::main`; child `{Vendor}_{ModuleName}::config`
-      when admin config surface is declared.
+      when admin config surface is declared, `::view` and `::manage` when REST routes use them.
     - `etc/adminhtml/system.xml`: every `<section>` protected by
       `<resource>{Vendor}_{ModuleName}::config</resource>`.
 - For `.phtml` templates: all output through `$escaper->escapeHtml(__('…'))` or the appropriate

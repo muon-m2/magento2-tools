@@ -5,7 +5,7 @@
 #   ./scripts/resolve-context.sh [--no-cache]
 #
 # Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
-# Returns a single JSON object matching the schema in SKILL.md.
+# Returns a single JSON object matching references/context-schema.md.
 # Exits 0 on success, even when some fields can't be resolved (those become null).
 
 set -euo pipefail

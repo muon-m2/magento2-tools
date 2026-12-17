@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Scripts that read the project context take it from the caller's CONTEXT_FILE.
 #
-# Six scripts set CONTEXT_FILE to the default path themselves. A caller with the context elsewhere got
-# the settings of another project, or none. tests/test-perf-runtime-checks.sh covers the seventh.
+# Scripts used to set CONTEXT_FILE to the default path themselves. A caller with the context elsewhere got
+# the settings of another project, or none. tests/test-perf-runtime-checks.sh covers one more.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -22,7 +22,7 @@ while IFS= read -r line; do fail "ignores the caller's CONTEXT_FILE: $line"; don
 # Two contexts: "a" at the default path, "b" where CONTEXT_FILE says. The quote in the second path:
 # the old code pasted the path into Python source.
 OTHER="$WORK/it's here/context.json"
-mkdir -p "$WORK/cwd/.claude/.cache" "$WORK/it's here" "$WORK/cwd/vendor"
+mkdir -p "$WORK/cwd/.claude/.cache" "$WORK/it's here" "$WORK/cwd/vendor" "$WORK/cwd/app/etc"
 for p in a b; do
     printf '#!/usr/bin/env bash\necho "used-%s $*" | tee -a "%s/calls"\n' "$p" "$WORK" > "$WORK/cli-$p"
     chmod +x "$WORK/cli-$p"
@@ -57,8 +57,7 @@ chmod +x "$WORK/stub"/*
 check deploy/scripts/preflight.sh
 check deploy/scripts/smoke.sh
 check debug/scripts/snapshot.sh
-check debug/scripts/di-walk.sh 'Acme\T'
-check debug/scripts/plugin-trace.sh '--method=Acme\T::run'
+check context/scripts/wiring-query.sh '--class=Acme\T' --all
 check i18n/scripts/extract.sh code-a "$WORK/phrases.csv"
 
 [ "$FAIL" = 0 ] || exit 1
