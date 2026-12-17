@@ -423,13 +423,15 @@ un-batched cron/consumers) with opt-in runtime checks and optional Blackfire par
 
 ### debug
 
-Read-only diagnostics, mode-driven: `logs` (signature-grouped triage), `trace`
+Read-only diagnostics, mode-driven: `errors` (errors of all logs and
+report files, grouped and mapped to module and line, customer data masked), `logs` (search one
+log file), `trace`
 (observers per event / plugins per method / preference per class, with a Mermaid call
 chain), `di` (graph for a type), `slow-queries` (pattern-grouped with index hints),
 `snapshot` (one-page system state), `xdebug` (config check/toggle).
 
 - **Invocation:** `/magento2-tools:debug <mode> [--since=…] [--module=…]
-  [--format=…] [--save]`.
+  [--format=…] [--save]`. `errors` also takes `--limit` and `--sort=count|newest`.
 - **Outputs:** Markdown in conversation; `.docs/debug/debug-{mode}-{date}.md` with `--save`.
 - **Related:** routes follow-ups to `fix` / `perf-audit` / `security`; used
   by `feature` smoke triage.

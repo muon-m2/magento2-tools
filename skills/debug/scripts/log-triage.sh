@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# log-triage.sh — group log entries by signature, top 20 by count.
+# log-triage.sh — the most frequent entries of one log file, of any level, as JSON.
 #
-# Usage:
-#   log-triage.sh <log-file> [<pattern>]
+# Usage: log-triage.sh <log-file> [<pattern>] [--since=<ISO date>]
+#
+#   <pattern>   only entries that contain this text, also in the lines below the entry's first line
+#
+# Any text log works, also one that Magento did not write: then each line is an entry. Values in the text are
+# replaced (EMAIL, ID, N, '…'), so a signature can be shown. For errors of all logs together use errors.sh.
 #
 # Exits: 0 ok; 2 usage error or log file not found; 3 python3 is not available.
 
@@ -13,10 +17,17 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
-LOG_FILE="${1:-}"
-[ -n "$LOG_FILE" ] || m2_usage_error "usage: log-triage.sh <log-file> [<pattern>]"
-PATTERN="${2:-}"
-
+LOG_FILE="" PATTERN="" SINCE=""
+for arg in "$@"; do
+    case "$arg" in
+        --since=*) SINCE="${arg#*=}" ;;
+        --*) m2_usage_error "unknown argument '$arg', see --help" ;;
+        *) if [ -z "$LOG_FILE" ]; then LOG_FILE="$arg"
+           elif [ -z "$PATTERN" ]; then PATTERN="$arg"
+           else m2_usage_error "one log file and one pattern per call"; fi ;;
+    esac
+done
+[ -n "$LOG_FILE" ] || m2_usage_error "usage: log-triage.sh <log-file> [<pattern>] [--since=<ISO date>]"
 [ -f "$LOG_FILE" ] || m2_usage_error "file not found: $LOG_FILE"
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -24,54 +35,51 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 3
 fi
 
-python3 -I - "$LOG_FILE" "$PATTERN" <<'PY'
+python3 -I -B - "${SCRIPT_DIR}/../../context/scripts/lib" "$LOG_FILE" "$PATTERN" "$SINCE" <<'PY'
 import json
-import re
 import sys
-from collections import defaultdict
 
-path, pattern = sys.argv[1], sys.argv[2]
+sys.path.insert(0, sys.argv[1])
+import magento_logs as logs  # noqa: E402
 
-groups = defaultdict(lambda: {'count': 0, 'first': None, 'last': None, 'sample': ''})
+path, pattern, since_text = sys.argv[2:5]
+since = logs.parse_ts(since_text) if since_text else None
+if since_text and since is None:
+    print('FAIL: log-triage: --since takes a date such as 2026-01-31 or 2026-01-31T10:00:00', file=sys.stderr)
+    sys.exit(2)
 
-# Normalize: replace numbers, paths, IDs with placeholders to compute signature.
-def signature(line: str) -> str:
-    s = re.sub(r'[0-9a-f]{8,}', 'HEX', line)
-    s = re.sub(r'\d{2,}', 'N', s)
-    s = re.sub(r'/\S+', '/PATH', s)
-    s = re.sub(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', 'EMAIL', s)
-    return s[:200]
-
-with open(path, encoding='utf-8', errors='replace') as fh:
-    for line in fh:
-        if pattern and pattern not in line:
+groups = {}
+beyond = undated = 0
+log = logs.LogFile(path, 200 * 1024 * 1024)
+try:
+    for entry in log:
+        if pattern and pattern not in entry.body():
             continue
-        sig = signature(line.strip())
-        entry = groups[sig]
-        entry['count'] += 1
-        ts_match = re.match(r'\[([0-9T:\- ]+)\]', line)
-        ts = ts_match.group(1) if ts_match else None
-        if ts:
-            entry['last'] = ts
-            if entry['first'] is None:
-                entry['first'] = ts
-        if not entry['sample']:
-            entry['sample'] = line.strip()[:300]
+        when = logs.parse_ts(entry.ts) if entry.ts else None
+        if since and when is None:
+            undated += 1
+            continue
+        if since and when < since:
+            continue
+        signature = '%s%s' % (entry.level + ': ' if entry.level else '', logs.normalise(entry.msg))
+        if signature not in groups and len(groups) >= 20000:
+            beyond += 1
+            continue
+        group = groups.setdefault(signature, {'signature': signature, 'count': 0, 'first': None, 'last': None})
+        group['count'] += 1
+        if when:
+            stamp = when.isoformat()
+            group['first'] = group['first'] or stamp
+            group['last'] = stamp
+except logs.Unreadable as exc:
+    print('FAIL: log-triage: %s: %s' % (logs.clean(path), exc), file=sys.stderr)
+    sys.exit(2)
 
-top = sorted(groups.items(), key=lambda kv: kv[1]['count'], reverse=True)[:20]
-
-out = {
+print(json.dumps({
     'total_distinct_signatures': len(groups),
-    'top_20': [
-        {
-            'signature': sig,
-            'count': entry['count'],
-            'first': entry['first'],
-            'last': entry['last'],
-            'sample': entry['sample'],
-        }
-        for sig, entry in top
-    ],
-}
-print(json.dumps(out, indent=2))
+    'not_read': log.gap,
+    'entries_without_time_left_out': undated,
+    'entries_not_grouped': beyond,
+    'top_20': sorted(groups.values(), key=lambda g: -g['count'])[:20],
+}, indent=2, ensure_ascii=False))
 PY
