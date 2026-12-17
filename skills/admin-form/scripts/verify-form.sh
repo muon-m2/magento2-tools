@@ -23,7 +23,8 @@ MODULE_ROOT="${1:-}"
 [ -n "$MODULE_ROOT" ] || m2_usage_error "usage: verify-form.sh <module_root> [Entity]"
 [ -d "$MODULE_ROOT" ] || m2_usage_error "not a directory: $MODULE_ROOT"
 
-find "$MODULE_ROOT" -type f \( \
+# The slash: without it find does not enter a module that is a link.
+find "${MODULE_ROOT%/}/" -type f \( \
        -path '*/view/adminhtml/ui_component/*_form.xml' \
     -o -path '*/view/adminhtml/layout/*_edit.xml' \
     -o -path '*/etc/adminhtml/*.xml' \

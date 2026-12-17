@@ -15,10 +15,11 @@ changes"*, *"deploy these modules to staging"*.
 | Fix a reported defect | `fix` | `/magento2-tools:fix "500 on checkout when…"` |
 | Build / change a feature | `feature` | *"Implement a store-pickup-notes feature"* |
 | Resume an interrupted feature | `feature` | *"resume ./.docs/StorePickupNotes"* |
+| Continue an interrupted fix, remediation or upgrade | the same skill | Call it again as before; it finds the run and asks |
 | Review code (full or diff) | `review` | `/magento2-tools:review --diff Acme_Checkout` |
 | Generate missing tests | `test-generate` | `/magento2-tools:test-generate --types=unit Acme_Checkout` |
 | Deploy modules | `deploy` | `/magento2-tools:deploy --env=staging Acme_Checkout` |
-| Investigate without changing code | `debug` | `/magento2-tools:debug logs --since=1h` |
+| Investigate without changing code | `debug` | `/magento2-tools:debug errors --since=1h` |
 | Add an EAV attribute | `eav-attribute` | `--entity=product --code=acme_color --type=select …` |
 | Add a GraphQL query/mutation | `graphql` | `--module=Acme_Reviews --operation=query` |
 | Frontend scaffold (theme/JS/email) | `frontend` | `/magento2-tools:frontend email-template` |
@@ -69,6 +70,12 @@ expansion (newly discovered bugs are filed, not absorbed), `vendor/` is never ed
 
 **Artifacts:** `.docs/bug-fixes/{slug}/` — `collect.md`, `reproduction.md`, `rca.md`,
 `report.md`.
+
+**Interrupted runs:** `fix`, `remediate` and `upgrade` look for an unfinished run of the same target when they
+start, show where it stopped, and ask whether to continue, start fresh or stop. When you continue, they compare the saved
+files and the code with what the run last recorded and tell you what changed. The question names each earlier approval that
+continuing would confirm. You are asked again when the text you approved has changed, when the run record is tracked by
+git, and always before a deploy or a push.
 
 **Edge cases worth knowing:** a fix that needs a `db_schema.xml` change is redirected to
 `feature --mode=extend`; a data repair (corrupted rows) stays
@@ -192,15 +199,16 @@ credential from the code does not un-leak it, so rotation stays a human action.
 Finally, closure is measured rather than assumed:
 
 ```
-/magento2-tools:audit --compare=.docs/audits/Acme_Checkout-audit-2026-09-16.json Acme_Checkout
+/magento2-tools:audit --compare Acme_Checkout
 ```
 
-Give it the first audit of the cycle. A later one on the same day is a file of its own, ending in `-2`.
+It compares with the last audit of the module. After several audits in one cycle name the first one:
+`--compare=.docs/audits/Acme_Checkout-audit-2026-09-16.json`. A later one on the same day is a file of its own, ending in `-2`.
 
 This re-runs and diffs against the baseline by fingerprint, reporting what **closed**, what
 is **still open**, what was **waived** — and what **regressed**, i.e. a new finding the
 remediation itself introduced. A check that could not run is reported as **skipped**, never
-as clean.
+as clean. Findings of a dimension that ran in only one of the two audits are listed as **not comparable**.
 
 **Artifacts:** `.docs/remediation/{Vendor}_{Module}-plan-{date}.{md,json,sarif}` (triage),
 a run report alongside it (remediate), and
@@ -269,10 +277,11 @@ CI) + optional `-snapshot.tar.gz`.
 
 ## Investigating (read-only)
 
-`debug` is the "look, don't touch" skill — six modes:
+`debug` is the "look, don't touch" skill — seven modes:
 
 ```
-/magento2-tools:debug logs --since=1h --pattern="checkout"   # grouped log triage
+/magento2-tools:debug errors --since=24h                     # errors by module, with file and line
+/magento2-tools:debug logs --since=1h --pattern="checkout"   # search one log file
 /magento2-tools:debug trace --event=checkout_submit_all_after # observers for an event
 /magento2-tools:debug trace --method='Magento\Catalog\Model\Product::save' # plugins
 /magento2-tools:debug di --for='Magento\Catalog\Api\ProductRepositoryInterface'
@@ -283,7 +292,10 @@ CI) + optional `-snapshot.tar.gz`.
 
 Output is de-duplicated and grouped (log entries by error signature, slow queries by
 query pattern) rather than dumped raw. `trace` and `di` work purely from the source
-tree — no running instance needed. Add `--save` to write the report to
+tree — no running instance needed. `errors` reads all of `var/log` and
+`var/report`, replaces emails, tokens, ids and addresses in what it prints, and lists what it
+could not read. A person's name inside a sentence cannot be recognised, so check the text before
+you share it. Add `--save` to write the report to
 `.docs/debug/debug-{mode}-{date}.md`.
 
 When findings need action, the skill points you onward: defects →
@@ -428,7 +440,8 @@ consolidation and artifacts. Skipped dimensions are named in the report — an u
 dimension never reads as "clean".
 
 Output: `.docs/audits/{Vendor}_{Module}-audit-{date}.md|.json|.sarif`; each dimension's
-own artifacts stay under their usual category dirs. Reach for a single dimension's skill
+own artifacts stay under their usual category dirs. The report also shows how the last five audits of the module
+compare, from `.docs/findings/history.jsonl`. Reach for a single dimension's skill
 directly when you only want that one — the recipes below.
 
 **Security audit** — site-wide:
@@ -450,7 +463,11 @@ severity-calibrated to PCI/GDPR impact. Output: Markdown + JSON + SARIF under
 ```
 /magento2-tools:perf-audit --scope=site            # static only
 /magento2-tools:perf-audit --runtime --scope=site  # + indexers, caches, queues, slow log
+/magento2-tools:perf-audit --runtime --scope=site --url=https://shop.example.com/,https://shop.example.com/contact/
 ```
+
+The last form also asks the store whether these public pages come from the full-page cache. It sends at most three
+requests for each page, and at most 10 pages count. Without `--url`, no request goes to the store.
 
 **Compatibility scan** — before platform upgrades:
 

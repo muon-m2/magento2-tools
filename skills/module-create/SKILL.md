@@ -28,6 +28,8 @@ checklist with zero post-creation fixes required.
   → `rest_api` → `graphql` → `cron` → `queue` → `extensions`.
 - **Document before report (required).** Step 6 generates the documentation set and delegates it **in full to `docs`**;
   Step 7 may not start until it is on disk and current. This skill writes none of those documents by hand.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
   do not read them. Open a reference at the phase that names it, not before.
 - **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
@@ -100,8 +102,8 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 ### Step 5 — Verify compliance
 
 - **Stamp copyright headers (required, run first):**
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {module_path} {Vendor}`. It stamps every `.php`
-  file that lacks the header. If the script is unavailable, add the block by hand (`context/references/module-hygiene.md`).
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {module_path} {Vendor}`. It stamps every new
+  `.php` file that lacks the header. If the script is unavailable, add the block by hand (`context/references/module-hygiene.md`).
 - Run `php -l` on every generated PHP file. Fix syntax errors before proceeding.
 - Run `xmllint --noout` on every generated XML file. Fix well-formedness errors before proceeding.
 - Run `composer validate --no-check-publish` on the generated `composer.json`.
@@ -190,6 +192,7 @@ wait for a yes/no answer. Read `references/parallel-create.md` before spawning a
 
 ```
 /module-create --module={Vendor}_{ModuleName} [{surface}…] [--quick] [--mode=augment] [--dry-run] [--docs-root=<path>]
+               [--parent=<run id>]
 ```
 
 - `--module=` — `Vendor_Module`, or `ModuleName` when the vendor comes from the context. A bare name

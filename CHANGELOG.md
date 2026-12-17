@@ -8,14 +8,38 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-First three parts of 3.0.0: shared foundations; one set of flags, approvals and report names in every
-skill; and the same work for fewer tokens.
+First four parts of 3.0.0: shared foundations; one set of flags, approvals and report names in every
+skill; the same work for fewer tokens; and a clear view of what a run did, where it stopped and what is missing.
 
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
   messages read `LEVEL: script: text` on stderr with INFO, WARN, FAIL or SKIP.
-- **Run manifest:** a schema and the helper `run-manifest.sh`, for recording phases, approvals,
-  subagents, artifacts and skipped checks. No skill writes one yet.
+- **Run records:** `feature`, `fix`, `remediate`, `upgrade`, `release`, `deploy`, `audit`, `review`, `triage` and
+  `module-create` record each run in `runs/` under the output folder: phases, approvals, subagents with the model
+  they ran on, files and skipped checks. Never prompts, code or log text.
+- **Continue an interrupted run:** `fix`, `remediate` and `upgrade` show where the run stopped and what has changed
+  since, and ask whether to continue, start fresh or stop. An earlier approval counts only if you confirm it and the
+  approved text is unchanged. Deploys and pushes are always asked again.
+- **After a compaction** of a long conversation, Claude is told which run is open and which instructions to read again.
+- **`/magento2-tools:doctor`** shows on one page which PHP is used and why, where each tool was found, why one is
+  missing and how to get it, and whether your settings and the hooks work. It changes nothing. For CI, `doctor.sh
+  --baseline` accepts the problems of now and `--check` fails only on new ones.
+- **`/magento2-tools:usage`** shows what used the tokens of a session, by skill, subagent type and file read. It prints
+  names and sizes, never text from the conversation.
+- **`debug errors`** shows which errors a store has, how often and since when, and which module, file and line they come
+  from. It reads all logs, also rotated and compressed ones, and the report files. `fix` starts its log search with it.
+- **deploy:** before you approve, the plan shows what Magento still has to do, such as `setup:upgrade`, a configuration
+  import or new queue consumers, and what could not be checked.
+- **audit:** keeps a history in `findings/history.jsonl` under the output folder and shows the last five audits with
+  new and closed findings. `--compare` works without a file: it takes the last audit of the module.
+- **`audit --fail-on=<severity>`** ends with a clear pass, fail or unknown line. CI jobs check the saved report with
+  `check-threshold.sh`; a failed scanner never passes. With `--baseline=<audit.json>` only new findings count.
+- **perf-audit** finds what keeps public pages out of the full-page cache: `cacheable="false"` in layout files, and
+  no-cache headers set in blocks, view models, observers and plugins. `--scope=site` also scans `app/design`.
+- **`perf-audit --runtime --url=<page>,<page>`** asks your store whether these pages really come from the full-page
+  cache. Without `--url`, no page is requested.
+- **magerun2:** if it is installed, `doctor`, `deploy` and `debug snapshot` add a few facts from it. Only four
+  read-only commands can run.
 - **CLI contract** (`context/references/cli-contract.md`): the target spelling and meaning of shared
   flags, what `--yes` never approves, `--dry-run`, and project overrides.
 - **`--dry-run` in every skill that changes files:** shows the files and commands, changes nothing.
@@ -37,6 +61,13 @@ skill; and the same work for fewer tokens.
 - **feature:** a finished task also gets a check mark in the Task Dependency Graph of `plan.md`.
 
 ### Changed
+- **Findings JSON and SARIF** name the plugin version and the run (schema 1.2). Older files still work.
+- **debug logs** no longer prints raw log lines. Emails, tokens, ids and addresses are replaced, a name in plain words
+  cannot be recognised. It counts whole entries, and `--since` works.
+- **audit --compare** lists findings as not comparable when the earlier audit did not run that check. It used to call
+  them regressions.
+- **lint** refuses links that lead into `vendor/`.
+- **Removed:** `probe-tools.sh`. Use `/magento2-tools:doctor`.
 - **Report file names (breaking for scripts that look for them):** every report is now
   `{Vendor}_{Module}-{kind}[-{subject}]-{date}`. Deploy reports are `deploy-{env}-{timestamp}`.
   `docs`, `i18n`, `release`, `upgrade`, `debug` and the generators changed too. Names from `audit`,
@@ -78,6 +109,20 @@ skill; and the same work for fewer tokens.
 - **explorer agent:** starts from the wiring lookup, and searches files only when that is incomplete.
 
 ### Fixed
+- **Copyright header:** generators add it only to new files. Adding one file to an existing module also changed its
+  other PHP files, and could put your name on files of another company.
+- **Waivers** with an expiry date but no reason or author never expired. An expiry that is no date no longer counts.
+- **perf-audit** reported nothing for a module below `vendor/`, or in a path with a `Test` directory, as if it were
+  clean. It also names what it could not scan.
+- **Modules named `Test`**, or below a `Test` directory, are checked like any other. `test-generate` reported full
+  coverage for them, `i18n` found no phrases, and some checks of `module-create` passed without reading a file.
+- **Linked modules:** checks of a module that is a symbolic link read its files. Some reported a clean result
+  without reading any. Scanners name linked directories that they do not follow.
+- **Secret scan:** `var`, `generated` and `pub/static` are skipped only at the Magento root, not inside a module.
+- **audit:** a chosen check that crashed without a report can no longer end in the verdict PASS.
+- **lint** fixes modules with "vendor" in their name.
+- **Runner:** `Runner: php` in `CLAUDE.md` means PHP on the host. It used to run `php php`, so no tool worked.
+- **perf-audit guides** named a method that Magento does not have, `setNoCache()`. It is `setNoCacheHeaders()`.
 - **Wrong container:** without a configured container, any running one with a name such as `*-php` was
   used, even one of another store, so a deploy could run there. Only a container that mounts this
   project, or whose Compose project lives in it, is accepted now. Set `M2_PHP_CONTAINER` for others.

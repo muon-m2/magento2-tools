@@ -34,6 +34,13 @@ done
 if [[ -z "$module_path" || ! -d "$module_path" ]]; then
     m2_usage_error "Usage: verify-created.sh <module-path> [--verbose]"
 fi
+module_path="${module_path%/}"
+
+# The production PHP files of the module, relative to it. Only its own Test/ is test code: the module may be
+# named Test, lie below a directory of that name, or have controllers in Controller/Adminhtml/Test/.
+# Both run inside the module, so that a link to a module is followed and its path cannot match a filter.
+production_php() { (cd "$module_path" && find . -path ./Test -prune -o -type f -name '*.php' -print0); }
+grep_production() { (cd "$module_path" && grep -R "$1" --include='*.php' "$2" . 2>/dev/null) | sed 's|^\./||' | grep -v '^Test/'; }
 
 PASS=0
 WARN=0
@@ -189,9 +196,7 @@ vsay ""
 vsay "== Category 3: Naming patterns =="
 
 # Grep for Helper/Manager class names in production PHP
-bad_names=$(grep -RlnE --include='*.php' \
-    '^(abstract |final |readonly )*(class) [A-Za-z]*(Helper|Manager)' \
-    "${module_path}" 2>/dev/null | grep -v '/Test/' || true)
+bad_names=$(grep_production -lnE '^(abstract |final |readonly )*(class) [A-Za-z]*(Helper|Manager)' || true)
 
 if [[ -n "$bad_names" ]]; then
     fail "Classes named *Helper* or *Manager* found: $(echo "$bad_names" | tr '\n' ' ')"
@@ -213,7 +218,7 @@ php_syntax_error() {
 if $PHP_CMD -v >/dev/null 2>&1 </dev/null; then
     php_files=()
     while IFS= read -r -d '' file; do php_files+=("$file"); done \
-        < <(find "$module_path" -type f -name '*.php' -print0)
+        < <(find "$module_path/" -type f -name '*.php' -print0)
     if [[ ${#php_files[@]} -eq 0 ]] || m2_lint_php php_syntax_error "$PHP_RUNNER" "${php_files[@]}"; then
         ok "All PHP files pass syntax check"
     fi
@@ -224,26 +229,27 @@ fi
 # declare(strict_types=1) in every non-test PHP file
 strict_missing=0
 while IFS= read -r -d '' file; do
-    if ! grep -q "declare(strict_types=1)" "$file"; then
-        fail "Missing declare(strict_types=1): ${file#"$module_path/"}"
+    if ! grep -q "declare(strict_types=1)" "$module_path/$file"; then
+        fail "Missing declare(strict_types=1): ${file#./}"
         strict_missing=$((strict_missing + 1))
     fi
-done < <(find "$module_path" -type f -name '*.php' -not -path '*/Test/*' -print0)
+done < <(production_php)
 [[ $strict_missing -eq 0 ]] && ok "declare(strict_types=1) in all production PHP files"
 
-# Copyright/license header in every PHP file (applied by the shared add-license-headers.sh).
+# Copyright/license header in every new PHP file. The stamper itself decides which files need it.
 # A miss here means the stamp step did not run — re-run it before reporting done.
-header_missing=0
-while IFS= read -r -d '' file; do
-    # Mirror the stamper: it only stamps files whose first line is exactly `<?php`, so the
-    # gate must not fail shebang-style or non-canonical-first-line scripts it deliberately skips.
-    [[ "$(head -n 1 "$file")" == "<?php" ]] || continue
-    if ! grep -qF "See LICENSE.txt for license details." "$file"; then
-        fail "Missing copyright header: ${file#"$module_path/"} (run context/scripts/add-license-headers.sh)"
-        header_missing=$((header_missing + 1))
-    fi
-done < <(find "$module_path" -type f -name '*.php' -print0)
-[[ $header_missing -eq 0 ]] && ok "Copyright header present in all PHP files"
+header_rc=0
+header_missing="$(bash "${SCRIPT_DIR}/../../context/scripts/add-license-headers.sh" --check "$module_path" check 2>/dev/null)" \
+    || header_rc=$?
+if [[ $header_rc -eq 0 ]]; then
+    ok "Copyright header present in all new PHP files"
+elif [[ $header_rc -eq 1 && -n "$header_missing" ]]; then
+    while IFS= read -r line; do
+        fail "Missing copyright header: ${line#no header: } (run context/scripts/add-license-headers.sh)"
+    done <<< "$header_missing"
+else
+    fail "Copyright headers could not be checked (add-license-headers.sh exit ${header_rc})"
+fi
 
 # Forbidden constructs in production PHP.
 # The final alternative targets the @ error-suppression operator, which always precedes a
@@ -252,8 +258,8 @@ done < <(find "$module_path" -type f -name '*.php' -print0)
 # and made every compliant module fail (MC-1).
 forbidden_pattern='ObjectManager::getInstance\(\)|die\(|exit\(|var_dump\(|eval\(|print_r\(|\becho\b|\bprint\b|@[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\('
 # Comment lines do not count: `@SuppressWarnings(…)` is a docblock tag that the PHPDoc rules ask for.
-forbidden_hits=$(grep -RnE --include='*.php' "$forbidden_pattern" "$module_path" 2>/dev/null \
-    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*(\*|//|/\*)' | cut -d: -f1 | grep -v '/Test/' | sort -u || true)
+forbidden_hits=$(grep_production -nE "$forbidden_pattern" \
+    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*(\*|//|/\*)' | cut -d: -f1 | sort -u || true)
 if [[ -n "$forbidden_hits" ]]; then
     fail "Forbidden constructs found: $(echo "$forbidden_hits" | tr '\n' ' ')"
 else
@@ -284,8 +290,7 @@ if [[ -d "${module_path}/Api" ]]; then
             warn "Missing @api annotation: ${file#"$module_path/"}"
             api_missing_tag=$((api_missing_tag + 1))
         fi
-    done < <(find "${module_path}/Api" -type f -name '*.php' \
-        ! -path '*/Test/*' -print0 2>/dev/null)
+    done < <(find "${module_path}/Api/" -type f -name '*.php' -print0 2>/dev/null)
     [[ $api_missing_tag -eq 0 ]] && ok "@api present in all Api/ interfaces"
 else
     ok "No Api/ directory (not required for this surface set)"
@@ -298,7 +303,7 @@ vsay ""
 vsay "== Category 7: Security =="
 
 # Deprecated $block->escape* in templates
-if find "$module_path" -name '*.phtml' | grep -q .; then
+if find "$module_path/" -name '*.phtml' | grep -q .; then
     block_escape=$(grep -RlnE --include='*.phtml' \
         '\$block->escape' "$module_path" 2>/dev/null || true)
     if [[ -n "$block_escape" ]]; then
@@ -309,9 +314,7 @@ if find "$module_path" -name '*.phtml' | grep -q .; then
 fi
 
 # Raw SQL patterns
-raw_sql=$(grep -RlnE --include='*.php' \
-    'SELECT .* FROM|INSERT INTO|UPDATE .* SET|DELETE FROM' \
-    "$module_path" 2>/dev/null | grep -v '/Test/' || true)
+raw_sql=$(grep_production -lnE 'SELECT .* FROM|INSERT INTO|UPDATE .* SET|DELETE FROM' || true)
 if [[ -n "$raw_sql" ]]; then
     warn "Possible raw SQL in: $(echo "$raw_sql" | tr '\n' ' ') — verify parameterized queries"
 else

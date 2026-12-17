@@ -56,6 +56,17 @@ section "Indexer status";          mg indexer:status; endsec
 section "Cache status";            mg cache:status; endsec
 section "Queue consumers";         mg queue:consumers:list; endsec
 
+# Extra facts, only when the context has magerun2 (exit 3: it has none).
+extra() {
+    local out rc
+    out="$(CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}" \
+        bash "${SCRIPT_DIR}/../../context/scripts/magerun.sh" "$2" 2>&1)"; rc=$?
+    [ "$rc" -eq 3 ] && return 0
+    section "$1"; printf '%s\n' "$out"; endsec
+}
+extra "Environment check (magerun2)" sys:check
+extra "Last cron runs (magerun2)" sys:cron:history
+
 section "PHP version"
 if [ -n "$RUNNER" ]; then
     # shellcheck disable=SC2086

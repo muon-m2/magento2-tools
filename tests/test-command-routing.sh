@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test-command-routing.sh — every commands/*.md must be a well-formed thin pass-through to a
-# real skill, and the set must be exactly the 21 expected shortcuts. Every command except
+# real skill or script, and the set must be exactly the expected shortcuts. Every command except
 # the scaffold dispatcher must be user-only (disable-model-invocation: true) so the Skill
 # tool reaches the skill, not the command stub.
 set -uo pipefail
@@ -11,6 +11,7 @@ FAIL=0
 
 # expected: command verb -> target skill
 EXPECTED="context:context
+doctor:context
 snapshot:debug
 review:review
 security:security
@@ -32,6 +33,9 @@ a11y:a11y-audit
 migrate:data-migration
 breeze:breeze-compat"
 
+# command verb -> the one script it runs, for a command that needs no skill
+SCRIPTS="usage:scripts/usage.sh"
+
 if [ ! -d "$CMD_DIR" ]; then echo "FAIL: $CMD_DIR/ directory not found"; exit 1; fi
 
 # 1. each expected command exists, is well-formed, and routes to its (real) skill
@@ -47,6 +51,19 @@ while IFS=: read -r cmd skill; do
     [ -d "skills/$skill" ] || { echo "FAIL: $f routes to non-existent skill $skill"; FAIL=1; }
 done <<EOF
 $EXPECTED
+EOF
+
+while IFS=: read -r cmd script; do
+    [ -n "$cmd" ] || continue
+    f="$CMD_DIR/$cmd.md"
+    if [ ! -f "$f" ]; then echo "FAIL: missing command file $f"; FAIL=1; continue; fi
+    grep -qE '^description: +.+' "$f" || { echo "FAIL: $f missing non-empty description"; FAIL=1; }
+    grep -qE '^argument-hint:' "$f" || { echo "FAIL: $f missing argument-hint"; FAIL=1; }
+    grep -qF "\"\${CLAUDE_PLUGIN_ROOT}/$script\"" "$f" || { echo "FAIL: $f does not run $script"; FAIL=1; }
+    grep -qF '$ARGUMENTS' "$f" || { echo "FAIL: $f does not forward \$ARGUMENTS"; FAIL=1; }
+    [ -f "$script" ] || { echo "FAIL: $f runs $script, which does not exist"; FAIL=1; }
+done <<EOF
+$SCRIPTS
 EOF
 
 # 2. every command except the scaffold dispatcher is user-only. With a model-invocable command
@@ -72,12 +89,12 @@ fi
 for f in "$CMD_DIR"/*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f" .md)"
-    printf '%s\n' "$EXPECTED" | grep -q "^$base:" \
+    printf '%s\n' "$EXPECTED" "$SCRIPTS" | grep -q "^$base:" \
         || { echo "FAIL: unexpected command file $f (not in expected set)"; FAIL=1; }
     printf '%s' "$base" | grep -qE '^[a-z][a-z0-9-]*$' \
         || { echo "FAIL: $f filename not lowercase-kebab"; FAIL=1; }
 done
 
 [ "$FAIL" -eq 0 ] || { echo "RESULT: FAIL"; exit 1; }
-echo "command routing: 21 commands valid, well-formed, routed to real skills"
+echo "command routing: $(printf '%s\n' "$EXPECTED" "$SCRIPTS" | wc -l | tr -d ' ') commands valid, well-formed, routed to real skills or scripts"
 exit 0

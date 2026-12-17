@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""token-report.py — where a Claude Code session's tokens went (developer tool, not a skill).
+"""token-report.py — where a Claude Code session's tokens went (started by usage.sh).
 
 Reads a session transcript (JSONL) plus its subagent transcripts and prints, compactly:
   * main thread: turns, summed context, context p50/p90/max, turns above a threshold, compactions;
   * weighted cost split main vs subagents (list-price ratios: input 1, cache read 0.1,
     cache write 1.25, output 5 — a relative unit, not dollars);
   * subagents by type: count, turns, summed/peak context, model mix, cost share;
-  * main-thread context bucketed by the last magento2-tools (or other) skill invoked;
-  * main-thread Bash output volume by command class.
+  * main-thread context and cost by the last skill invoked, through the Skill tool or a typed
+    /plugin:command;
+  * main-thread Bash output volume by command class;
+  * the files whose reads put the most text into the main thread.
+
+It prints names, sizes and counts only: never a prompt, a command line, an answer or file text.
 
 Usage:
   token-report.py <session.jsonl | transcripts-dir> [--since ISO8601] [--threshold N] [--json]
@@ -84,6 +88,30 @@ def classify_bash(cmd):
     return "other"
 
 
+def label(value, limit=80):
+    """A name from the transcript on one line: a control character could forge a row or move the cursor."""
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+", " ", str(value)).strip()
+    return text if len(text) <= limit else "…" + text[1 - limit:]
+
+
+def short_path(path, cwd):
+    home = os.path.expanduser("~")
+    for base, prefix in ((cwd, ""), (home, "~/")):
+        if base and path.startswith(base.rstrip("/") + "/"):
+            return prefix + path[len(base.rstrip("/")) + 1:]
+    return path
+
+
+def typed_command(content):
+    """The name of a typed /plugin:command, or None. Built-in ones such as /model end no skill."""
+    if isinstance(content, list):
+        content = "".join(str(x.get("text", "")) for x in content if isinstance(x, dict) and x.get("type") == "text")
+    if not isinstance(content, str) or not content.lstrip().startswith("<command-"):
+        return None
+    m = re.search(r"<command-name>/([\w.-]+:[\w.-]+)</command-name>", content[:2000])
+    return m.group(1) if m else None
+
+
 def tool_result_chars(item):
     c = item.get("content")
     if isinstance(c, str):
@@ -98,6 +126,7 @@ def analyse_main(path, since, threshold):
     buckets = collections.OrderedDict()
     current = "(before any skill)"
     bash_cmd, bash_out = {}, collections.defaultdict(lambda: [0, 0])
+    read_path, reads = {}, collections.defaultdict(lambda: [0, 0])
     compactions, first_ts, last_ts = 0, None, None
     for rec in read_jsonl(path):
         ts = rec.get("timestamp") or ""
@@ -113,9 +142,11 @@ def analyse_main(path, since, threshold):
                     continue
                 inp = c.get("input") if isinstance(c.get("input"), dict) else {}
                 if c.get("name") == "Skill" and inp.get("skill"):
-                    current = inp["skill"]
+                    current = str(inp["skill"])
                 elif c.get("name") == "Bash":
-                    bash_cmd[c.get("id")] = inp.get("command", "")
+                    bash_cmd[c.get("id")] = str(inp.get("command", ""))
+                elif c.get("name") == "Read" and inp.get("file_path"):
+                    read_path[c.get("id")] = short_path(str(inp["file_path"]), rec.get("cwd"))
             mid = (rec.get("message") or {}).get("id")
             u = usage_of(rec)
             if u is None or mid in seen or ts < since:
@@ -124,20 +155,29 @@ def analyse_main(path, since, threshold):
             if ctx_of(u) == 0 and u["output"] == 0:
                 continue  # synthetic / interrupted record
             turns.append(u)
-            b = buckets.setdefault(current, [0, 0, 0])
+            b = buckets.setdefault(current, [0, 0, 0, 0.0])
             b[0] += 1
             b[1] += ctx_of(u)
             b[2] = max(b[2], ctx_of(u))
+            b[3] += weighted(u)
             first_ts = first_ts or ts
             last_ts = ts
-        elif typ == "user" and ts >= since:
+        elif typ == "user":
             content = (rec.get("message") or {}).get("content")
+            current = typed_command(content) or current
+            if ts < since:
+                continue
             for item in content if isinstance(content, list) else []:
-                if isinstance(item, dict) and item.get("type") == "tool_result" \
-                        and item.get("tool_use_id") in bash_cmd:
-                    cls = classify_bash(bash_cmd[item["tool_use_id"]])
-                    bash_out[cls][0] += 1
-                    bash_out[cls][1] += tool_result_chars(item)
+                if not isinstance(item, dict) or item.get("type") != "tool_result":
+                    continue
+                if item.get("tool_use_id") in bash_cmd:
+                    row = bash_out[classify_bash(bash_cmd[item["tool_use_id"]])]
+                elif item.get("tool_use_id") in read_path:
+                    row = reads[read_path[item["tool_use_id"]]]
+                else:
+                    continue
+                row[0] += 1
+                row[1] += tool_result_chars(item)
     ctxs = sorted(ctx_of(u) for u in turns)
     pct = lambda p: ctxs[min(len(ctxs) - 1, int(p * len(ctxs)))] if ctxs else 0
     return {
@@ -150,10 +190,12 @@ def analyse_main(path, since, threshold):
         "turns_above_threshold": sum(1 for c in ctxs if c > threshold),
         "compactions": compactions,
         "weighted": sum(weighted(u) for u in turns),
-        "skill_buckets": [{"skill": k, "turns": v[0], "ctx_sum": v[1], "ctx_max": v[2]}
+        "skill_buckets": [{"skill": k, "turns": v[0], "ctx_sum": v[1], "ctx_max": v[2], "weighted": v[3]}
                           for k, v in buckets.items()],
         "bash_output": sorted(({"class": k, "calls": v[0], "chars": v[1]}
                                for k, v in bash_out.items()), key=lambda r: -r["chars"]),
+        "largest_reads": sorted(({"file": k, "reads": v[0], "chars": v[1]}
+                                 for k, v in reads.items()), key=lambda r: -r["chars"])[:50],
     }
 
 
@@ -259,16 +301,25 @@ def main():
         print("\nSubagents (type · n · turns · Σctx · max ctx · share · models)")
         for a in subs[:args.top]:
             share = 100 * a["weighted"] / total_w if total_w else 0
-            models = ", ".join(f"{k}×{v}" for k, v in a["models"].most_common(2))
-            print(f"  {a['type'][:34]:34} {a['count']:3} {a['turns']:5} {human(a['ctx_sum']):>7} "
+            models = ", ".join(f"{label(k, 40)}×{v}" for k, v in a["models"].most_common(2))
+            print(f"  {label(a['type'], 34):34} {a['count']:3} {a['turns']:5} {human(a['ctx_sum']):>7} "
                   f"{human(a['ctx_max']):>7} {share:5.1f}%  {models}")
-    print("\nMain thread by last-invoked skill (skill · turns · Σctx · max ctx)")
-    for b in sorted(m["skill_buckets"], key=lambda b: -b["ctx_sum"])[:args.top]:
-        print(f"  {b['skill'][:40]:40} {b['turns']:5} {human(b['ctx_sum']):>7} {human(b['ctx_max']):>7}")
+    print("\nMain thread by last-invoked skill (skill · turns · Σctx · max ctx · share)")
+    for b in sorted(m["skill_buckets"], key=lambda b: -b["weighted"])[:args.top]:
+        share = 100 * b["weighted"] / total_w if total_w else 0
+        print(f"  {label(b['skill'], 40):40} {b['turns']:5} {human(b['ctx_sum']):>7} {human(b['ctx_max']):>7} "
+              f"{share:5.1f}%")
     if m["bash_output"]:
         print("\nMain-thread Bash output (class · calls · ≈tokens)")
         for r in m["bash_output"][:args.top]:
             print(f"  {r['class'][:40]:40} {r['calls']:5} {human(r['chars'] / 4):>7}")
+    if m["largest_reads"]:
+        print("\nLargest reads in the main thread (file · reads · ≈tokens)")
+        sized = [r for r in m["largest_reads"] if r["chars"]]
+        for r in sized[:args.top]:
+            print(f"  {label(r['file'], 60):60} {r['reads']:5} {human(r['chars'] / 4):>7}")
+        if len(sized) < len(m["largest_reads"]):
+            print(f"  size not known, such as images: {len(m['largest_reads']) - len(sized)} file(s)")
 
 
 if __name__ == "__main__":

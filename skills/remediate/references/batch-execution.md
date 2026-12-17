@@ -50,7 +50,7 @@ owning skill starts from the diagnosis instead of re-deriving it:
 1. the plan (or source report) path and the finding id,
 2. the `fingerprint`,
 3. the `file:line` evidence and snippet,
-4. the `--docs-root` of this run.
+4. the `--docs-root` of this run, and `--parent=<run id>` for an owner that lists it in its Inputs.
 
 It also says that the batch is approved, so the owner does not ask at a gate of its own.
 

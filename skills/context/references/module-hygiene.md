@@ -33,9 +33,10 @@ declare(strict_types=1);
   ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {module_path} {Vendor}
   ```
 
-  It stamps every `.php` under `{module_path}`, is **idempotent** (skips files that already carry the
-  header — safe to re-run / safe when adapting an existing module), and skips files whose first line is
-  not `<?php`. If the script is unavailable, prepend the block above by hand to each new `.php` file.
+  It stamps every new `.php` under `{module_path}` and is **idempotent**. It leaves alone files that are
+  already committed in git, files with another copyright notice, and files whose first line is not
+  `<?php`. Outside git it cannot tell new from old: check the diff. `--all` is only for a user who asks
+  to stamp the whole module. If the script is unavailable, prepend the block above by hand to each new `.php` file.
 
 ## 2. LICENSE file
 

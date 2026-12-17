@@ -59,7 +59,8 @@ After writing PHP files, run the stamper on the module or theme:
 ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh <module_path> <Vendor>
 ```
 
-It adds the copyright header to every `.php` file that has none, tests included, and can run again safely.
+It adds the copyright header to every new `.php` file, tests included, and can run again safely. Files that are already
+committed or carry another copyright notice stay as they are.
 
 A new `require` entry in `composer.json` gets a bounded version, never `"*"`:
 

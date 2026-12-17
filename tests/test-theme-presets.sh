@@ -158,7 +158,7 @@ if command -v php >/dev/null 2>&1; then
     WORK="$SHOP"; resolve() { (cd "$SHOP" && bash "$ROOT/skills/context/scripts/resolve-context.sh" 2>/dev/null) >/dev/null; }
     resolve; mkdir -p "$SHOP/.claude"; run
     has 'Theme Acme/store: Hyva [hyva], from its parent Hyva/default' 'real resolver'
-    sed -i.bak -e '/"chain"/d' -e 's/;doc:2"/"/' "$SHOP/.claude/.cache/context.json"
+    sed -i.bak -e '/"chain"/d' -e 's/;doc:3"/"/' "$SHOP/.claude/.cache/context.json"
     resolve; grep -q '"chain"' "$SHOP/.claude/.cache/context.json" || fail 'a cache of an older version is served again'
     WORK="${SHOP%/shop}"
 fi

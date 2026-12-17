@@ -34,7 +34,17 @@ Static-pattern catalogue for Phase 2.
 | Block without `getIdentities` | Class extending `AbstractBlock` without `getIdentities()` override |
 | Block returning empty identities | `getIdentities()` returns `[]` |
 | Block without `getCacheLifetime` | Heavy block (10+ DB calls) without explicit lifetime |
-| FPC bypass | `setNoCache()` call in storefront block |
+
+## Full-Page Cache (`cache`)
+
+| Pattern | Detection | Severity |
+|---------|-----------|----------|
+| Uncacheable layout block (`fpc_layout_uncacheable`) | `<block cacheable="false">` in storefront layout XML, parsed, not searched as text | By handle: Critical, High or Medium |
+| No-cache header (`fpc_nocache_header`) | `setNoCacheHeaders()`, or `Cache-Control` with `no-store` or `no-cache`, in a block, view model, observer or plugin | High |
+| `UNCACHEABLE` from the store (`fpc_live_uncacheable`) | `fpc-probe.sh`, `--runtime --url` | High |
+| Never a `HIT` (`fpc_live_miss`) | `fpc-probe.sh`, `--runtime --url` | Medium |
+
+Handles, causes that look the same, and fixes: `caching-rules.md`, "Full-Page Cache".
 
 ## Plugin Hot Path (`plugin-hotpath`)
 
@@ -77,7 +87,12 @@ A finding can be suppressed with an inline comment:
 // @perf-audit-ignore reason="Acceptable because it runs once per request"
 ```
 
-The skill scans for the comment and skips. Require the `reason="..."` text.
+The skill scans for the comment and skips. Require the `reason="..."` text. In layout XML, put it right before the block:
+
+```xml
+<!-- @perf-audit-ignore reason="Page for staff only" -->
+<block name="acme.note" cacheable="false"/>
+```
 
 ## Building the Finding
 

@@ -61,9 +61,9 @@ for subdir, kind in TYPE_DIRS:
     src_root = os.path.join(module_path, subdir)
     if not os.path.isdir(src_root):
         continue
+    # The module's own Test/ is not in TYPE_DIRS. A directory of that name further down, such as
+    # Controller/Adminhtml/Test, holds production classes.
     for root, dirs, files in os.walk(src_root):
-        if '/Test/' in root or root.endswith('/Test'):
-            continue
         for name in files:
             if not name.endswith('.php'):
                 continue

@@ -54,12 +54,15 @@ TARGET_PATH="$TARGET_PATH" \
 TARGET_MODULE="$TARGET_MODULE" \
 THEME="$THEME" \
 EXTRA_SCAN_ROOTS="$EXTRA_SCAN_ROOTS" \
-python3 -I <<'PY'
+python3 -I -B - "${SCRIPT_DIR}/../../context/scripts/lib" <<'PY'
 import bisect
 import json
 import os
 import re
 import sys
+
+sys.path.insert(0, sys.argv[1])
+import scan_walk  # noqa: E402
 
 target_path = os.environ.get("TARGET_PATH", "").rstrip("/")
 target_module = os.environ.get("TARGET_MODULE", "unknown_module")
@@ -69,8 +72,6 @@ is_hyva = "hyva" in theme
 
 findings = []
 seq = 1
-
-SKIP_DIRS = {"vendor", "generated", "var", ".git", "node_modules", "Test", "test"}
 
 ROOT_LAYOUT_PATTERNS = re.compile(
     r'(root\.phtml|1column\.phtml|2columns-left\.phtml|2columns-right\.phtml'
@@ -103,9 +104,8 @@ def finding(severity, title, file_path, line, recommendation,
 
 
 def walk_files(root, extensions):
-    """Walk root, skipping skip dirs, yielding (filepath, ext)."""
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+    """Walk root without test and third-party code, yielding (filepath, ext)."""
+    for dirpath, filenames in scan_walk.walk(root, "scan-templates", target=target_path, tests=False):
         for fname in filenames:
             ext = os.path.splitext(fname)[1].lower()
             if ext in extensions:
@@ -117,6 +117,7 @@ def read_lines(fpath):
         with open(fpath, encoding="utf-8", errors="replace") as fh:
             return fh.readlines()
     except OSError:
+        scan_walk.say("WARN", "scan-templates", "NOT scanned, no access", [fpath])
         return []
 
 

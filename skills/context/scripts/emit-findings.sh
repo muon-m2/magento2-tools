@@ -33,6 +33,7 @@
 #                        readiness, a11y, breeze-compat). Required unless OUTPUT_BASENAME is set.
 #   OUTPUT_BASENAME      explicit basename; overrides BASENAME_KIND/resolve-basename.
 #   DATE                 default: today (UTC); passed to resolve-basename.sh.
+#   M2_RUN_ID            optional; the run this report belongs to, written as runId (forwarded).
 #   POST_JSON_HOOK       optional script path, invoked as `bash $POST_JSON_HOOK $JSON_FILE`.
 #
 # Exits: 0 ok; 2 usage or environment error; 4 the JSON document could not be produced; 5 the

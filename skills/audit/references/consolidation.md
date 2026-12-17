@@ -40,6 +40,9 @@ document but not the SARIF (SARIF carries only the findings).
 Exit 5 means the document was written without them, because the hook failed. The findings are
 complete; report the verdict as missing, never as a pass.
 
+A dimension named in `EXPECTED_DIMENSIONS` that left no document is added to `scanner_errors` as a failure, so an
+agent or a scanner that died cannot lead to `PASS`.
+
 ## Output
 
 The consolidated document is `outputKind=audit`, `skill=audit`, written to

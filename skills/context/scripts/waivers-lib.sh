@@ -38,7 +38,8 @@ waivers_load() {
     [ -f "$path" ] || return 0
 
     local fp verdict reason author expires
-    while IFS=$'\t' read -r fp verdict reason author expires; do
+    # Not a tab: `read` joins neighbouring tabs, so an empty field would shift the ones after it.
+    while IFS=$'\x1f' read -r fp verdict reason author expires; do
         [ -n "$fp" ] || continue
         WAIVER_VERDICT["$fp"]="$verdict"
         WAIVER_REASON["$fp"]="$reason"
@@ -53,7 +54,7 @@ fp = verdict = reason = author = expires = ""
 
 def flush():
     if fp:
-        print("\t".join([fp, verdict, reason, author, expires]))
+        print("\x1f".join([fp, verdict, reason, author, expires]))
 
 
 for raw in open(sys.argv[1], encoding="utf-8"):
@@ -83,6 +84,11 @@ waivers_status() {
         return 0
     fi
     local exp="${WAIVER_EXPIRES[$fp]}"
+    if [ -n "$exp" ] && [[ ! "$exp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}([^0-9]|$) ]]; then
+        m2_warn "waivers: 'expires' of $fp is not a date like 2026-12-31, so the waiver does not count"
+        echo expired
+        return 0
+    fi
     if [ -n "$exp" ] && [[ "$exp" < "$today" ]]; then
         # An expired waiver RESURFACES the finding. Suppression that outlives its own
         # deadline is how a deferred risk becomes a forgotten one.

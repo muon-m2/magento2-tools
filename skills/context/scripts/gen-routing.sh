@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gen-routing.sh — regenerate the README command-routing table from commands/*.md
 # (the single source of truth: each command's frontmatter description
-# and the skill its body routes to). Also validates, in --check mode, that the
+# and the skill its body routes to, or the script it runs). Also validates, in --check mode, that the
 # hand-written skill tables (README "Skill | Purpose", docs/skills-reference.md
 # intent tables) reference only skills that exist and omit none, so those editorial
 # tables cannot silently drift from the skill set.
@@ -42,16 +42,22 @@ for fname in sorted(os.listdir('commands')):
         sys.exit(f"FAIL: commands/{fname} has no description")
     desc = dm.group(1).strip()
     sm = re.search(r'magento2-tools:([a-z][a-z0-9-]+)', body)
-    if not sm:
-        sys.exit(f"FAIL: commands/{fname} body names no magento2-tools:* skill")
-    skill = sm.group(1)
-    if not os.path.isdir(os.path.join('skills', skill)):
-        sys.exit(f"FAIL: commands/{fname} routes to non-existent skill {skill}")
+    script = re.search(r'\$\{CLAUDE_PLUGIN_ROOT\}/(\S+/([a-z0-9-]+\.sh))', body)
+    if sm:
+        skill = target = sm.group(1)
+        if not os.path.isdir(os.path.join('skills', skill)):
+            sys.exit(f"FAIL: commands/{fname} routes to non-existent skill {skill}")
+    elif script:  # a command that runs one script and needs no skill
+        skill, target = name, script.group(2)
+        if not os.path.isfile(script.group(1)):
+            sys.exit(f"FAIL: commands/{fname} runs a script that does not exist: {script.group(1)}")
+    else:
+        sys.exit(f"FAIL: commands/{fname} body names neither a magento2-tools:* skill nor a plugin script")
     # Drop the "(<skill>)" attribution and any follow-on sentences. Match the routed skill by
     # name: any other parenthetical, such as "module(s)", is part of the description.
     desc = re.sub(rf'\s*\((?:magento2-tools:)?{re.escape(skill)}\)\s*\.?', '.', desc)
     desc = desc.split('. ')[0].rstrip('.')
-    rows.append((name, skill, desc))
+    rows.append((name, target, desc))
 
 lines = ['| Command | Routes to | Use |', '|---------|-----------|-----|']
 for name, skill, use in rows:

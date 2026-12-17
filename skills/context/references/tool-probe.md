@@ -25,6 +25,7 @@ command. If exit non-zero or command not found → record `null`.
 | `pa11y`        | `command -v pa11y && pa11y --version`                                 | `"pa11y"`                   |
 | `gh`           | `command -v gh && gh --version`                                       | `"gh"`                      |
 | `curl`         | `command -v curl && curl --version`                                   | `"curl"`                    |
+| `magerun2`     | see "magerun2" below                                                  | `"n98-magerun2"`            |
 | `headless_browser` | per backend: `npx --no-install <tool> --version` **and** `node -e "import('<tool>')"` must both succeed; playwright → puppeteer | `"playwright"` / `"puppeteer"` / `null` |
 
 ## Runner Awareness
@@ -45,6 +46,15 @@ working dir = the Magento root) for runner-backed modes, or the host path
 `{magento_root}/vendor/bin/<tool>` for bare mode. Do **not** store a runner-prefixed string —
 consumers prefix `{runner}` themselves (e.g. deploy runs `{runner} vendor/bin/phpcs`), so a
 prefixed value would double the runner.
+
+## magerun2
+
+Optional. The first hit counts: `vendor/bin/n98-magerun2` of the project, then `n98-magerun2`, `magerun2` or
+`n98-magerun2.phar` on the PATH of the container, then the same names on the PATH of the host. The value has no runner
+prefix. `resolution_source["tools.magerun2"]` says where it is: `runner: vendor/bin`, `runner: PATH`,
+`host: vendor/bin` or `host: PATH`.
+
+Call it only through `scripts/magerun.sh`, which allows four read-only commands. Nothing depends on it.
 
 ## Headless Browser Probe
 
@@ -81,6 +91,8 @@ never as defects. Probing once at the start avoids each skill independently aski
 "is phpstan installed?".
 
 ## Caching Note
+
+`scripts/doctor.sh` explains for each missing tool why it is missing and how to get it.
 
 Tool probes are part of the resolved context and live in the same cache file. The cache
 is invalidated when `composer.lock` changes (which is when `vendor/bin/*` paths typically

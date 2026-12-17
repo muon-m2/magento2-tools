@@ -220,7 +220,7 @@ are filled only for a module whose `rest_routes` surface is non-empty.
 
 | Token | Meaning | Used in |
 |-------|---------|---------|
-| `{skill_versions}` | One `- skill@version` line per contributing skill, printed by `context/scripts/skill-version.sh <skill>…` | report templates of the skills that save a report |
+| `{skill_versions}` | One `- skill@version` line per contributing skill, one for the plugin, and the run id when `M2_RUN_ID` is set, printed by `context/scripts/skill-version.sh <skill>…` | report templates of the skills that save a report |
 
 ## Substitution rules
 

@@ -63,8 +63,8 @@ Post-fix expectation: passing assertion `{description}`
 
 ## Severity
 
-{critical | high | medium | low} — {1-sentence justification per bug-fix SKILL.md
-classification table.}
+{critical | high | medium | low} — {1-sentence justification per the table in
+"Bug Classification" below.}
 
 These four levels ARE the shared 5-level scale (`context/references/severity.md`)
 minus `info`: a defect is never `info`, so bug-fix omits that level. `critical`, `high`,
@@ -81,6 +81,17 @@ fix — they become separate `/fix` runs.}
 {If any question blocks the fix, list here. The user must answer before approval can
 proceed.}
 ```
+
+## Bug Classification
+
+| Class    | Definition                                  | Default deploy timing            |
+|----------|---------------------------------------------|----------------------------------|
+| Critical | Production down, data loss, security breach | Immediate                        |
+| High     | Major functional break on common path       | Next deploy window               |
+| Medium   | Edge case with workaround                   | Bundled with next feature deploy |
+| Low      | Cosmetic / minor inconvenience              | Discretionary                    |
+
+The class never decides whether Phase 6 runs.
 
 ## Explorer Assist
 

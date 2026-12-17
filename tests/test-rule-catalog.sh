@@ -77,8 +77,8 @@ use('secret-scan.sh', {f'security/secret/{i}' for i in re.findall(r"\('([a-z0-9-
 cross = S('security/scripts/cross-module-scan.sh')
 use('cross-module-scan.sh', {f'security/{c}/{s}' for c, s in re.findall(r"'category': '([\w-]+)',\s*'subcategory': '([\w-]+)'", cross)}, 2)
 pair = r"'([\w-]+)',\s*'(" + '|'.join(cats['perf-audit']) + r")',"
-use('perf-audit scripts', {f'perf-audit/{c}/{s}' for p in ('static-perf', 'runtime-checks')
-                           for s, c in re.findall(pair, S(f'perf-audit/scripts/{p}.sh'))}, 12)
+use('perf-audit scripts', {f'perf-audit/{c}/{s}' for p in ('static-perf', 'runtime-checks', 'fpc-probe')
+                           for s, c in re.findall(pair, S(f'perf-audit/scripts/{p}.sh'))}, 16)
 ready = S('marketplace/scripts/check-readiness.sh')
 use('check-readiness.sh', {f'marketplace/{c}/{s}' for c, s in re.findall(
     r'finding\(\s*(?:"\w+"|severity), "(\w+)",.*?subcategory="([\w-]+)"', ready, re.S)}, 17)

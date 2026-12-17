@@ -25,6 +25,8 @@ test after, and roll back on any failure.
 - **Production gating.** Deploys to production require: an explicit `--env=production`
   flag AND an interactive confirmation. `--yes --env=production` is rejected unless
   `--i-know-what-im-doing` is also passed.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Dry run.** `--dry-run` runs Phases 0–2 only, writes the validation report and exits. It asks
   nothing and runs no `setup:upgrade`, cache flush, static-content deploy or maintenance toggle.
 - **Snapshot before high-risk steps.** Every production deploy first asks "snapshot before deploy? (y/n)". The
@@ -72,11 +74,22 @@ bash ${CLAUDE_SKILL_DIR}/scripts/preflight.sh
 It prints the JSON it saves: `passed`, and a result with a note per check. Exit 0: all required checks passed, 1: one
 failed, 2: a tool or an input is missing. Read `references/pre-flight-checks.md` only for the reason behind a failed check.
 
+Then read what the installation still has to do. This only reads, so it also runs with `--dry-run`:
+
+```bash
+MODULES="{modules, separated by spaces}" bash ${CLAUDE_SKILL_DIR}/scripts/pending.sh
+```
+
+Exit 0: nothing is pending. 1: an item is UNKNOWN. 3: something is pending, the usual state before a deploy. None of
+these stops the deploy. 2: usage or environment error. "Pending work" in `references/pre-flight-checks.md` says what an item means.
+
 ### Phase 2 — Plan (APPROVAL GATE)
 
 Build the **deploy plan** as an ordered list of commands. Use the template matching the
 target environment from `references/deploy-plan-templates.md`. Present it with `templates/plan.md`; fill `{skill_versions}`
-with the output of `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh deploy context`.
+with the output of `M2_RUN_ID=<run id> bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh deploy context`.
+Put the output of `pending.sh` under "Pending Work", before the question. Never present UNKNOWN as nothing pending. A
+pending item that no step of the plan covers: say so.
 
 Default plan (local/staging):
 
@@ -178,7 +191,7 @@ Write to `{output_root}/deployments/deploy-{env}-{timestamp}.md` AND the JSON si
 
 ```
 /deploy --module=<Vendor>_<Module>[,<Vendor>_<Module>…] [--env=local|staging|production] [--strict]
-        [--yes] [--dry-run] [--snapshot [--include-db] [--include-vendor]] [--full] [--docs-root=<path>]
+        [--yes] [--dry-run] [--snapshot [--include-db] [--include-vendor]] [--full] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 Bare `<Vendor>_<Module>` arguments work too. Shared flags, old spellings and the limits of `--yes`:
@@ -228,11 +241,12 @@ The `--dry-run` report has the same names, title `Dry run`, the banner
 
 ## Scripts
 
-In `${CLAUDE_SKILL_DIR}/scripts/`: `preflight.sh` (Phase 1), `snapshot.sh` and `execute-plan.sh` (Phase 3), `smoke.sh` (Phase 5).
+In `${CLAUDE_SKILL_DIR}/scripts/`: `preflight.sh` and `pending.sh` (Phase 1), `snapshot.sh` and `execute-plan.sh` (Phase 3), `smoke.sh` (Phase 5).
 
 ## Acceptance Criteria
 
 - Aborts on any required pre-flight failure with a clear list of failed checks.
+- The plan shows the pending work, with what could not be checked, before approval.
 - Never proceeds to production without explicit interactive confirmation.
 - Rollback restores the prior known-good state for any failure during `module:enable`,
   `setup:upgrade`, or `setup:di:compile`.

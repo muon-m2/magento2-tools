@@ -20,6 +20,7 @@ is not listed, say so, do not guess.
 | `--verbose` | Print detail that otherwise goes only to the log file | — |
 | `--agents`, `--inline` | Execution mode, see `execution-modes.md` | — |
 | `--docs-root=<path>` | Output root, see `artifact-layout.md` | — |
+| `--parent=<run id>` | Passed by a calling skill, not by a user: the run that this one belongs to, see `run-manifest.md`. It carries no approval | — |
 
 A flag that only one skill takes stays in that skill's Inputs section. `--mode=` picks a skill's
 variant, so its values differ by skill and each skill lists them.
@@ -66,6 +67,7 @@ House rules belong in the project, in version control:
 | `.claude/m2/rules.md` | House rules in prose | generators and `review` |
 | `.claude/m2/templates/{skill}/` | Replacement templates, same file name as the plugin's | generators |
 | `.claude/m2/themes/` | Facts of the storefront theme: stack, build command, conventions. Format: `theme-detection.md`, "Theme presets" | `theme-preset.sh` |
+| `.claude/m2/doctor-baseline.json` | Known setup problems, written by `doctor.sh --baseline` | `doctor.sh --check` |
 | `.claude/m2/waivers.yml` | Waivers, when the output root is not in version control | `triage`, `audit --compare` |
 
 - Order when they disagree: command-line flag, environment variable, `.claude/m2.json`,

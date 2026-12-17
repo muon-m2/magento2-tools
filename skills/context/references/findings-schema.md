@@ -11,7 +11,9 @@ of the skills that dispatch `reviewer`. This file does not repeat them.
 
 ```json
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
+  "pluginVersion": "{version}",
+  "runId": "20260526T142800Z-review-a1b2c3",
   "skill": "review",
   "skillVersion": "{version}",
   "skillVersions": [
@@ -84,6 +86,8 @@ are deliberately excluded so the value survives a patch or a reformat. See
 
 | Field | Required | Notes |
 |---|---|---|
+| pluginVersion | Yes | Version of this plugin. `null` only when its manifest could not be read. Absent before 1.2. |
+| runId | Yes | The run manifest of the run (`run-manifest.md`), from `M2_RUN_ID`. `null` when the report was made outside a recorded run. Absent before 1.2. |
 | skill | Yes | `SKILL_NAME` env var; the producing skill identifier. |
 | skillVersion | Yes | `SKILL_VERSION` env var. |
 | skillVersions | Yes | Array of `name@version` strings — every contributor. |
@@ -173,7 +177,8 @@ fingerprint, plus the two deltas:
 
 | Field | Required | Notes |
 |---|---|---|
-| closure | Yes | `{closed[], still_open[], waived[], regressed[], skipped[]}`, each an array of fingerprints. |
+| closure | Yes | `{closed[], still_open[], waived[], regressed[], skipped[], not_comparable[]}`, each an array of fingerprints. |
+| comparison | Yes | `{same_dimensions, baseline_only[], current_only[], failed_in_baseline[], failed_now[]}`: what the two audits cannot be compared on. |
 | verdict_delta | Yes | `{from, to}` — the release-readiness verdict before and after. |
 | score_delta | Yes | `{from, to}` — the numeric score before and after. |
 
@@ -186,6 +191,7 @@ taken in one run (a waiver, a closure verdict) still apply in the next.
 |---|---|
 | skill | tool.driver.name |
 | skillVersion | tool.driver.version |
+| pluginVersion, runId | runs[].properties, under the same names |
 | findings[].id | results[].ruleId |
 | findings[].title | results[].message.text (first line) |
 | findings[].severity (critical/high) | results[].level = "error" |
@@ -218,3 +224,8 @@ Adds the required per-finding `fingerprint` field and the `remediation` / `closu
 `outputKind` values. A consumer reading a 1.0 document must tolerate a missing
 `fingerprint` by computing it itself — `findings-lib.sh::finding_fingerprint` over the
 same inputs reproduces exactly what the emitter would have stamped.
+
+### 1.2
+
+Adds the required top-level `pluginVersion` and `runId`. A consumer reading an older document treats both as
+unknown. They take no part in the fingerprint, so closure diffs and waivers are unaffected.

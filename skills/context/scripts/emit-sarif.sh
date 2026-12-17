@@ -153,6 +153,8 @@ run = {
     'tool': {'driver': driver},
     'invocations': [{'executionSuccessful': True}],
     'results': [result_from_finding(f) for f in findings],
+    # driver.version is the skill's. A document from before schema 1.2 has neither value.
+    'properties': {'pluginVersion': doc.get('pluginVersion'), 'runId': doc.get('runId')},
 }
 
 # SARIF requires endTimeUtc to be a date-time string when present; omit it

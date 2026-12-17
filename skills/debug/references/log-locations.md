@@ -4,6 +4,9 @@ Canonical reference for Magento 2 log paths and how to read them. Shared by
 `debug` and `fix` (fix's `log-targets.md` points here). Resolve
 relative paths against `{ctx.magento_root}`.
 
+`debug errors` reads all of these places together, with rotated files and reports, and masks customer data. Use the
+commands below only where it cannot reach.
+
 ## Magento Core
 
 | Path                         | Contents                                      |

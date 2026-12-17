@@ -24,7 +24,7 @@ audit / review / security / perf-audit  ──►  triage  ──►  remediate 
 ## Core Rules
 
 - **Read-only.** Never edits a module, never writes to `vendor/`, never runs a fix. The only
-  thing it writes is its own plan under the output root.
+  thing it writes is its own plan and run manifest under the output root.
 - **JSON is the contract; Markdown is never parsed.** The Markdown report is for humans. Every
   decision is made from the JSON findings document (`context/references/findings-schema.md`).
 - **Never guess an owner.** `build-plan.sh` resolves it with `context/scripts/route-finding.sh`. A finding with no matching
@@ -36,6 +36,8 @@ audit / review / security / perf-audit  ──►  triage  ──►  remediate 
   evidence to re-check, not work to book, so it is held in `verify_first[]`.
 - **Nothing is silently discarded.** A finding filtered out by `--min-severity` or an owner filter
   is recorded in `skipped[]` with the reason.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -109,7 +111,7 @@ Group routable findings by owner **and gate**, order the groups per
 
 ```bash
 TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> INPUT_JSON=<--from value, or leave it out> DOCS_ROOT=<output_root> \
-bash ${CLAUDE_SKILL_DIR}/scripts/build-plan.sh > /dev/null
+M2_RUN_ID=<run id> bash ${CLAUDE_SKILL_DIR}/scripts/build-plan.sh > /dev/null
 ```
 
 Add the variables of the other flags (see Inputs). It saves the plan as JSON and SARIF and prints the path on stderr. Then
@@ -122,7 +124,7 @@ plan into work — this skill stops here.
 
 ```
 /triage [--module=<Vendor>_<Module>] [--from=<path>] [--waivers=<path>] [--min-severity=<min>]
-        [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>]
+        [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
@@ -164,7 +166,7 @@ artifact. Shape and buckets: `references/plan-format.md`.
   top-level `batches[]`, `waived[]`, `verify_first[]`, `unrouted[]`, `stale_waivers[]`.
 - Every ingested finding appears in exactly one bucket; none is dropped.
 - `lint` is always the last batch, and `upgrade` (when present) the first.
-- No file outside `{output_root}/remediation/` is created or modified.
+- No file outside `{output_root}/remediation/` is created or modified, except the run manifest in `{output_root}/runs/`.
 
 ## Related Skills
 

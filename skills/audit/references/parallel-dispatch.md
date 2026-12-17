@@ -37,5 +37,5 @@ harness cannot pin a subagent's model, dispatch on the session model and note it
 ## Failure isolation
 
 A dimension that errors (agent dies, scanner returns non-zero) must not abort the audit. Capture its
-failure, exclude its (absent) document from consolidation, and surface it in the report's coverage
+failure, exclude its (absent) document from consolidation but keep its name in `EXPECTED_DIMENSIONS`, and surface it in the report's coverage
 table as **errored** — distinct from **skipped** (not applicable) and **clean** (ran, no findings).

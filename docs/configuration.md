@@ -40,6 +40,22 @@ short-circuits only when the key is byte-identical and the cache is fresh (defau
 - Changing any override (env var, `m2.json`, `CLAUDE.md`) busts the cache automatically.
 - Recommended: add `.claude/.cache/` to `.gitignore` — the cache is per-machine.
 
+### Check the setup: doctor
+
+`/magento2-tools:doctor` prints one page: which runner was chosen and why, where each tool was found or why it is
+missing and how to get it, the age of the cache and what changed since, whether `.claude/m2.json` and `.claude/m2/` are
+valid, and whether the hooks work. It changes nothing.
+
+In CI, accept the problems of now once and fail only on new ones:
+
+```bash
+bash <plugin>/skills/context/scripts/doctor.sh --baseline   # writes .claude/m2/doctor-baseline.json, commit it
+bash <plugin>/skills/context/scripts/doctor.sh --check      # exit 1 only for a problem that is not in it
+```
+
+Run both in the same environment: a laptop and a CI machine have different tools. Details:
+[doctor.md](../skills/context/references/doctor.md).
+
 ## Environment variables
 
 Env vars win over `.claude/m2.json`:
@@ -48,6 +64,7 @@ Env vars win over `.claude/m2.json`:
 |----------|---------|--------|
 | `M2_PHP_CONTAINER` | auto-detect | Name of the running PHP container. If the named container isn't running, detection falls through to generic name patterns, and takes only a container that mounts this project or whose Compose project lives in it. |
 | `M2_MAGENTO_ROOT` | auto-detect (`.` or `src`) | Magento root inside the repo. |
+| `M2_CHECK_TIMEOUT` | `60` | Seconds that `doctor`, the pending-work check of `deploy` and magerun2 wait for one command. |
 | `M2_CACHE_TTL` | `86400` (24h) | Context cache TTL in seconds; `0` disables caching. |
 | `MAGENTO2_FI_PER_TASK_COMMITS` | unset | `1` enables per-task git commits in `feature`. |
 | `MAGENTO2_FI_TDD` | unset | `1` turns on **test-first (TDD) mode** in `feature`: behaviour-bearing `M*`/`X*` tasks are implemented test-first (write the failing test, watch it fail, then the minimal code). Off by default; `spike` mode always exempt. |
@@ -95,6 +112,7 @@ Optional files for what `m2.json` cannot express. Commit them.
 | `.claude/m2/rules.md` | House rules in prose. Generators follow them and `review` checks them |
 | `.claude/m2/templates/{skill}/{file}` | Used in place of the plugin template with the same file name |
 | `.claude/m2/themes/{family}.json`, `{Vendor}_{Theme}.json` | Corrects what the plugin knows about your storefront theme, such as its build command. See below |
+| `.claude/m2/doctor-baseline.json` | Known setup problems, written by `doctor --baseline` |
 | `.claude/m2/waivers.yml` | Waivers, see [Waivers](#waivers--docsfindingswaiversyml) |
 
 They change what is generated or checked. They never skip an approval or a security check.
@@ -194,6 +212,47 @@ conversation when a magento2-tools entry point starts:
 It never blocks a prompt, and it stays silent when it cannot measure (no transcript, an
 unrecognised format, a compaction it cannot size). Set `MAGENTO2_TOOLS_CTX_WARN=0` to turn it off.
 
+## Run-tracker hook
+
+A skill that keeps a run manifest (`.docs/runs/{run id}.json`) gets two things from
+`hooks/run-tracker.sh`, with nothing to set up:
+
+- **Subagents are recorded.** Each subagent started from the conversation is added to the manifest
+  of the open run: its type, the model it really ran on, and its short description. Never the
+  prompt or the answer. While a run is open this includes subagents you start for other work.
+- **A compaction does not lose the run.** After Claude Code compacts the conversation, the model is
+  told which run is open, its last recorded phase and approvals, and which skill file to read
+  again. The note approves nothing: a gate that was not approved is still asked.
+
+Only runs that this conversation started or continued count. Without one, or when anything cannot
+be read, the hook does nothing and prints nothing. It never blocks.
+
+## Token usage
+
+`/magento2-tools:usage` shows what used the tokens of the current session: the main conversation by skill, the subagents by
+type, command output by kind, and the largest file reads. `--list` shows the other sessions of the project,
+`--session=<id>` takes one of them. The first line says which session was taken. The cost is a relative unit that
+weighs input, cache and output tokens, not money.
+
+It reads the transcript that Claude Code keeps on your machine and prints names, sizes and counts, never text from the
+conversation. The transcript format is internal to Claude Code, so a later version can leave out some numbers.
+
+**Teams with OpenTelemetry.** Claude Code can export the same split to your own collector
+([monitoring usage](https://code.claude.com/docs/en/monitoring-usage)). Set `CLAUDE_CODE_ENABLE_TELEMETRY=1` and an
+exporter, `OTEL_METRICS_EXPORTER` or `OTEL_LOGS_EXPORTER`. The metrics `claude_code.token.usage` and `claude_code.cost.usage`
+and the event `claude_code.api_request` carry:
+
+| Attribute | Value |
+|-----------|-------|
+| `skill.name` | The active skill. Absent when none is active |
+| `plugin.name` | The plugin that owns the active skill or subagent |
+| `agent.name` | The subagent type that made the request. Absent for the main conversation |
+| `query_source` | On the two metrics: `main`, `subagent`, `auxiliary` and others |
+
+This plugin is not from the official marketplace, so its names can arrive as `third-party`, and its agents as `custom`.
+`OTEL_LOG_TOOL_DETAILS=1` sends the real names, but also shell commands and tool input: set it only when your collector may
+hold that. This section follows the Claude Code documentation of December 2026. The plugin does not test it.
+
 ## Output conventions
 
 Durable skill outputs go to `.docs/` in your project (full map in
@@ -208,6 +267,8 @@ Decide once per project whether to commit `.docs/`:
 - **Commit it** — the team gets shared engineering memory: blueprints, RCAs, deploy
   history, audit baselines. (Feature folders are also what makes interrupted
   feature runs resumable across machines.)
+  `.docs/runs/` holds one JSON record per run, with branch, commit and file names but no code. Better ignore
+  that folder: a run whose record is tracked by git can be continued, but every approval is asked again.
 - **Ignore it** — keep reports local; CI artifacts can still be uploaded from the
   generated JSON/SARIF files.
 
@@ -275,8 +336,23 @@ or just use the exit code. `release` runs exactly this as its Phase 2 gate.
 sibling generated by the shared `emit-sarif.sh`. Upload the `.sarif` with
 `github/codeql-action/upload-sarif` to surface findings as PR annotations.
 
-JSON artifacts are stable enough for trend tracking — diff successive
-`.docs/audits/*.json` files to show finding counts moving between releases.
+`audit` keeps the trend itself, in `.docs/findings/history.jsonl`: score, verdict and counts of every audit.
+
+### Audit threshold
+
+A CI job can fail on audit findings of a severity. `audit` runs inside Claude, and the exit code of `claude -p` only says
+whether the session ran. So the job checks the saved JSON in a second step, with a script that needs bash and python3 only:
+
+```bash
+DOCS_ROOT="$OUT" bash <plugin>/skills/audit/scripts/check-threshold.sh --fail-on=high "$OUT/audits"
+```
+
+It exits 0 when there is nothing at that severity or above, 1 for findings, 2 for a wrong call or a missing report, and 3 when
+a scanner failed or a dimension has no result. Let every code except 0 fail the job. A check whose tool is not installed is
+printed as `NOT CHECKED` and does not fail it. The output names the report it judged
+and its date. `--baseline=<audit.json>` leaves out the findings that an accepted earlier report has, and lists them; without it
+nothing is compared. The complete example and its limits:
+[`findings-history.md`](../skills/audit/references/findings-history.md#in-ci).
 
 ### Severity scale (shared by all finding-producing skills)
 

@@ -55,7 +55,7 @@ Without `python3` it prints the whole document.
 | `runner`, `runner_kind`, `magento_cli`, `composer` | `references/runner-detection.md` |
 | `edition`, `*_version`, `*_constraint` | `references/version-resolution.md` |
 | `theme.*` | `references/theme-detection.md` |
-| `tools.*` | `references/tool-probe.md` |
+| `tools.*` | `references/tool-probe.md`; why one is missing: run `scripts/doctor.sh` |
 
 Reading the values:
 
@@ -116,7 +116,7 @@ The rest is shared. The skill or phase that needs one names it; do not read them
 |-------|------|
 | Names, PHP style, module hygiene, tokens | `naming.md`, `php-coding-style.md`, `module-hygiene.md`, `placeholder-schema.md` |
 | Findings | `finding-shape.md` to write one, `findings-schema.md` for emitters, `severity.md`, `fix-routing.md` |
-| Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `changelog-format.md`, `skill-versioning.md` |
+| Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `run-resume.md`, `changelog-format.md`, `skill-versioning.md` |
 | Running a skill | `shared-rules.md`, `source-of-truth.md`, `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `output-budget.md` |
 | Tests | `tdd-discipline.md`, `runtime-test-tooling.md` |
 
@@ -134,9 +134,13 @@ The rest is shared. The skill or phase that needs one names it; do not read them
   the corrections from `.claude/m2/themes/`. Run it, do not read `themes/*.json`.
 - `${CLAUDE_SKILL_DIR}/scripts/build-wiring.sh` — builds the index those two use. They update it themselves: run it only
   for the full list of files that could not be read.
-- `${CLAUDE_SKILL_DIR}/scripts/probe-tools.sh` — reusable tool-probe helper.
+- `${CLAUDE_SKILL_DIR}/scripts/doctor.sh [--json] [--baseline | --check]` — one page about the setup: why a tool is
+  missing, why this runner, whether overrides and hooks work. Show it as it is. Read `references/doctor.md` only for CI
+  or to explain a line.
+- `${CLAUDE_SKILL_DIR}/scripts/magerun.sh <command>` — one of four read-only magerun2 commands (`--list`). Never call
+  magerun2 in another way.
 - `${CLAUDE_SKILL_DIR}/scripts/skill-version.sh <skill>…` — fills `{skill_versions}` in report templates.
-- `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — creates and appends to a run manifest.
+- `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — writes a run manifest, lists unfinished runs and checks what changed.
 - `${CLAUDE_SKILL_DIR}/scripts/lib/common.sh` — logging, `--help` and version lookup for all scripts.
 
 ## Acceptance Criteria
@@ -145,7 +149,7 @@ The rest is shared. The skill or phase that needs one names it; do not read them
 - Every value that could not be resolved is `null`. None is guessed.
 - Every resolved value names its origin in `resolution_source`.
 - A cached document is returned only when its `cacheKey` matches and it is within the lifetime.
-- Nothing is written outside `.claude/.cache/`.
+- Nothing is written outside `.claude/.cache/`, except the file of `doctor.sh --baseline`.
 
 ## Related Skills
 

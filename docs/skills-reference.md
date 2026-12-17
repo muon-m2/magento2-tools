@@ -54,7 +54,10 @@ rarely invoked directly.
   `feature`, `data-migration`, and `eav-attribute`).
 - **Scripts:** `scripts/context-summary.sh` (resolve and print the values), `scripts/resolve-context.sh`
   (the whole JSON, for scripts), `scripts/wiring-query.sh` (who touches a class, event, table, route, layout
-  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/probe-tools.sh`.
+  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/doctor.sh` (below),
+  `scripts/magerun.sh` (four read-only magerun2 commands).
+- **Doctor:** `/magento2-tools:doctor` prints one page about the setup: runner, tools, cache, overrides, hooks. See
+  [Configuration](configuration.md#check-the-setup-doctor).
 
 ---
 
@@ -178,13 +181,19 @@ deduplicated, severity-ranked report + one merged SARIF. The *inspect* counterpa
 `feature`. For a single dimension, invoke that dimension's skill directly.
 
 - **Invocation:** `[--scope=module|site] [--include=<dim,dim>] [--exclude=<dim,dim>]
-  [--release-readiness] <Vendor>_<Module>`.
+  [--release-readiness] [--compare[=<baseline.json>]] [--fail-on=<severity>
+  [--baseline=<baseline.json>]] <Vendor>_<Module>`.
 - **Phases:** context → dimension selection (surface-adaptive) → parallel fan-out (reviewer
   subagents + scripted `build-findings.sh` scanners) → consolidate (`scripts/consolidate.sh`:
   dedup by `file:line`+category+title, severity-rank, verdict/score) → consolidated report.
 - **Consolidation:** duplicates across dimensions collapse to one finding tagged with every
   dimension that raised it, keeping the highest severity; overall `PASS`/`CONDITIONAL`/`FAIL`
   verdict + score.
+- **History:** every audit adds a line to `.docs/findings/history.jsonl`, and the report shows the last five audits of
+  the module with score, counts, new and closed findings. `--compare` without a file takes the last audit. New and closed
+  are counted only between audits that ran the same dimensions.
+- **Threshold:** `--fail-on=high` ends with one `AUDIT GATE: PASS|FAIL|UNKNOWN` line. For a CI job see
+  [Configuration](configuration.md#audit-threshold).
 - **Outputs:** `.docs/audits/{Vendor}_{Module}-audit-{date}.md|.json|.sarif` (`outputKind=audit`);
   per-dimension artifacts remain under their own category dirs.
 - **Related:** dispatches `review` + every specialist audit; `triage` turns its
@@ -413,23 +422,25 @@ running Magento needed); optional opt-in pa11y runtime pass. Never modifies temp
 ### perf-audit
 
 Static performance pass (N+1, full-collection loads, missing cache identities/
-lifetimes, constructor work, hot-path `around` plugins, synchronous HTTP in storefront,
-un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
+lifetimes, pages kept out of the full-page cache, constructor work, hot-path `around` plugins,
+synchronous HTTP in storefront, un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
 
-- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
-- **Phases:** scope → static pass (`scripts/static-perf.sh`) → runtime pass (opt-in;
-  indexers, caches, queue backlog, slow log, Redis) → Blackfire (optional) → report.
+- **Invocation:** `[--runtime [--url=<url>[,<url>…]]] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
+- **Phases:** scope → static pass (`scripts/static-perf.sh`; site scope includes `app/design`) → runtime pass (opt-in;
+  indexers, caches, queue backlog, slow log, Redis, and for the pages in `--url` whether the full-page cache serves them) → Blackfire (optional) → report.
 - **Outputs:** `.docs/audits/perf-{scope}-{date}.json` + `.sarif` + `.md`.
 
 ### debug
 
-Read-only diagnostics, mode-driven: `logs` (signature-grouped triage), `trace`
+Read-only diagnostics, mode-driven: `errors` (errors of all logs and
+report files, grouped and mapped to module and line, customer data masked), `logs` (search one
+log file), `trace`
 (observers per event / plugins per method / preference per class, with a Mermaid call
 chain), `di` (graph for a type), `slow-queries` (pattern-grouped with index hints),
 `snapshot` (one-page system state), `xdebug` (config check/toggle).
 
 - **Invocation:** `/magento2-tools:debug <mode> [--since=…] [--module=…]
-  [--format=…] [--save]`.
+  [--format=…] [--save]`. `errors` also takes `--limit` and `--sort=count|newest`.
 - **Outputs:** Markdown in conversation; `.docs/debug/debug-{mode}-{date}.md` with `--save`.
 - **Related:** routes follow-ups to `fix` / `perf-audit` / `security`; used
   by `feature` smoke triage.
@@ -482,6 +493,8 @@ di:compile/static-deploy; snapshot offered (use `--include-db` for non-lossy
 
 - **Invocation:** `[--env=local|staging|production] [--strict] [--yes] [--snapshot]
   [--full] [--dry-run] [--i-know-what-im-doing] --module=<Vendor>_<Module>[,…]`.
+- **Pending work:** before you approve, the plan shows what Magento still has to do (`setup:upgrade`, configuration
+  import, new queue consumers, missing compiled code) and what could not be checked.
 - **Outputs:** `.docs/deployments/deploy-{env}-{timestamp}.md|.json` (+ snapshot tarball).
 - **Related:** called by `feature` (D*), `fix` (Phase 6), `upgrade`,
   release (`--dry-run --strict`).
