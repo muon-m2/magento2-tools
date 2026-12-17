@@ -130,7 +130,7 @@ plan into work — this skill stops here.
 ```
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
-Deprecated: `--severity=<min>`, use `--min-severity=<min>`.
+Deprecated: `--severity=<min>`, use `--min-severity=<min>`. Start the reply with `WARN: … is deprecated, use …`.
 
 Flags map onto `scripts/build-plan.sh` env vars:
 

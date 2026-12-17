@@ -47,7 +47,7 @@ requires `bin/magento`."
 
 ### Phase 1 — Pre-flight Validation
 
-Run **without modifying state**. Take `{timestamp}` (UTC) once here and use it in every file name
+Run **without modifying state**. Take `{timestamp}` (UTC, `YYYY-MM-DD-HHMMSS`) once here and use it in every file name
 of the run. See `references/pre-flight-checks.md` for the full catalogue. Required by default:
 
 | Check                      | Command                                                         | When required               |
@@ -198,7 +198,7 @@ where `{output_root}` is the `--docs-root` value when the caller passed one, els
 
 Bare `<Vendor>_<Module>` arguments work too. Shared flags, old spellings and the limits of `--yes`:
 `context/references/cli-contract.md`.
-Deprecated and still accepted: `--auto` (use `--yes`), `--validate-only` (use `--dry-run`).
+Deprecated and still accepted: `--auto` (use `--yes`), `--validate-only` (use `--dry-run`). Start the reply with `WARN: … is deprecated, use …`.
 
 | Flag | Default | Meaning |
 |------|---------|---------|

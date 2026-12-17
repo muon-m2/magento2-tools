@@ -27,7 +27,7 @@ its output from `.docs/` (see [Configuration](configuration.md#output-convention
 
 **Flags shared by the skills:** `--module=Vendor_Module` names the target, and the bare name works too.
 Every skill that changes files takes `--dry-run`, which shows the files and commands and changes
-nothing. `--yes` pre-approves where a skill lists it. Old spellings still work and print a warning.
+nothing. `--yes` pre-approves where a skill lists it. Old spellings still work in 3.x.
 The full list is in [`cli-contract.md`](../skills/context/references/cli-contract.md).
 
 ## Foundation

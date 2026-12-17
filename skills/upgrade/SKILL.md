@@ -133,7 +133,7 @@ Under `--dry-run` the three files hold the scan report, and the Markdown is titl
 
 A bare `<Vendor>_<Module>[,<Module>]` argument works too. Shared flags, old spellings and the limits
 of `--yes`: `context/references/cli-contract.md`.
-Deprecated and still accepted: `--scan-only` (use `--dry-run`), `--auto-fix` (use `--yes`).
+Deprecated and still accepted: `--scan-only` (use `--dry-run`), `--auto-fix` (use `--yes`). Start the reply with `WARN: … is deprecated, use …`.
 
 Flags:
 - `--to-magento=X.Y.Z`

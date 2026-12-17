@@ -31,7 +31,7 @@ every skill.
   `{Vendor}_{Module}-{kind}[-{subject}]-{date}`. Deploy reports are `deploy-{env}-{timestamp}`.
   `docs`, `i18n`, `release`, `upgrade`, `debug` and the generators changed too. Names from `audit`,
   `triage`, `security`, `perf-audit` and the other findings skills did not.
-- **Flags:** one spelling each. The old ones work through all of 3.x and print a warning:
+- **Flags:** one spelling each. The old ones work through all of 3.x:
   `--auto`, `--yes-auto` and `--auto-fix` are `--yes`; `--validate-only` and `--scan-only` are
   `--dry-run`; triage's `--severity` is `--min-severity`; the word `quick` is `--quick`.
 - **Approvals:** every gate shows the same summary and accepts the same replies. Work inside a plan

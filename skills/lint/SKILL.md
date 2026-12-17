@@ -141,7 +141,7 @@ Write three artifacts:
 ```
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
-Deprecated: `--diff <ref>`, use `--diff=<ref>`.
+Deprecated: `--diff <ref>`, use `--diff=<ref>`. Start the reply with `WARN: … is deprecated, use …`.
 
 ### Tool environment
 

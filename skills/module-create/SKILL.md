@@ -238,7 +238,7 @@ parallel creation to the user and wait for a yes/no answer before proceeding. Re
   means the same. Asked for when missing.
 - `{surface}` — a name from the table above, or a description that maps to one.
 - `--quick` — Quick Create Mode.
-- The bare words `quick`, `minimal`, `skeleton`, `bare`, `scaffold only` are deprecated: use `--quick`.
+- The bare words `quick`, `minimal`, `skeleton`, `bare`, `scaffold only` are deprecated: use `--quick`. Warn: `WARN: quick is deprecated`.
 - `--mode=augment` — add surfaces to an existing module.
 - `--dry-run` — plan and print only; see **Dry run** in Core Rules.
 - `--docs-root=<path>` — output-root override; see "Output root" below.

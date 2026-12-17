@@ -201,7 +201,7 @@ next. Never claim a clean run from an unverified batch.
 
 A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and the limits of `--yes`:
 `context/references/cli-contract.md`.
-Deprecated and still accepted: `--yes-auto` (use `--yes`).
+Deprecated and still accepted: `--yes-auto` (use `--yes`). Start the reply with `WARN: … is deprecated, use …`.
 
 | Flag | Effect |
 |---|---|

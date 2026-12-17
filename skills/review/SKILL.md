@@ -222,7 +222,7 @@ route-finding.sh --skill=review --category=<finding.category> \
 described in the sections above; without `--quick`, Phase 1 selects the scope.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
-Deprecated: `--diff <ref>`, use `--diff=<ref>`; a bare `quick` argument, use `--quick`.
+Deprecated: `--diff <ref>`, use `--diff=<ref>`; a bare `quick` argument, use `--quick`. Start the reply with `WARN: … is deprecated, use …`.
 
 ## Outputs
 
