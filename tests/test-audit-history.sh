@@ -58,6 +58,16 @@ case "$(field notComparable)" in *security*"earlier audit"*) ;; *) fail "no reas
 [ "$(wc -l < "$H" | tr -d ' ')" = 4 ] || fail "four audits left $(wc -l < "$H") lines"
 grep -qE 'SECRET_SNIPPET|advisory|not found' "$H" && fail "the history holds finding or log text"
 
+# --- with a run record: the run id is in the report and the history, the version is one line ---
+RUN=20261216T181500Z-audit-a1b2c3
+M2_RUN_ID="$RUN" INPUT_JSONS=perf.json TARGET_MODULE=Acme_Run TARGET_PATH=p DOCS_ROOT=.run bash "$AUDIT/consolidate.sh" >run.json 2>err \
+    || fail "consolidate with a run id: $(cat err)"
+grep -q "\"runId\": \"$RUN\"" run.json && grep -q "\"runId\": \"$RUN\"" .run/findings/history.jsonl || fail "the run id is lost: $(cat err)"
+# The command in SKILL.md that fills SKILL_VERSION of the review findings.
+version="$(sed -n 's/^.*SKILL_VERSION="$(\(bash .*\))".*$/\1/p' "$AUDIT/../SKILL.md" | CLAUDE_PLUGIN_ROOT="$AUDIT/../../.." bash)"
+printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' && [ "$(printf '%s\n' "$version" | wc -l)" -eq 1 ] \
+    || fail "SKILL.md passes SKILL_VERSION='$version'"
+
 # --- last and the default baseline ---
 last() { DOCS_ROOT=.docs bash "$AUDIT/findings-history.sh" last "$@" 2>/dev/null; }
 got="$(last --module=Acme_Test)";                 [ "$got" = "$FOUR" ] || fail "last: $got"

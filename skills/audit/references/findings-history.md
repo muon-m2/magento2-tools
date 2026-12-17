@@ -24,7 +24,7 @@ The file is as shared as the output root: when git ignores `.docs/`, it is local
 
 ## What can be compared
 
-- The rules are in `scripts/lib/closure.py`, the same for the history, `--compare` and `--new-only`.
+- The rules are in `scripts/lib/closure.py`, the same for the history, `--compare` and the notes of a `--baseline`.
 - Closed needs a dimension that ran again without a new scanner failure. New, or `regressed`, needs a dimension that also
   worked in the baseline. The rest is `skipped` or `not_comparable`.
 - `comparison` in the closure document names the dimensions that only one of the two audits ran, and those that failed.
@@ -53,13 +53,16 @@ DOCS_ROOT="$OUT" bash <plugin>/skills/audit/scripts/check-threshold.sh --fail-on
 | 3 | `AUDIT GATE: UNKNOWN` | The report is unreadable, a scanner failed, or a required dimension has no result |
 
 - Every code except 0 must fail the job.
+- The second line, `REPORT:`, names the report that was judged and its date. Of a directory that is the newest audit. When
+  any JSON in it is empty or cannot be read, that file may be the newest one, so the result is `UNKNOWN` and names it.
 - A check whose tool is not installed does not fail the job. It is printed as `NOT CHECKED`; read these lines once when the
   job is set up.
 - Required by default: `review`, `security`, `perf-audit` and `lint`. After an audit with `--include` or `--exclude`, name the
   dimensions with `--require=`.
-- `--new-only` needs the earlier report. In a fresh checkout name a committed one: `--baseline=<audit.json>`. Without any,
-  every finding counts. Because of the wording of `review` findings, use it with an audit of the scripted dimensions:
-  `--exclude=review` and `--require=security,perf-audit,lint`.
+- `--baseline=<audit.json>` does not count what an accepted earlier report already has. Name that report yourself and keep
+  it in version control: nothing is compared by default, because a rejected audit would then excuse the same findings in the
+  next run. The output gives the number of findings left out, and lists them. Because of the wording of `review` findings, use
+  it with an audit of the scripted dimensions: `--exclude=review` and `--require=security,perf-audit,lint`.
 - Waivers count: a waived finding does not fail the job, and the output says how many there were. The file is searched in
   `DOCS_ROOT`, then in `.claude/m2/waivers.yml`; `WAIVERS_FILE` names another one.
 - It also reads the JSON of one dimension, such as `security`.

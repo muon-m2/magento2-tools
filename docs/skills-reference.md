@@ -181,8 +181,8 @@ deduplicated, severity-ranked report + one merged SARIF. The *inspect* counterpa
 `feature`. For a single dimension, invoke that dimension's skill directly.
 
 - **Invocation:** `[--scope=module|site] [--include=<dim,dim>] [--exclude=<dim,dim>]
-  [--release-readiness] [--compare[=<baseline.json>]] [--fail-on=<severity> [--new-only]]
-  <Vendor>_<Module>`.
+  [--release-readiness] [--compare[=<baseline.json>]] [--fail-on=<severity>
+  [--baseline=<baseline.json>]] <Vendor>_<Module>`.
 - **Phases:** context → dimension selection (surface-adaptive) → parallel fan-out (reviewer
   subagents + scripted `build-findings.sh` scanners) → consolidate (`scripts/consolidate.sh`:
   dedup by `file:line`+category+title, severity-rank, verdict/score) → consolidated report.

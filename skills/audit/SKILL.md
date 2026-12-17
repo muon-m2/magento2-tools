@@ -34,6 +34,8 @@ counterpart to `feature` (which *builds*).
   release-readiness is asked for). Record skipped dimensions in the report — never let an unrun
   dimension read as "clean."
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -68,7 +70,7 @@ Dispatch the selected dimensions concurrently, in two ways:
   `marketplace`, `breeze-compat`). They need no LLM turn:
 
   ```bash
-  TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> SCAN_ROOT={ctx.module_dir} \
+  M2_RUN_ID=<run id> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> SCAN_ROOT={ctx.module_dir} \
   RUNNER="{ctx.runner}" COMPOSER_LOCK={ctx.magento_root}/composer.lock THEME=<family> DOCS_ROOT=<output_root> \
   bash ${CLAUDE_PLUGIN_ROOT}/skills/<skill>/scripts/build-findings.sh > /dev/null
   ```
@@ -76,14 +78,16 @@ Dispatch the selected dimensions concurrently, in two ways:
   `<family>`, for `a11y-audit` only: the name in `[ ]` that
   `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh --only=a11y` prints. Exit 1: leave `THEME` empty.
 
-  Each saves JSON and SARIF and prints the path on stderr: `INFO: emit-json: wrote {path}`. Keep the paths for Phase 3.
+  Each saves JSON and SARIF and prints the path on stderr: `emit-json: wrote {path}`. Keep the paths for Phase 3.
+
+Record each dimension that did not run, skipped or crashed, with `run-manifest.sh skip <run id> <dimension> --reason=<text>`.
 
 Save the findings of the judgement dimensions too: write them into one JSON array, each shaped as in
 `context/references/finding-shape.md` with the categories of `review`, then
 
 ```bash
-SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review FINDINGS_FILE=<findings.json> \
-SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
+M2_RUN_ID=<run id> SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review FINDINGS_FILE=<findings.json> \
+SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" --bare review)" \
 TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> OUTPUT_DIR=<output_root>/reviews \
 bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh" > /dev/null
 ```
@@ -93,7 +97,8 @@ It prints the saved path like the scanners. Write the array also when it is empt
 ### Phase 3 — Consolidate
 
 ```bash
-INPUT_JSONS="<the JSON paths from Phase 2>" EXPECTED_DIMENSIONS="<skill names of the dimensions from Phase 1>" TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
+M2_RUN_ID=<run id> INPUT_JSONS="<the JSON paths from Phase 2>" EXPECTED_DIMENSIONS="<skill names of the dimensions from Phase 1>" \
+TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
 SCOPE=<module|site> DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/consolidate.sh > /dev/null
 ```
 
@@ -110,6 +115,7 @@ Author the consolidated Markdown report at
 `{output_root}/audits/{Vendor}_{Module}-audit-{date}.md`, under the base name of the JSON that
 `consolidate.sh` printed:
 
+- **Versions and run**, the output of `M2_RUN_ID=<run id> bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh audit context`.
 - **Verdict + score** (from Phase 3) and a one-line readiness statement.
 - **Dimension coverage table** — every dimension run, its finding count, and every dimension
   skipped with the reason.
@@ -131,7 +137,7 @@ and its dimensions on stderr; exit 3 means there is none, so say that nothing ca
 again unless the user chose others, consolidate, then:
 
 ```bash
-BASELINE_JSON=<baseline.json> CURRENT_JSON=<path that consolidate.sh printed> TARGET_MODULE=<Vendor_Module> \
+M2_RUN_ID=<run id> BASELINE_JSON=<baseline.json> CURRENT_JSON=<path that consolidate.sh printed> TARGET_MODULE=<Vendor_Module> \
 TARGET_PATH=<path> DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh > /dev/null
 ```
 
@@ -157,12 +163,12 @@ script prints; with different dimensions, do not present the score change as pro
 
 ```bash
 DOCS_ROOT=<output_root> bash ${CLAUDE_SKILL_DIR}/scripts/check-threshold.sh --fail-on=<severity> \
-  --require=<dimensions from Phase 1, comma-separated> [--new-only] [--baseline=<baseline.json>] <path that consolidate.sh printed>
+  --require=<dimensions from Phase 1, comma-separated> [--baseline=<baseline.json>] <path that consolidate.sh printed>
 ```
 
 Exit 0 nothing at that severity or above, 1 findings, 3 unknown because a scanner failed or a dimension has no result, 2 wrong
-call. Never turn 3 into a pass. End the answer with the `FAILED CHECK` and `NOT CHECKED` lines and, last, the `AUDIT GATE:`
-line, word for word. A CI job cannot read it from the exit code of the session: it runs the script itself on the saved JSON
+call. Never turn 3 into a pass, and never choose a baseline yourself. End the answer with the rest of the output and, last,
+the `AUDIT GATE:` line, word for word. A CI job cannot read it from the exit code of the session: it runs the script itself on the saved JSON
 (`references/findings-history.md`, "In CI").
 
 ## Execution Mode
@@ -190,8 +196,8 @@ For an ordered, approvable plan of the whole report use `triage`; `remediate` th
 ```
 /audit --module=<Vendor>_<Module>[,…] [--scope=module|site] [--include=<dim,dim>]
        [--exclude=<dim,dim>] [--release-readiness] [--compare[=<baseline.json>]]
-       [--fail-on=<severity> [--new-only] [--baseline=<baseline.json>]]
-       [--agents|--inline] [--docs-root=<path>]
+       [--fail-on=<severity> [--baseline=<baseline.json>]]
+       [--agents|--inline] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
@@ -202,8 +208,8 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 - `--compare[=<baseline.json>]` — after re-running the dimensions, diff against that earlier
   findings document, by default the last audit of the module, and emit a closure report (Phase 5). It re-runs **every**
   selected dimension; narrow it with `--include=` when the remediation was targeted.
-- `--fail-on=critical|high|medium|low|info` — end with a pass or fail line for that severity (Phase 6). `--new-only`
-  counts only what the last audit, or `--baseline=<baseline.json>`, did not have.
+- `--fail-on=critical|high|medium|low|info` — end with a pass or fail line for that severity (Phase 6).
+  `--baseline=<baseline.json>` leaves out, and lists, what that earlier report already has. Without it nothing is compared.
 - `--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 ## Outputs
