@@ -10,12 +10,6 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 Foundations for 3.0.0. Skills take the same arguments and write the same reports as before.
 
-### Security
-- **Python runs isolated:** every script and both hooks start Python with `-I`. Before, Python also
-  looked for modules in the current directory, so a file such as `json.py` planted in a project ran
-  when a hook or script ran there. The hooks run unasked, so opening such a project and typing one
-  of this plugin's commands was enough.
-
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
   messages read `LEVEL: script: text` on stderr with INFO, WARN, FAIL or SKIP.
@@ -30,6 +24,19 @@ Foundations for 3.0.0. Skills take the same arguments and write the same reports
   templates read it through `skill-version.sh`.
 - **SKILL.md files** share one set of sections in one order, including Acceptance Criteria.
 - **Exit codes:** a script called with missing or invalid input exits 2. Some exited 1 or 64.
+- **docs:** `emit-api-artifacts.sh` exits 3, not 2, when the secret gate blocks an artifact.
+- **deploy:** `execute-plan.sh` fails on a missing plan file. It used to report success with 0 steps.
+
+## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project
+
+### Security
+- **Code execution from a planted file:** both hooks and most scripts started Python with the
+  current directory on its import path. A file such as `json.py` in the root of a project ran when
+  a hook or script ran there. The hooks run unasked, so opening an untrusted project and typing one
+  of this plugin's commands was enough. Python now always starts isolated (`python3 -I`), and a
+  contract test enforces it. All earlier versions that ship these hooks or scripts are affected.
+
+Skill versions are unchanged: every skill takes the same input and writes the same reports.
 
 ## [2.4.2] — 2026-12-16 — Broken admin forms and hooks that failed open
 
