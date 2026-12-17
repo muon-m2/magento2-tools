@@ -6,7 +6,7 @@ Magento instance is required.
 
 Cross-references:
 - Severity levels: `context/references/severity.md`
-- Finding shape: `context/references/findings-schema.md`
+- Finding shape: `context/references/finding-shape.md`
 
 ---
 
@@ -198,19 +198,3 @@ reliably compute the exact contrast ratio without rendering.
   values. It CANNOT fully verify contrast statically because final rendered values depend
   on LESS compilation, inheritance, and browser defaults. Use a browser-based tool
   (e.g. axe DevTools, Lighthouse) for authoritative contrast results.
-
----
-
-## Luma vs. Hyva Notes
-
-Patterns to be aware of per theme (see `references/theme-discovery.md` for locations):
-
-| Pattern | Luma | Hyva |
-|---------|------|------|
-| JS binding | `data-bind="..."` (Knockout) | `x-data`, `x-bind`, `@click` (Alpine) |
-| Component containers | `<div data-mage-init='...'>` | `<div x-data="...">` |
-| CSS framework | LESS (compiled) | Tailwind (utility classes) |
-| Screen-reader utilities | `.visually-hidden` LESS class | `sr-only` Tailwind class |
-
-The scan normalizes both `class="visually-hidden"` and `class="sr-only"` as equivalent
-screen-reader-only patterns when evaluating accessible text for links and buttons.

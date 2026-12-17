@@ -98,8 +98,3 @@ Rarely needed in modern Magento — prefer UI components.
 - Don't initialize KO bindings on the entire page — scope to a specific element.
 - For large lists, use `foreach` virtual binding (don't render N times).
 - Avoid `computed` observables in templates — they re-run on every dependency change.
-
-## Hyva Note
-
-Hyva theme does NOT run Knockout. If `{ctx.theme.frontend} == 'hyva'`, the skill
-generates Alpine.js components instead.

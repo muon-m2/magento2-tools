@@ -12,7 +12,7 @@ that the summary leaves out.
   "skill": "context",
   "skillVersion": "{version}",
   "resolvedAt": "2026-05-26T14:30:00Z",
-  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>",
+  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:2",
 
   "vendor": "Acme",
   "vendor_lower": "acme",
@@ -39,6 +39,7 @@ that the summary leaves out.
   "theme": {
     "frontend": "hyva",
     "frontend_source": "src/composer.json:hyva-themes/* dependency (installed, active-theme unverified)",
+    "chain": ["hyva"],
     "adminhtml": "Magento/backend",
     "adminhtml_source": "src/app/etc/config.php:themes[].area=adminhtml",
     "breeze": {
@@ -122,9 +123,10 @@ that the summary leaves out.
   `app/etc/config.php`. `null` when no active theme can be confirmed; never silently
   defaulted to `custom`. Always read alongside `theme.frontend_source` /
   `theme.adminhtml_source` to know how the value was derived.
+- `theme.chain` — the active theme and its parents, else `null`. The family comes from it: run `theme-preset.sh`.
 - `theme.breeze` — Swissup Breezefront detection. `installed` is `true` when any
   `swissup/breeze-*` (or `swissup/module-breeze`) package is required in composer.
-  `active` is `true` only when `theme.frontend` (or a `<parent>` in its app/design chain)
+  `active` is `true` only when `theme.frontend` (or a `<parent>` in its chain)
   resolves to a Breeze theme; `parent` is that Breeze theme code (e.g.
   `Swissup/breeze-evolution`), else `null`. `packages` lists the matched composer
   packages; `source` records how the verdict was reached. The `breeze-*` skills
@@ -133,6 +135,7 @@ that the summary leaves out.
 - `execution_mode` — `agents`, `inline` or `auto` from `.claude/m2.json`, else `null`. See
   `context/references/execution-modes.md`.
 - `cacheKey` — what the document was resolved from:
-  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>`. The resolver returns the
+  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:<n>`. `doc` is the shape of
+  this document, raised with a new field. The resolver returns the
   cached document only when the recomputed key is byte-identical.
 - `resolution_source` — where each value came from, or why it is `null`.

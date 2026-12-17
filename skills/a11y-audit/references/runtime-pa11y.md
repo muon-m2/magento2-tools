@@ -6,7 +6,7 @@ unavailable.
 
 Cross-references:
 - Static check catalog: `references/wcag-rules.md`
-- Finding shape: `context/references/findings-schema.md`
+- Finding shape: `context/references/finding-shape.md`
 - Severity scale: `context/references/severity.md`
 - Runtime tooling policy: `context/references/runtime-test-tooling.md`
 
@@ -83,7 +83,7 @@ Capture stdout as JSON. pa11y's JSON reporter emits an array of issue objects pe
 
 ## Mapping pa11y Issues to the Findings Schema
 
-pa11y issue fields → findings-schema.md fields:
+pa11y issue fields → finding-shape.md fields:
 
 | pa11y field | Findings schema field | Notes |
 |------------|----------------------|-------|

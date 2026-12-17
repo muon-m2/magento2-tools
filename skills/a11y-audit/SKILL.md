@@ -23,10 +23,7 @@ never modifies templates and does not require a running Magento instance.
   either is absent the runtime pass is skipped with an honest "runtime pass unavailable"
   note in `scanner_errors` — the result is **never invented**. See
   `references/runtime-pa11y.md`.
-- **THEME-AWARE.** Resolve the active theme via `context` (`{ctx.theme}`).
-  Hyva projects (Tailwind + Alpine `x-*`) and Luma projects (RequireJS/Knockout
-  `data-bind`) produce different template patterns; the scan adapts. See
-  `references/theme-discovery.md`.
+- **THEME-AWARE.** Read the templates by the rules of their theme family, printed in Phase 0.
 - **READ-ONLY.** Never modifies templates, never installs packages, never uploads.
 - **WCAG CRITERION MAPPING.** Every finding records the WCAG 2.1 success criterion it
   violates (e.g. `1.1.1`, `4.1.2`) as a `subcategory` or tag.
@@ -44,7 +41,14 @@ never modifies templates and does not require a running Magento instance.
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `{ctx}` including `{ctx.theme}`, `{ctx.tools}`, and
 `{ctx.magento_root}`. Hard-stop if the target module or theme directory cannot be
-resolved.
+resolved. Then, from the project root:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh --only=a11y
+```
+
+It prints the theme family in `[ ]` and what differs for accessibility. Exit 1 for an unknown theme: go on without a
+family, and say so in the report. Any other message: show it and stop.
 
 ### Phase 1 — Scope
 
@@ -62,7 +66,7 @@ See `references/theme-discovery.md` for template location rules.
 ### Phase 2 — Static Scan
 
 ```bash
-TARGET_PATH=<module or theme path> TARGET_MODULE=<Vendor_Module> THEME=<{ctx.theme.frontend}> \
+TARGET_PATH=<module or theme path> TARGET_MODULE=<Vendor_Module> THEME=<family> \
 EXTRA_SCAN_ROOTS=<theme overrides> bash ${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh
 ```
 
@@ -74,9 +78,9 @@ alone only to look at the result first.
   note this cannot fully verify contrast without rendering).
 - Each finding's `category` is one of the buckets (`alt-text`, `aria`, `semantic-html`, `keyboard`, `contrast`,
   `forms`) so findings summarize by bucket.
-- Adapts to Hyva vs. Luma template patterns via `{ctx.theme}`.
+- Only the family `hyva` changes the scan: the LESS contrast check is off.
 - For **module scope**, pass any resolved theme-override roots (e.g.
-  `app/design/frontend/{ctx.theme}/{Vendor}_{Module}/templates`, per
+  `app/design/frontend/{ctx.theme.frontend}/{Vendor}_{Module}/templates`, per
   `references/theme-discovery.md`) via `EXTRA_SCAN_ROOTS` (os.pathsep- or newline-separated)
   so the single scan covers both the module's own templates and the overrides that render.
 
@@ -101,7 +105,7 @@ Never invent runtime findings.
 1. **JSON and SARIF**, by the script:
 
    ```bash
-   TARGET_MODULE=<Vendor_Module|theme> TARGET_PATH=<path> SCOPE=<module|theme|site> THEME=<theme> \
+   TARGET_MODULE=<Vendor_Module|theme> TARGET_PATH=<path> SCOPE=<module|theme|site> THEME=<family> \
    EXTRA_SCAN_ROOTS=<theme overrides> DOCS_ROOT=<output_root> \
    bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
    ```
@@ -176,10 +180,10 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 ## Reference Files
 
 - `references/wcag-rules.md` — Phase 2: the static checks, each with its WCAG criterion.
-- `references/theme-discovery.md` — Phase 1: where templates are, Luma and Hyva differences.
+- `references/theme-discovery.md` — Phase 1: where templates are, theme overrides, root layouts.
 - `references/runtime-pa11y.md` — Phase 3, only with `--runtime`.
 - `context/references/severity.md` — only for a severity the two tables above do not settle.
-- `context/references/findings-schema.md` — only when you write findings of your own (runtime or agent pass).
+- `context/references/finding-shape.md` — only when you write findings of your own (runtime or agent pass).
 
 ## Scripts
 

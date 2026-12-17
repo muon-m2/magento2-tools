@@ -17,8 +17,6 @@ import sys
 
 # Waiting for the pointers in breeze-theme/SKILL.md. Remove the line together with the copy.
 PENDING = {
-    'skills/breeze-theme/templates/theme-registration.php': 'skills/frontend/templates/theme-registration.php',
-    'skills/breeze-theme/templates/theme.xml': 'skills/frontend/templates/theme.xml',
 }
 
 

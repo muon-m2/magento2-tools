@@ -13,15 +13,9 @@ Frontend-specific scaffolding `module-create` doesn't cover.
 
 ## Core Rules
 
-- **Theme-aware.** Detect theme from `context` (Luma / Hyva / custom). Hyva
-  installs use Alpine.js + Tailwind, NOT Knockout/RequireJS.
-- **Breeze-aware.** `context` emits a separate `theme.breeze` object
-  (`installed` / `active` / `parent`) for Swissup Breeze (Breezefront) stores. Breeze
-  replaces RequireJS/Knockout/jQuery with a Cash-based stack, and a Breeze child theme
-  has a different layout (`web/css/breeze/_default.less` with `@critical` guards, a
-  `Swissup/breeze-*` parent, a Breeze-only layout handle). This skill does NOT scaffold
-  Breeze themes or Breeze widgets — it **routes** them: theme work → `breeze-theme`,
-  widget/JS adapter work → `breeze-adapt`. See Phase 1.
+- **Theme-aware.** Generate for the stack that the preset command of Phase 0 prints. Never Knockout or RequireJS on
+  Hyva. Anything else on its `Do not generate` line: say why, and go on only if the user still wants it.
+- **Breeze is routed.** This skill never scaffolds a Breeze theme or a Breeze widget. See Phase 1.
 - **One operation per invocation.** Each call generates ONE of: theme, RequireJS module,
   KO/Alpine component, LESS scaffold, email template, static asset.
 - **Layout-driven.** Generated assets include the layout XML to activate them, not just
@@ -41,7 +35,15 @@ Frontend-specific scaffolding `module-create` doesn't cover.
 
 ### Phase 0 — Context Resolution
 
-Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture theme detection result.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`).
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh --only=owner,js,css,avoid
+```
+
+Run it from the project root; add `,parents` for the `theme` operation. It prints the theme family (`luma`, `hyva`,
+`breeze`, `custom`), its stack and build command, project overrides included. Exit 1: show the message. Unknown theme:
+ask the user, then add `--family=<name>`. Family `custom`: ask which stack is meant.
 
 ### Phase 1 — Operation Plan
 
@@ -53,23 +55,17 @@ Ask:
 `--theme=` and `--module=` answer the target: `--theme=` for the `theme` operation, `--module=` for
 every other one. With the wrong one for the operation, stop and say which is needed.
 
-If the theme is Hyva and the user asks for `ko-component`, suggest `alpine-component`
-instead — Hyva doesn't run Knockout.
+On Hyva, suggest `alpine-component` when the user asks for `ko-component`.
 
-**Breeze routing (check `theme.breeze` from Phase 0):**
+**Breeze routing (family from Phase 0, `theme.breeze` from the context):**
 
-- If `theme.breeze.active` is true (or the user asks for a "Breeze theme" / "Breeze child
-  theme") and the operation is `theme` → **stop and route to `breeze-theme`**.
-  A Breeze child theme is not a Luma/Hyva scaffold; generating one here would produce the
-  wrong structure (Luma `web/css/source/` instead of Breeze `web/css/breeze/` with
-  `@critical` guards, and a Luma parent instead of `Swissup/breeze-*`).
-- If `theme.breeze.active` is true and the operation is `requirejs-module` or `ko-component`,
-  note that Breeze does not run RequireJS/Knockout on Breeze-enhanced pages. Generate the
-  Luma-fallback scaffold if the user still wants it, but **suggest `breeze-adapt`**
-  to add the matching Cash `$.widget` adapter (run `breeze-compat` first to
-  see what needs adapting).
-- If `theme.breeze.installed` is true but `active` is false, surface that Breeze is installed
-  but not the active theme, and ask which stack the user is targeting before scaffolding.
+- Operation `theme`, and the family is `breeze` or the user asks for a Breeze theme → **stop and route to
+  `breeze-theme`**. When an override names another owner, route there.
+- Family `breeze` and the operation is `requirejs-module` or `ko-component` → say that Breeze pages do not run it.
+  Generate the Luma fallback if the user still wants it, but **suggest `breeze-adapt`** for the matching
+  `$.widget` adapter (`breeze-compat` first, to see what needs adapting).
+- `theme.breeze.installed` is true, but the family is another → say that Breeze is installed and not active, and ask
+  which stack is meant before scaffolding.
 
 ### Phase 2 — Generate
 
@@ -78,8 +74,8 @@ Read only the reference of the operation first.
 #### Theme — `references/theme-patterns.md`
 
 - `theme.xml`, `registration.php`, `composer.json`
-- Parent theme reference
-- `web/css/source/_extend.less` (`references/less-css-rules.md` for anything beyond the stub)
+- Parent theme: a code and package from the `Parent theme` line, or the user's own
+- `web/css/source/_extend.less`, not on Hyva (`references/less-css-rules.md` for anything beyond the stub)
 - `view.xml`
 - `Magento_Theme/layout/default.xml` stub
 
@@ -132,11 +128,8 @@ Save the run report (shape: `context/references/run-report.md`) to
 `{slug}` is the operation and the asset name, e.g. `ko-component-mini-cart`. The `theme` operation uses
 `{Vendor}_{Theme}` in place of the module.
 
-Theme generation requires:
-```
-{ctx.magento_cli} setup:upgrade
-{ctx.magento_cli} setup:static-content:deploy -f
-```
+Theme generation requires `{ctx.magento_cli} setup:upgrade`, then the `Build` command, then
+`{ctx.magento_cli} setup:static-content:deploy -f`.
 
 > **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
@@ -161,11 +154,11 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 
 ## Reference Files
 
-- `references/theme-patterns.md` — Luma inheritance, Hyva inheritance, custom theme.
+- `references/theme-patterns.md` — file layout, activation, `composer.json`.
 - `references/requirejs-patterns.md` — module structure, deps, shim.
 - `references/ko-component-patterns.md` — UI component vs KO-only.
 - `references/alpine-patterns.md` — Hyva Alpine.js patterns.
-- `references/less-css-rules.md` — `_module.less` convention, var/mixin scoping.
+- `references/less-css-rules.md` — `_module.less` convention, variables, Tailwind on Hyva.
 - `references/email-template-rules.md` — Magento-specific variable syntax, fallback paths.
 - `references/static-asset-rules.md` — publish path, fallback chain.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
@@ -193,21 +186,12 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 - Hyva-detected projects do NOT receive KO scaffolds — Alpine scaffolds instead.
 - The run report is saved.
 
-## Theme Awareness
-
-| Detected theme | Default scaffolds |
-|----------------|------------------|
-| Luma | Standard Magento patterns; RequireJS-heavy |
-| Hyva | Tailwind/Alpine.js; no KO; AlpineJS components instead |
-| Breeze (`theme.breeze.active`) | Cash-based stack; no RequireJS/KO. Route theme → `breeze-theme`, widgets → `breeze-adapt` |
-| Custom | Ask user; default to Luma unless told otherwise |
-
 ## Related Skills
 
 | Phase | Skill |
 |-------|-------|
 | 0 | `context` |
-| 1 (Breeze theme) | `breeze-theme` — scaffold a Swissup Breeze child theme |
-| 1 (Breeze widget/JS) | `breeze-adapt` — build the Breeze Cash adapter; `breeze-compat` to scope it first |
+| 1 (Breeze theme) | `breeze-theme` |
+| 1 (Breeze widget/JS) | `breeze-adapt`, after `breeze-compat` |
 | (after Phase 3) | `review` for the host module |
 | (caller) | `feature` Phase 5 (F* tasks) |
