@@ -26,7 +26,8 @@
 #   Echoes the consolidated JSON to stdout.
 #
 # Exits: 0 ok; 2 usage or environment error; 3 no dimension document found; 4 the merge step failed
-#        or the document could not be written.
+#        or the document could not be written; 5 the document was written without the verdict, the
+#        score and the coverage (audit-verdict.sh failed).
 
 set -uo pipefail
 
@@ -115,7 +116,8 @@ for path in sys.argv[1:]:
         'source': os.path.basename(path),
     })
     for e in (doc.get('scanner_errors') or []):
-        scanner_errors.append(e)
+        # Scanner names are script names; compare-findings.sh needs to know whose findings to distrust.
+        scanner_errors.append({'dimension': dimension, **e} if isinstance(e, dict) else e)
     for f in findings:
         if not isinstance(f, dict):
             continue
@@ -150,6 +152,9 @@ for path in sys.argv[1:]:
             if SEV_RANK.get(f.get('severity', 'info'), 0) > SEV_RANK.get(existing.get('severity', 'info'), 0):
                 f['dimensions'] = dims
                 merged[key] = f
+
+if not coverage:
+    sys.exit('FAIL: consolidate: none of the dimension documents could be read')
 
 findings = sorted(merged.values(),
                   key=lambda f: SEV_RANK.get(f.get('severity', 'info'), 0), reverse=True)

@@ -141,7 +141,24 @@ FINDINGS_FILE="$FINDINGS2" \
 
 [ -f "$FINDINGS2" ] || { echo "FAIL: no findings file produced for the success-shape pass"; exit 1; }
 
+# --- pass 3: a tool whose stderr has no final newline -----------------------------------------
+# What the script or its parser adds after the run must not land on the same line.
+cat > "$BIN/unterminated" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in *--version*) echo 2.5.0; exit 0 ;; esac
+printf 'PHP Warning: no final newline' >&2
+echo 'not json'
+exit 1
+STUB
+chmod +x "$BIN/unterminated"
+ERRLOG3="$WORK/stderr3.txt"
+TARGET_PATH="$MOD2" SCOPE=module RUNNER="" \
+PHPCS="$BIN/unterminated" PHPMD="$BIN/unterminated" PHPSTAN="$BIN/unterminated" RECTOR="$BIN/unterminated" \
+FINDINGS_FILE="$WORK/findings3.json" \
+    bash "$SCRIPT" >/dev/null 2>"$ERRLOG3"
+
 RESULT="$(FINDINGS="$FINDINGS" ERRLOG="$ERRLOG" \
+          ERRLOG3="$ERRLOG3" \
           FINDINGS2="$FINDINGS2" ERRLOG2="$ERRLOG2" \
           PHPMD_ARGV2="$PHPMD_ARGV2" MOD2="$MOD2" python3 <<'PY'
 import json
@@ -232,6 +249,14 @@ if any(a.startswith('cleancode,codesize') for a in argv):
 if 'own ruleset' not in stderr2:
     fail.append('phpmd: module-ruleset use was not recorded for scanner_errors')
 
+# 10. Every diagnostic is a line of its own.
+lines3 = open(os.environ['ERRLOG3'], encoding='utf-8', errors='replace').read().splitlines()
+for tool in ('phpcs', 'phpstan', 'phpmd', 'rector'):
+    if f'WARN: run-analysis: {tool}: PHP Warning: no final newline' not in lines3:
+        fail.append(f'{tool}: its last stderr line ran together with the next message')
+    if not any(l.startswith(f'WARN: run-analysis: {tool}: could not parse') for l in lines3):
+        fail.append(f'{tool}: the parser diagnostic is not on a line of its own')
+
 print('\n'.join(fail) if fail else 'OK')
 PY
 )"
@@ -248,4 +273,6 @@ echo "--- stderr captured (pass 1: failure shapes) ---"
 cat "$ERRLOG"
 echo "--- stderr captured (pass 2: success shapes) ---"
 cat "$ERRLOG2"
+echo "--- stderr captured (pass 3: no final newline) ---"
+cat "$ERRLOG3"
 exit 1

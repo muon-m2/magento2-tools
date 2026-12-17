@@ -69,6 +69,14 @@ finding_fingerprint() {
         "$producer" "$category" "$subcategory" "$title" "$file" "$norm" | _sha256
 }
 
+# _findings_note <err-file> <message…> — append a message on a line of its own. A scanner's stderr
+# may end without a newline, and the two would otherwise read as one message.
+_findings_note() {
+    local file="$1"; shift
+    m2_end_line "$file"
+    printf '%s\n' "$*" >> "$file"
+}
+
 findings_init() {
     m2_require TARGET_MODULE
     m2_require TARGET_PATH
@@ -96,11 +104,11 @@ findings_scan() {
     local out="${TMP_DIR}/${name}.json" err="${TMP_DIR}/${name}.err"
     local rc=0
     if ! bash "$script" "$@" > "$out" 2> "$err"; then
-        echo "$name: scanner returned non-zero exit" >> "$err"
+        _findings_note "$err" "$name: scanner returned non-zero exit"
         echo "[]" > "$out"
         rc=1
     elif ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
-        echo "$name: produced invalid JSON" >> "$err"
+        _findings_note "$err" "$name: produced invalid JSON"
         echo "[]" > "$out"
         rc=1
     fi
@@ -117,9 +125,9 @@ findings_register() {
     local name="$1" out="$2" err="$3"
     if [ ! -f "$out" ]; then
         echo "[]" > "$out"
-        echo "$name: findings file not produced" >> "$err"
+        _findings_note "$err" "$name: findings file not produced"
     elif ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$out" 2>/dev/null; then
-        echo "$name: produced invalid JSON" >> "$err"
+        _findings_note "$err" "$name: produced invalid JSON"
         echo "[]" > "$out"
     fi
     _FINDINGS_NAMES+=("$name")
@@ -130,7 +138,7 @@ findings_register() {
 # findings_emit [extra-findings.json…]
 # Builds scanner_errors from every registered scanner, merges every registered output
 # (plus any extra findings files passed as arguments) into one array, then emits the
-# unified document (JSON + SARIF) via emit-findings.sh.
+# unified document (JSON + SARIF) via emit-findings.sh, whose exit code it returns.
 findings_emit() {
     m2_require SKILL_NAME
     m2_require SKILL_VERSION

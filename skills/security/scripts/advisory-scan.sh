@@ -28,7 +28,7 @@
 #
 # Output: a findings-schema JSON array on stdout. Degradations on stderr.
 #
-# Exits: 0 ok, findings included and degraded runs too.
+# Exits: 0 ok, findings included and degraded runs too; 2 python3 not found, so nothing ran.
 
 set -uo pipefail
 
@@ -39,10 +39,7 @@ m2_handle_help "$@"
 
 COMPOSER_LOCK="${1:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}"
 
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "[]"
-    exit 0
-fi
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: dependency advisories were NOT checked"
 
 # --- composer audit -----------------------------------------------------------
 # IMPORTANT (SEC-1): `composer audit` exits NON-ZERO precisely when it finds advisories.

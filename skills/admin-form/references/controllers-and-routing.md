@@ -7,10 +7,17 @@
 | `new` | `NewAction.php` (class `NewAction`) | `HttpGetActionInterface` | forwards to `edit` (`New` is reserved) |
 | `edit` | `Edit.php` | `HttpGetActionInterface` | renders the form page; 404-redirects a missing id |
 | `save` | `Save.php` | `HttpPostActionInterface` | persists; redirect Back or Save-and-Continue |
-| `delete` | `Delete.php` | `HttpGetActionInterface` | deletes by id (reached via the DeleteButton's `deleteConfirm()` GET navigation; the admin secret URL key is the CSRF guard) |
+| `delete` | `Delete.php` | `HttpPostActionInterface` | deletes by id; checks the form key |
 
 All extend `Magento\Backend\App\Action` and declare
 `public const ADMIN_RESOURCE = '{Vendor}_{Module}::{entity}'`. See `templates/controller-*.php`.
+
+## Delete is a POST
+
+Deleting changes data, so `Delete` accepts only POST and checks the form key, as core's
+`Magento\Cms\Controller\Adminhtml\Page\Delete` does (POST only; the backend checks the key). Both callers must
+send a POST: the DeleteButton through the third argument of `deleteConfirm()`, and the grid's row action
+through `'post' => true` (`admin-listing/templates/column-actions.php`). A GET request gets a 404.
 
 ## Save flow (resolves "Save saves empty rows")
 

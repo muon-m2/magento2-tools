@@ -11,7 +11,8 @@
 #
 # Output: JSON array of finding objects per the shared findings schema.
 #
-# Exits: 0 ok, findings included; any other code means the last scanner failed.
+# Exits: 0 ok, findings included; 1 the last scanner failed; 2 the scan did not run: no such path,
+#   or no python3.
 
 set -uo pipefail
 
@@ -34,6 +35,9 @@ elif [ -d app/code ]; then
 else
     SCAN_PATH="src/app/code"
 fi
+
+[ -e "$SCAN_PATH" ] || m2_usage_error "nothing at ${SCAN_PATH}: the secret scan did NOT run"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the secret scan did NOT run"
 
 # Hits in test code (unit/MFTF/API tests) are usually dummy keys, but a live key pasted into a
 # test still leaks. So an UNVERIFIED test-code hit drops to medium/candidate (no longer a
@@ -58,8 +62,8 @@ def is_test(path):
     return bool(JS_TEST.search(parts[-1]))
 try:
     data = json.load(sys.stdin)
-except Exception:
-    data = []
+except ValueError:
+    sys.exit("FAIL: secret-scan: the scanner produced no readable result")
 for f in data:
     ev = (f.get("evidence") or [{}])[0]
     if f.get("severity") == "critical" and f.get("verified"):
@@ -88,13 +92,21 @@ if command -v gitleaks >/dev/null 2>&1; then
     gitleaks detect --no-banner --no-git --report-format=json \
         --report-path="$GL_REPORT" --source="$SCAN_PATH" >/dev/null 2>"$GL_ERR"
     gl_rc=$?
-    if [ "$gl_rc" -le 1 ]; then
-        python3 -I -c '
+    # Exit 1 with a report that has no leaks is a failure too: gitleaks also uses 1 for an error.
+    if [ "$gl_rc" -le 1 ] && python3 -I -c '
 import json, sys
 try:
-    data = json.load(open(sys.argv[1]))
-except Exception:
-    data = []
+    with open(sys.argv[1]) as fh:
+        text = fh.read().strip()
+    leaks = json.loads(text) if text else []
+except ValueError:
+    sys.exit(1)
+sys.exit(1 if sys.argv[2] == "1" and not leaks else 0)
+' "$GL_REPORT" "$gl_rc"; then
+        python3 -I -c '
+import json, sys
+with open(sys.argv[1]) as fh:
+    data = json.loads(fh.read().strip() or "[]")
 out = []
 for i, f in enumerate(data or []):
     out.append({
@@ -108,8 +120,9 @@ for i, f in enumerate(data or []):
     })
 print(json.dumps(out, indent=2))
 ' "$GL_REPORT" | _downgrade_test_hits
+        rc=$?
         rm -f "$GL_REPORT" "$GL_ERR"
-        exit 0
+        exit "$rc"
     fi
     # gitleaks errored — do NOT exit 0 with empty results. Surface it and fall through to the
     # next available tool / regex fallback so secret detection still runs.
@@ -118,8 +131,14 @@ print(json.dumps(out, indent=2))
 fi
 
 if command -v trufflehog >/dev/null 2>&1; then
-    trufflehog filesystem --json "$SCAN_PATH" 2>/dev/null \
-        | python3 -I -c '
+    TH_OUT="$(mktemp)"
+    TH_ERR="$(mktemp)"
+    # --no-update: without it trufflehog replaces its own binary at start, and a failed update ends
+    # the run before anything is scanned.
+    trufflehog filesystem --no-update --json "$SCAN_PATH" > "$TH_OUT" 2> "$TH_ERR"
+    th_rc=$?
+    if [ "$th_rc" -eq 0 ]; then
+        python3 -I -c '
 import json, sys
 out = []
 for i, line in enumerate(sys.stdin):
@@ -141,8 +160,13 @@ for i, line in enumerate(sys.stdin):
         "verified": verified
     })
 print(json.dumps(out, indent=2))
-' | _downgrade_test_hits
-    exit 0
+' < "$TH_OUT" | _downgrade_test_hits
+        rc=$?
+        rm -f "$TH_OUT" "$TH_ERR"
+        exit "$rc"
+    fi
+    m2_warn "trufflehog failed (exit ${th_rc}): $(tail -c 300 "$TH_ERR" | tr -d '\n') — falling back"
+    rm -f "$TH_OUT" "$TH_ERR"
 fi
 
 # Regex fallback

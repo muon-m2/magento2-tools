@@ -5,7 +5,8 @@
     The three preferences below are required for the service contract to resolve:
       1. RepositoryInterface  -> the concrete repository (the route target).
       2. Data interface       -> the entity model (so the Web API can build the DTO).
-      3. SearchResultsInterface -> the framework SearchResults (getList return type).
+      3. SearchResultsInterface -> Model\{EntityName}SearchResults (getList return type). The framework
+         SearchResults does not implement the interface, so getList() would fail with a TypeError.
 
     getList relies on a CollectionProcessorInterface. Magento binds a default processor; declare a
     virtual type only if this entity needs custom filter/sort handling — see
@@ -18,5 +19,5 @@
     <preference for="{Vendor}\{ModuleName}\Api\Data\{EntityName}Interface"
                 type="{Vendor}\{ModuleName}\Model\{EntityName}"/>
     <preference for="{Vendor}\{ModuleName}\Api\Data\{EntityName}SearchResultsInterface"
-                type="Magento\Framework\Api\SearchResults"/>
+                type="{Vendor}\{ModuleName}\Model\{EntityName}SearchResults"/>
 </config>

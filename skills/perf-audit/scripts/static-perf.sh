@@ -4,9 +4,8 @@
 # Emits a JSON array of finding objects per the shared findings schema.
 #
 # Usage: static-perf.sh <module-path>
-#   A path that is not a directory prints "[]".
 #
-# Exits: 0 ok, findings included; 2 no path given, or python3 not found.
+# Exits: 0 ok, findings included; 2 the scan did not run: no path, not a directory, or no python3.
 
 set -uo pipefail
 
@@ -17,12 +16,8 @@ m2_handle_help "$@"
 
 MODULE_PATH="${1:-}"
 m2_require MODULE_PATH "usage: static-perf.sh <module-path>"
-[ -d "$MODULE_PATH" ] || { echo "[]"; exit 0; }
-
-if ! command -v python3 >/dev/null 2>&1; then
-    echo "[]"
-    exit 2
-fi
+[ -d "$MODULE_PATH" ] || m2_usage_error "no directory at ${MODULE_PATH}: the performance scan did NOT run"
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: the performance scan did NOT run"
 
 python3 -I - "$MODULE_PATH" <<'PY'
 import json

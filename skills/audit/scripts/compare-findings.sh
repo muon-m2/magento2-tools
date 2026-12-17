@@ -32,7 +32,8 @@
 #   skipped     raised by a scanner that could not be trusted on the re-run; NEVER closed
 #
 # Exits: 0 ok; 2 usage or environment error; 4 the diff step failed or the document could not be
-#        written. An input with an unsupported schemaVersion also ends in 4, logged as rc=3.
+#        written. An input with an unsupported schemaVersion also ends in 4, logged as rc=3;
+#        5 the document was written without the closure lists (audit-verdict.sh failed).
 
 set -uo pipefail
 
@@ -178,13 +179,66 @@ if unidentifiable:
                   + ", ".join(unidentifiable),
     })
 
-# A scanner is untrustworthy on this run if it crashed, or if `tools` marks it degraded or
-# skipped. Its findings can never be reported closed: absence of a result is not a result.
-# This is the same discipline `scanner_errors` already encodes per-document.
-untrusted = {e.get("scanner") for e in (cur.get("scanner_errors") or []) if e.get("scanner")}
+# A dimension is untrustworthy on this run if it did not run, if one of its scanners failed, or if
+# `tools` marks one as not executed. Its findings can never be reported closed: absence of a result
+# is not a result. A failure that the baseline has as well does not count, because the findings were
+# raised in spite of it.
+ANY = "*"
+BAD_STATUS = ("degraded", "skipped", "unavailable")
+# Steps that write or merge reports. Their failure hides no finding.
+NOT_SCANNERS = {"emit-sarif", "post-json-hook", "consolidate", "closure-diff"}
+
+
+def dimensions_of(finding, doc):
+    tagged = {t.split(":", 1)[1] for t in finding.get("tags") or []
+              if isinstance(t, str) and t.startswith("producer:")}
+    merged = set(finding.get("dimensions") or []) | {finding.get("dimension")}
+    return tagged or (merged - {None}) or {doc.get("skill", "")}
+
+
+def failures(doc):
+    errors = [e for e in doc.get("scanner_errors") or [] if isinstance(e, dict) and e.get("scanner")]
+    return [e for e in errors if e["scanner"] not in NOT_SCANNERS]
+
+
+def owner_of(scanner, dimension):
+    """The dimension that a failed scanner or tool belongs to; ANY when nothing says so."""
+    if dimension:
+        return dimension
+    if cur.get("skill") != "audit":
+        return cur.get("skill", "")
+    return scanner if scanner in known else ANY
+
+
+known = set()
+for doc in (base, cur):
+    known |= {c.get("dimension") for c in doc.get("dimension_coverage") or []}
+    for f in doc.get("findings") or []:
+        known |= dimensions_of(f, doc)
+
+old_failures = {(e["scanner"], e.get("stderr")) for e in failures(base)}
+untrusted = {owner_of(e["scanner"], e.get("dimension")) for e in failures(cur)
+             if (e["scanner"], e.get("stderr")) not in old_failures}
 for tool, status in (cur.get("tools") or {}).items():
-    if status in ("degraded", "skipped", "unavailable"):
-        untrusted.add(tool)
+    if status in BAD_STATUS and (base.get("tools") or {}).get(tool) != status:
+        untrusted.add(owner_of(tool, None))
+
+# The dimensions that ran now. None, for "unknown", is only for an older audit document without the
+# list. An empty list, or one that is missing because its hook failed, means that nothing is proven.
+if cur.get("skill") != "audit":
+    ran = {cur.get("skill", "")}
+elif "dimension_coverage" in cur or any(
+        isinstance(e, dict) and e.get("scanner") in ("post-json-hook", "consolidate")
+        for e in cur.get("scanner_errors") or []):
+    ran = {c.get("dimension") for c in cur.get("dimension_coverage") or []}
+else:
+    ran = None
+
+
+def rerun_is_trusted(finding):
+    dims = dimensions_of(finding, base)
+    return ANY not in untrusted and not dims & untrusted and (ran is None or dims <= ran)
+
 
 waived = {fp for fp in os.environ.get("WAIVED_FPS", "").split("\n") if fp}
 
@@ -194,11 +248,11 @@ actionable = []
 for fp, f in base_f.items():
     if fp in waived:
         closure["waived"].append(fp)
-    elif producer(f, base) in untrusted:
-        closure["skipped"].append(fp)
     elif fp in cur_f:
         closure["still_open"].append(fp)
         actionable.append(dict(cur_f[fp], closure_state="still_open"))
+    elif not rerun_is_trusted(f):
+        closure["skipped"].append(fp)
     else:
         closure["closed"].append(fp)
 

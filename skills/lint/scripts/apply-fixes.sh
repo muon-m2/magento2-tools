@@ -13,7 +13,7 @@
 #   DRY_RUN        "1" to skip actual fixes (default: 0)
 #
 # Output:
-#   Prints before/after violation counts to stdout as JSON.
+#   Prints before/after violation counts to stdout as JSON, and nothing else there.
 #
 # Exits: 0 ok, also when violations remain or a fixer reported an error (a WARN line says so);
 #        2 TARGET_PATH is missing or is inside vendor/.
@@ -70,6 +70,12 @@ BEFORE_FILE="${TMP_DIR}/before.json"
 AFTER_FILE="${TMP_DIR}/after.json"
 FIX_LOG="${TMP_DIR}/fixes.log"
 
+# Progress goes to the log and stderr. stdout carries only the JSON result.
+progress() {
+    echo "apply-fixes: $*" >> "$FIX_LOG"
+    m2_info "$*"
+}
+
 # Count violations via phpcs before fixing.
 count_phpcs_violations() {
     local target="$1" out_file="$2"
@@ -115,11 +121,11 @@ run_phpcbf() {
         "--ignore=${EXCLUDE_PATTERN}" "$TARGET_PATH")
 
     if [ "$DRY_RUN" = "1" ]; then
-        echo "apply-fixes: [dry-run] would run: ${run_cmd[*]}" | tee -a "$FIX_LOG"
+        progress "[dry-run] would run: ${run_cmd[*]}"
         return 0
     fi
 
-    echo "apply-fixes: running phpcbf..." | tee -a "$FIX_LOG"
+    progress "running phpcbf..."
     # phpcbf exits 1 when it fixes something — that is the success case; exit 2 = error.
     "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 || {
         local rc=$?
@@ -155,11 +161,11 @@ run_php_cs_fixer() {
     fi
 
     if [ "$DRY_RUN" = "1" ]; then
-        echo "apply-fixes: [dry-run] would run: ${run_cmd[*]}" | tee -a "$FIX_LOG"
+        progress "[dry-run] would run: ${run_cmd[*]}"
         return 0
     fi
 
-    echo "apply-fixes: running php-cs-fixer..." | tee -a "$FIX_LOG"
+    progress "running php-cs-fixer..."
     "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 || {
         local rc=$?
         # php-cs-fixer exits 8 when it fixed something; 0 = nothing to fix; others = error.

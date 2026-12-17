@@ -114,7 +114,7 @@ five buckets:
 | `still_open` | In the baseline, present now. |
 | `waived` | Suppressed by `{output_root}/findings/waivers.yml` — reported with its reason, never counted closed. |
 | `regressed` | **Absent from the baseline, present now** — introduced by the remediation itself. |
-| `skipped` | Raised by a scanner that crashed or is `degraded`/`skipped` on the re-run. **Never** closed: absence of a result is not a result. |
+| `skipped` | Not found again, but its dimension did not run, or one of its scanners newly failed or is `degraded`/`skipped`. **Never** closed: absence of a result is not a result. |
 
 A `gate: manual` item the human has not yet actioned re-appears in `still_open`, which is
 accurate — but tag it `pending-manual` in the report so "remediation failed" stays

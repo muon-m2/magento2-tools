@@ -82,6 +82,10 @@ if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/d
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 
+# Output of the check that runs at the moment, for its note.
+CHECK_OUT="$(mktemp "${TMPDIR:-/tmp}/preflight-check.XXXXXX")"
+trap 'rm -f "$CHECK_OUT"' EXIT
+
 declare -a RESULTS
 
 # record <name> <required:true|false> <result:pass|fail|skipped> <note>
@@ -112,13 +116,13 @@ record() {
 run_check() {
     local name="$1" required="$2"
     shift 2
-    if "$@" >/tmp/preflight.out 2>&1; then
+    if "$@" >"$CHECK_OUT" 2>&1; then
         record "$name" "$required" "pass" "exit 0"
         return 0
     else
         local exit_code=$?
         local note
-        note="$(head -c 500 /tmp/preflight.out | tr -d '\n')"
+        note="$(head -c 500 "$CHECK_OUT" | tr -d '\n')"
         record "$name" "$required" "fail" "exit ${exit_code}: ${note}"
         if [ "$required" = "true" ]; then
             FAILED=1
@@ -159,7 +163,7 @@ esac
 # One "<Module><TAB><dir><TAB><source>" line per module, written to a FILE rather than a variable —
 # on a large install the list can outgrow the kernel's size limit for one environment string.
 MODULE_LOCATIONS_FILE="$(mktemp "${TMPDIR:-/tmp}/preflight-modules.XXXXXX")"
-trap 'rm -f "$MODULE_LOCATIONS_FILE"' EXIT
+trap 'rm -f "$CHECK_OUT" "$MODULE_LOCATIONS_FILE"' EXIT
 if command -v python3 >/dev/null 2>&1; then
     MODULES="$MODULES" MODULE_DIR="$MODULE_DIR" MAGENTO_ROOT_FOR_DEPS="${MAGENTO_ROOT_FOR_DEPS:-.}" \
         python3 -I - > "$MODULE_LOCATIONS_FILE" <<'PY'
@@ -614,16 +618,16 @@ fi
 # So pending-changes ⇒ PASS (with a note); only a real error or a downgrade / manual-action
 # state ⇒ FAIL. The old "any non-zero ⇒ fail" aborted every legitimate deploy (DEP-1).
 if [ -n "$MAGENTO_CLI" ]; then
-    if $MAGENTO_CLI setup:db:status >/tmp/db-status.out 2>&1; then
+    if $MAGENTO_CLI setup:db:status >"$CHECK_OUT" 2>&1; then
         record "db-status" "true" "pass" "no pending schema/data changes"
     else
-        note="$(head -c 500 /tmp/db-status.out | tr -d '\n')"
-        if grep -qiE 'newer than|downgrade|roll ?back|manual' /tmp/db-status.out; then
+        note="$(head -c 500 "$CHECK_OUT" | tr -d '\n')"
+        if grep -qiE 'newer than|downgrade|roll ?back|manual' "$CHECK_OUT"; then
             # Code is older than the DB, or a manual rollback is required — setup:upgrade
             # will NOT fix this. Block the deploy.
             record "db-status" "true" "fail" "manual action required: ${note}"
             FAILED=1
-        elif grep -qiE "setup:upgrade|out.?dated|out of date|update your db" /tmp/db-status.out; then
+        elif grep -qiE "setup:upgrade|out.?dated|out of date|update your db" "$CHECK_OUT"; then
             # Ordinary pending schema/data changes — applied by the deploy's setup:upgrade.
             record "db-status" "true" "pass" "pending changes will be applied by setup:upgrade: ${note}"
         else

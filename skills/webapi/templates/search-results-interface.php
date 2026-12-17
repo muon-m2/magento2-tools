@@ -11,7 +11,8 @@ use Magento\Framework\Api\SearchResultsInterface;
  *
  * Returned by {EntityName}RepositoryInterface::getList(). The getItems() override narrows
  * the return type so consumers (and the Web API schema) get {EntityName}Interface[] without a
- * runtime cast. Wire the preference to \Magento\Framework\Api\SearchResults in di.xml.
+ * runtime cast. Wire the preference to Model\{EntityName}SearchResults in di.xml: the framework's
+ * own SearchResults does not implement this interface.
  *
  * @api
  */

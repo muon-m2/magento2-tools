@@ -9,7 +9,7 @@ The service contract is the public, stable surface of a module. For the Web API 
 |-------|----------|------|
 | Repository interface | `Api/{Entity}RepositoryInterface.php` | The operations (`save`, `getById`, `getList`, `delete`, `deleteById`, custom actions). Routes in `webapi.xml` bind to its methods. |
 | Data interface (DTO) | `Api/Data/{Entity}Interface.php` | The entity shape — typed getters/setters become JSON fields. |
-| Search-results interface | `Api/Data/{Entity}SearchResultsInterface.php` | The `getList` envelope: `items` + `search_criteria` + `total_count`. |
+| Search-results interface | `Api/Data/{Entity}SearchResultsInterface.php` | The `getList` envelope: `items` + `search_criteria` + `total_count`. Implemented by `Model/{Entity}SearchResults.php`. |
 
 ## Rules
 
