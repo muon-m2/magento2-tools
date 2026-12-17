@@ -23,7 +23,10 @@ discipline.
   Both repo layouts are supported: Magento at the repo root (`./app/code`) or under
   `src/` (`src/app/code`).
 - **Any PHP runtime shape** — bare host PHP or Docker (docker compose / docker exec).
-  The toolkit auto-detects which one you have. Many skills (review, audits, scaffolding)
+  The toolkit auto-detects which one you have. A
+  [markshust/docker-magento](https://github.com/markshust/docker-magento) project needs no
+  configuration: start it with `bin/start` and go on
+  ([what is detected](configuration.md#docker-magento-nothing-to-configure)). Many skills (review, audits, scaffolding)
   work with **no running Magento instance at all**.
 - Optional quality tools (`phpcs`, `phpstan`, `phpunit`, `phpmd`, `gitleaks`, …) are
   probed and used when present, and skipped with an honest note when absent. Nothing is
@@ -120,6 +123,7 @@ This runs `context`, the hub skill every other skill consults. It detects:
 
 - vendor prefix, Magento edition and version, PHP version and constraints
 - the **runner** — bare PHP vs Docker, and the exact command prefix to use
+- a known development **stack** — docker-magento, with the paths its container shares with the host
 - the Magento CLI and Composer invocations
 - the active frontend/adminhtml theme (Luma / Hyva / custom)
 - which quality tools are installed (`phpcs`, `phpstan`, `phpunit`, …)

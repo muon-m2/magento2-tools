@@ -6,17 +6,37 @@ The slow-log path is configurable and varies across MySQL/MariaDB and Docker ima
 assume `/var/log/mysql/slow.log`. Resolve the real path first, then read it:
 
 ```bash
+# {sql}: the MySQL client where it reaches the database, with the connection of app/etc/env.php
+# (db.connection.default: host, username, password, dbname). Read that file on the host.
+#   container runner:  {ctx.runner} env MYSQL_PWD=<password> mysql -h <host> -u <username> <dbname>
+#   bare PHP:          MYSQL_PWD=<password> mysql -h <host> -u <username> <dbname>
 # Resolve the configured path (and confirm logging is on).
-SLOW_LOG=$({ctx.runner} mysql -N -e "SHOW VARIABLES LIKE 'slow_query_log_file'" | awk '{print $2}')
-{ctx.runner} mysql -N -e "SHOW VARIABLES LIKE 'slow_query_log'"   # ON/OFF
-
-{ctx.runner} cat "$SLOW_LOG"
+SLOW_LOG=$({sql} -N -e "SHOW VARIABLES LIKE 'slow_query_log_file'" </dev/null | awk '{print $2}')
+{sql} -N -e "SHOW VARIABLES LIKE 'slow_query_log'" </dev/null   # ON/OFF
+{sql} -N -e "SHOW VARIABLES LIKE 'log_output'" </dev/null       # FILE or TABLE
 ```
 
-Or via `mysqldumpslow` if available (pass the resolved path):
+The client runs behind `{ctx.runner}` because, in a container stack, the DB host name resolves only
+there and the host may have no client. Run it from the project root. Never guess the user or the
+password, and never `mysql` without `-h`: in the PHP container there is no local server.
+
+The log **file** is on the database server, not in the PHP container, so `{ctx.runner} cat` does not
+find it. A name without a directory is in the data directory of the server (`SELECT @@datadir`):
 
 ```bash
-{ctx.runner} mysqldumpslow -s t -t 20 "$SLOW_LOG"
+# {db}: the Compose service of the database: {ctx.stack_profile.db_service} when the context has it,
+# else the service that runs MySQL or MariaDB in the Compose file. Bare PHP: read the file directly.
+docker compose exec -T {db} cat "$SLOW_LOG" > {output_root}/debug/slow.log
+```
+
+With `log_output=TABLE` there is no file: `{sql} -e "SELECT start_time, query_time, rows_examined,
+sql_text FROM mysql.slow_log ORDER BY query_time DESC LIMIT 50"`. Logging OFF: say so and stop; turning
+it on changes server state, so ask first.
+
+Or via `mysqldumpslow` if the database service has it (pass the resolved path):
+
+```bash
+docker compose exec -T {db} mysqldumpslow -s t -t 20 "$SLOW_LOG"
 ```
 
 Reports queries by total time, in descending order.

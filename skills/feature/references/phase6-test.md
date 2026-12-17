@@ -49,22 +49,21 @@ unit tests.
    ```bash
    {runner} vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist app/code/{Vendor}/{ModuleName}/Test/Unit
    ```
+   The path has no root prefix: a command behind `{runner}` works in the Magento root
+   (`test-generate/references/running-tests.md`, "Paths").
    Fix any failures. Do not proceed to Phase 6B with failing unit tests.
    If PHPUnit is unavailable, document as an environment limitation and list the command for the user.
-3. Run coverage for each new module (requires Xdebug). Select the form that matches the probed
-   `{runner}` type:
+3. Run coverage for each new module (requires Xdebug or PCOV). The prefix is
+   `{ctx.stack_profile.xdebug_runner}` when the context has one, because the PHP behind `{runner}` has
+   no Xdebug then. Else it is `{runner}`. The variable goes through `env` in every case:
    ```bash
-   # Docker runner — pass the env var inside the exec call
-   docker compose exec -e XDEBUG_MODE=coverage -u magento php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
-     --coverage-clover var/log/coverage-{Vendor}_{ModuleName}.xml \
-     app/code/{Vendor}/{ModuleName}/Test/Unit
-
-   # Bare PHP runner — prefix the command directly
-   XDEBUG_MODE=coverage php vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
+   <prefix> env XDEBUG_MODE=coverage vendor/bin/phpunit -c dev/tests/unit/phpunit.xml.dist \
      --coverage-clover var/log/coverage-{Vendor}_{ModuleName}.xml \
      app/code/{Vendor}/{ModuleName}/Test/Unit
    ```
-   If Xdebug is not available, skip coverage measurement and note it explicitly.
+   How to check for Xdebug first, the PCOV form and where the report is on the host:
+   `test-generate/references/running-tests.md`, "Coverage".
+   If neither is available, skip coverage measurement and note it explicitly.
 4. Target: ≥ 80% coverage for `Api/`, `Service/`, `Model/` combined.
    If a module is below 80%, either add tests or document the gap with a specific justification.
 5. Record all test results: test count, pass/fail/skip, and coverage percentage per module.

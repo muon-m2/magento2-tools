@@ -210,6 +210,10 @@ XML_CATALOG_FILES=/tmp/magento-widget-catalog.xml \
   xmllint --noout --schema "$ROOT/vendor/magento/module-widget/etc/widget.xsd" etc/widget.xml
 ```
 
+The recipe reads the schema on the host. When the host has no `vendor/magento/module-widget`, as in a
+project whose container does not share `vendor/` (`context/references/stack-profile.md`), skip this
+check and say so. Do not copy `vendor/` for it.
+
 Magento performs the same validation itself in developer mode when the config is read, so a
 schema error also surfaces as an exception on the first admin page that lists widgets.
 

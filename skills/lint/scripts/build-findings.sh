@@ -7,13 +7,11 @@
 #   TARGET_MODULE       e.g. "Acme_OrderS3Export" or "site"
 #   TARGET_PATH         e.g. "src/app/code/Acme/OrderS3Export" or "."
 #   SCOPE               "module" | "site" | "diff"  (default: module)
-#   SCAN_ROOT           default: src/app/code
-#   RUNNER              Runner prefix (default: "")
-#   PHPCS               phpcs binary path (default: auto-resolved)
-#   PHPSTAN             phpstan binary path (default: auto-resolved)
-#   PHPMD               phpmd binary path (default: auto-resolved)
-#   RECTOR              rector binary path (default: auto-resolved)
-#   PHPSTAN_CONFIG      phpstan config to pass as -c (default: auto-discovered, nearest first —
+#   SCAN_ROOT           default: the context's module_dir, else app/code or src/app/code
+#   RUNNER              Runner prefix, {ctx.runner} (default: "")
+#   PHPCS, PHPSTAN, PHPMD, RECTOR
+#                       binary path as the runner sees it (default: looked up behind the runner)
+#   PHPSTAN_CONFIG      phpstan config to pass as -c (default: auto-discovered where phpstan runs, nearest first —
 #                       {TARGET_PATH}/phpstan.neon, then a phpstan-devpath.neon or phpstan.neon
 #                       beside the target's parent dir, then the Magento root, then the cwd).
 #                       WITHOUT a config phpstan loads no bootstrap and no autoloader, so every
@@ -53,6 +51,8 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
+SCAN_ROOT="${SCAN_ROOT:-}"
+m2_context_default SCAN_ROOT module_dir
 SCAN_ROOT="${SCAN_ROOT:-$( [ -d app/code ] && echo app/code || echo src/app/code )}"
 RUNNER="${RUNNER:-}"
 PHPCS="${PHPCS:-}"

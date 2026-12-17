@@ -20,11 +20,8 @@ file and four 0%-covered files is NOT 80% — it's 19% on average.
 
 ## How to Measure
 
-```bash
-{ctx.runner} XDEBUG_MODE=coverage vendor/bin/phpunit \
-    --coverage-clover var/log/coverage-{Vendor}_{Module}.xml \
-    {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit
-```
+Run the coverage command of `references/running-tests.md`, "Coverage". It names the PHP that has Xdebug, which is
+not always the one behind `{ctx.runner}`, and writes `var/log/coverage-{Vendor}_{Module}.xml`.
 
 Then parse the Clover XML for per-file coverage. Total coverage is line-weighted, not
 file-averaged.
@@ -53,7 +50,7 @@ doesn't, coverage degrades silently. Re-measure on every CI run.
 ## Coverage Without Xdebug
 
 If Xdebug is unavailable:
-- PCOV (`{ctx.runner} php -d pcov.enabled=1`) is a faster alternative.
+- PCOV is a faster alternative. Its command is in `references/running-tests.md`, "Coverage".
 - Without either: skip coverage measurement; report "coverage unmeasurable in this
   environment" but still verify tests pass.
 

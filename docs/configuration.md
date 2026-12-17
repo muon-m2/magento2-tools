@@ -25,6 +25,7 @@ What gets resolved:
 | `edition` / `magento_version` | open-source / commerce / Commerce Cloud / Mage-OS + version |
 | `php_version` / `php_constraint` / `framework_constraint` | For generated `composer.json` files |
 | `runner` / `runner_kind` | Command prefix to reach PHP: `""` for bare host PHP, `docker compose exec …` for containers; kind = `bare` / `docker-compose` / `docker-exec` / `custom` / `null` (no PHP env) |
+| `stack` / `stack_profile` | A recognised development stack, now only `docker-magento`, and what the skills need to work in it: services, shared paths, copy commands. Both `null` in any other project. See [docker-magento](#docker-magento-nothing-to-configure) |
 | `magento_cli` / `composer` | Full `bin/magento` and composer invocations (null when unavailable — deploy aborts, others degrade) |
 | `theme.frontend` / `theme.adminhtml` / `theme.chain` | Active theme (Luma / Hyva / Breeze / custom), with source, and its parents; drives frontend scaffolding |
 | `tools.*` | Paths for phpcs, phpstan, phpunit, phpmd, rector, psalm, xmllint, semgrep, gitleaks, trufflehog, node, pa11y, magerun2, … |
@@ -55,6 +56,44 @@ bash <plugin>/skills/context/scripts/doctor.sh --check      # exit 1 only for a 
 
 Run both in the same environment: a laptop and a CI machine have different tools. Details:
 [doctor.md](../skills/context/references/doctor.md).
+
+### docker-magento: nothing to configure
+
+A project made with [markshust/docker-magento](https://github.com/markshust/docker-magento) is recognised from its
+files: `bin/clinotty` in the project root, and a `compose.yaml` (else `docker-compose.yml`) there that uses a
+`markoshust/magento-*` image. It needs no `M2_*` variable, no `.claude/m2.json` and no line in `CLAUDE.md`. The context
+then has `stack: "docker-magento"` and a `stack_profile` that the skills read.
+
+What the plugin does in such a project:
+
+| Topic | Behaviour |
+|-------|-----------|
+| Runner | `bin/clinotty`, the stack's own command for the `phpfpm` service, run from the project root. Without `-u`: the image has its own user. The Magento CLI is `bin/clinotty bin/magento` |
+| Magento root | `src`, also while that folder holds little on the host |
+| Shared files | The container shares only some paths with the host. With the default `compose.dev.yaml` these are `app/code`, `app/design`, `app/etc`, `composer.json`, `composer.lock`, `generated` and `var`. The plugin reads the list from the running container, so `compose.dev-linux.yaml`, which shares the whole root, is seen too |
+| Files outside these paths | Whether a tool or a file is there, such as `vendor/bin/phpcs` or `bin/magento`, is asked in the container. A file that a skill writes outside the shared paths, such as a test config below `dev/tests/`, goes in with `bin/copytocontainer <path>`. A result comes back with `bin/copyfromcontainer <path>`. Module and theme code is written below `app/code` and `app/design`, which are shared |
+| Xdebug and coverage | Run in the `phpfpm-xdebug` service. `phpfpm` has no Xdebug |
+| Stopped containers | No runner (`runner_kind` is `null`), with the advice to run `bin/start`. PHP on the host does not take its place, and neither does a container of another project |
+
+`/magento2-tools:doctor` names the stack and its PHP service, lists the shared paths with the two copy commands, and
+reports stopped containers as a problem with `bin/start` as the fix.
+
+The overrides work as everywhere: `M2_PHP_CONTAINER` or `php_container`, a `Runner:` or `Docker prefix:` line in
+`CLAUDE.md`, and `M2_MAGENTO_ROOT` or `magento_root`. Leave out `Docker user:`. With it the runner becomes
+`docker compose exec -T -u <user> phpfpm`, and `doctor` reports a user that the container does not have.
+
+Limits:
+
+- The containers must run. Start them with `bin/start`. The context notices by itself that they were started,
+  stopped or started with other mounts, and is resolved again.
+- The plugin copies single files and folders that it names. It never copies all of `vendor/` or the whole root by
+  itself.
+- `bin/setup` leaves a copy of `vendor/` on the host, which gets old after a `composer update` in the container. The
+  plugin does not detect an old copy. When core or third-party code matters, as in a review or a plugin on a core
+  class, refresh it first with `bin/copyfromcontainer vendor`.
+- The PHP service must have the upstream name `phpfpm`.
+- Integration and API tests need their config in the container. The plugin does not make a test database by itself.
+  It offers `bin/setup-integration-tests` and asks first.
 
 ## Environment variables
 

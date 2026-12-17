@@ -67,14 +67,21 @@ Find the exact path via `grep -rE 'StreamHandler' {ctx.magento_root}/app/code/{V
 |-------------------------------------|-----------------------------------------------------------|
 | `/var/log/nginx/error.log` (host)   | Reverse-proxy errors, 502s, upstream timeouts             |
 | `/var/log/php-fpm/error.log` (host) | PHP-FPM worker errors                                     |
-| `docker compose logs php`           | Container stdout — captures everything if not redirected  |
-| `docker compose logs mysql`         | DB errors (deadlocks, slow queries when slow log enabled) |
+| `docker compose logs {php service}` | Container stdout — captures everything if not redirected  |
+| `docker compose logs {db service}`  | DB errors (deadlocks, slow queries when slow log enabled) |
 | `docker compose logs rabbitmq`      | Queue consumer errors                                     |
 | `docker compose logs redis`         | Cache layer errors                                        |
 
+Service names differ per project: `{ctx.stack_profile.php_service}` and `{ctx.stack_profile.db_service}`
+when the context has a stack profile, else `docker compose ps --services`. The PHP service is not
+always called `php`, nor the database `mysql`.
+
 ## Reading via Runner
 
-Prepend `{ctx.runner}` when the logs live inside a container:
+`var/log` and `var/report` are normally shared with the host: read them there, under
+`{ctx.magento_root}/var/`. Prepend `{ctx.runner}` when they live only inside the container (`var` is not
+in `{ctx.stack_profile.synced_paths}`). The runner works in the Magento root, so the path has no
+`{ctx.magento_root}/`:
 
 ```
 {ctx.runner} tail -n 200 var/log/exception.log

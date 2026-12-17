@@ -23,6 +23,11 @@ hub reports it as null.
 Consume the resolved values directly:
 
 - `{runner}` = `{ctx.runner}` (empty string in bare-PHP mode — `${runner} php …` still works).
+  A command behind it works in the Magento root: give it `app/code/…`, without `{ctx.magento_root}/`.
+  Files are written and read with the host path, `{ctx.magento_root}/app/code/…`.
+- The context has a stack profile (`stack_profile` is not null): the container shares only part of the project with the host.
+  Read `context/references/stack-profile.md` once, before the first command: which files need a
+  copy, where Xdebug is, and that a stopped stack is started, never replaced by PHP on the host.
 - `{magento}` = `{ctx.magento_cli}` (null ⇒ offer the commands as manual "next steps").
 - Tool availability = `{ctx.tools.phpcs}`, `{ctx.tools.phpstan}`, `{ctx.tools.phpunit}`, etc.
   (each is the resolved path or null — skip and report the ones that are null).

@@ -63,6 +63,17 @@ For protected routes, `_webApiCall()` uses the suite's configured admin token by
 `self`-scoped routes, create a customer token and pass it in the request header per the
 `WebapiAbstract` token helpers, so the test runs as that customer.
 
+## Running
+
+```bash
+{ctx.runner} vendor/bin/phpunit -c dev/tests/api-functional/phpunit_rest.xml app/code/{Vendor}/{Module}/Test/Api
+```
+
+The path has no root prefix: a command behind the runner works in the Magento root. The suite needs an installed
+store and its config under `dev/tests/api-functional/`, which may exist only in a container. Check with
+`{ctx.runner} test -e <path>`, not on the host. Without the config the test cannot run: say so, never call it passed.
+The `.dist` names and how a config file reaches a container: `test-generate/references/running-tests.md`.
+
 ## Relationship to test-generate
 
 `test-generate --types=api` can scaffold additional API-functional cases (more edge cases,

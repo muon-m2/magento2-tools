@@ -1,6 +1,6 @@
 ---
 name: i18n
-version: 1.4.0
+version: 1.4.1
 description: >-
   Manage translations of Magento 2 modules: extract translatable phrases, add a locale, sync the
   i18n CSV files with the code, check placeholders, optionally machine-translate. For
@@ -46,13 +46,11 @@ Ask:
 
 ### Phase 2 — Extract
 
-If Magento CLI available:
-
-```
-{ctx.magento_cli} i18n:collect-phrases {ctx.magento_root}/app/code/{Vendor}/{Module}/ -o /tmp/extract.csv
-```
-
-Otherwise `bash ${CLAUDE_SKILL_DIR}/scripts/extract.sh <module-path> /tmp/extract.csv`, a regex scan for:
+From the project root: `bash ${CLAUDE_SKILL_DIR}/scripts/extract.sh <module-path> <output-csv>`, with the module's
+path on the host (`{ctx.magento_root}/app/code/{Vendor}/{Module}`) and an output file on the host. It runs
+`{ctx.magento_cli} i18n:collect-phrases` when there is a CLI, with the path as the runner sees it, and brings the
+result to the host. Do not call the CLI yourself: behind a container runner the host path does not exist and `-o`
+writes inside the container. Without a CLI, or when it fails, the script does a regex scan for:
 
 - `__('text')` and `__("text")` in PHP
 - `<label translate="true">text</label>` in XML

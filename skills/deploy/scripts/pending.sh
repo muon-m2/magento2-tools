@@ -10,6 +10,8 @@
 # It looks at the installation that the Magento CLI of the context reaches, and names that CLI in the first line.
 # Each item is PENDING, none or UNKNOWN. UNKNOWN says why, and the message of the failed command goes to stderr.
 # What cannot be told from outside is listed under "Not checked", never reported as fine.
+# Run it from the project root. Where the stack profile says that vendor/ is not shared with the host, a
+# module in vendor/ is looked up through the runner: the host has no vendor/ then, or an old copy.
 #
 # Inputs (env vars, all optional):
 #   MODULES          modules of the deploy, separated by spaces: their queue consumers are looked up
@@ -38,7 +40,10 @@ m2_context_default RUNNER
 m2_context_default RUNNER_KIND
 m2_context_default MAGENTO_ROOT
 
-MODULES="${MODULES:-}" MAGENTO_CLI="$MAGENTO_CLI" RUNNER="$RUNNER" RUNNER_KIND="$RUNNER_KIND" \
+VENDOR_SHARED=1
+m2_stack_shared vendor || VENDOR_SHARED=0
+
+VENDOR_SHARED="$VENDOR_SHARED" MODULES="${MODULES:-}" MAGENTO_CLI="$MAGENTO_CLI" RUNNER="$RUNNER" RUNNER_KIND="$RUNNER_KIND" \
 MAGENTO_ROOT="${MAGENTO_ROOT:-.}" python3 -I -B - "${SCRIPT_DIR}/../../context/scripts" "${1:-}" <<'PY'
 import glob
 import json
@@ -52,6 +57,7 @@ from limited import clean, run, seconds  # noqa: E402
 CLI, RUNNER = os.environ['MAGENTO_CLI'].split(), os.environ['RUNNER'].split()
 ROOT, LIMIT = os.environ['MAGENTO_ROOT'], seconds()
 IN_RUNNER = bool(RUNNER) and os.environ['RUNNER_KIND'] != 'bare'
+VENDOR_SHARED = os.environ['VENDOR_SHARED'] == '1'
 MARKS = {'pending': 'PENDING', 'none': 'none', 'unknown': 'UNKNOWN'}
 items, info, not_checked = [], [], []
 
@@ -99,23 +105,52 @@ def exists(path):
 
 
 def module_dir(name):
-    """The folder of a module in app/code, vendor/ or dev-packages/, else None."""
+    """The folder of a module in app/code, vendor/ or dev-packages/, else None. vendor/ that the host does not
+    share is left out: module_in_runner() looks there."""
     if not re.fullmatch(r'[A-Za-z0-9]+_[A-Za-z0-9]+', name):
         return None
+    patterns = ['app/code/' + name.replace('_', '/'), 'dev-packages/*', 'dev-packages/*/src']
+    if VENDOR_SHARED:
+        patterns[1:1] = ['vendor/*/*', 'vendor/*/*/src']
     for root in dict.fromkeys((ROOT, '.')):
-        for pattern in ('app/code/' + name.replace('_', '/'), 'vendor/*/*', 'vendor/*/*/src', 'dev-packages/*',
-                        'dev-packages/*/src'):
+        for pattern in patterns:
             for path in sorted(glob.glob(os.path.join(root, pattern, 'etc/module.xml'))):
-                declared = re.search(r'<module\s[^>]*?\bname\s*=\s*["\']([^"\']+)', xml(path))
-                if declared and declared.group(1) == name:
+                if declares(xml(path), name):
                     return os.path.dirname(os.path.dirname(path))
+    return None
+
+
+def declares(text, name):
+    declared = re.search(r'<module\s[^>]*?\bname\s*=\s*["\']([^"\']+)', text)
+    return bool(declared and declared.group(1) == name)
+
+
+def strip_comments(text):
+    return re.sub(r'<!--.*?-->', '', text, flags=re.S)
+
+
+def module_in_runner(name):
+    """The etc/queue_consumer.xml text of a module that is in the container's vendor/ ('' when it has none),
+    or None when the module is not there or the runner did not answer."""
+    if not IN_RUNNER or not re.fullmatch(r'[A-Za-z0-9]+_[A-Za-z0-9]+', name):
+        return None
+    script = ('for f in vendor/*/*/etc/module.xml vendor/*/*/src/etc/module.xml; do [ -f "$f" ] || continue; '
+              'if grep -q "$0" "$f"; then echo "@@M2-FILE $f"; cat "$f"; d="${f%/module.xml}"; '
+              'echo "@@M2-CONSUMERS"; [ -f "$d/queue_consumer.xml" ] && cat "$d/queue_consumer.xml"; fi; done; true')
+    code, out, _err = run(RUNNER + ['sh', '-c', script, name], LIMIT)
+    if code != 0:
+        return None
+    for chunk in out.split('@@M2-FILE ')[1:]:
+        module_xml, _, consumer_xml = chunk.partition('@@M2-CONSUMERS')
+        if declares(strip_comments(module_xml.partition('\n')[2]), name):
+            return strip_comments(consumer_xml)
     return None
 
 
 def xml(path):
     try:
         with open(path, encoding='utf-8', errors='replace') as fh:
-            return re.sub(r'<!--.*?-->', '', fh.read(), flags=re.S)
+            return strip_comments(fh.read())
     except OSError:
         return ''
 
@@ -125,10 +160,13 @@ def consumers():
     modules, declared, lost = os.environ['MODULES'].split(), {}, []
     for module in modules:
         path = module_dir(module)
-        if path is None:
+        text = xml(os.path.join(path, 'etc/queue_consumer.xml')) if path else None
+        if text is None and not VENDOR_SHARED:
+            text = module_in_runner(module)
+        if text is None:
             lost.append(module)
             continue
-        for name in re.findall(r'<consumer\s[^>]*?\bname\s*=\s*["\']([^"\']+)', xml(os.path.join(path, 'etc/queue_consumer.xml'))):
+        for name in re.findall(r'<consumer\s[^>]*?\bname\s*=\s*["\']([^"\']+)', text):
             declared[name] = module
     if code != 0:
         item('queue consumers', 'unknown', why)
@@ -139,7 +177,8 @@ def consumers():
         item('queue consumers', 'pending', 'Magento does not know these yet, start them after the deploy: '
              + ', '.join(f'{clean(n, 80)} ({declared[n]})' for n in new))
     elif lost:
-        item('queue consumers', 'unknown', f'module not found: {", ".join(lost)}')
+        item('queue consumers', 'unknown', f'module not found: {", ".join(lost)}'
+             + ('' if VENDOR_SHARED else '. vendor/ is not shared with the host, and the runner did not find it there'))
     elif modules:
         item('queue consumers', 'none', 'the modules of this deploy bring no new one')
     else:

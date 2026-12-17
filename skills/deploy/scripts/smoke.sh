@@ -3,10 +3,13 @@
 #
 # Inputs (env vars):
 #   MODULES       space-separated module list
-#   BASE_URL      http://... (default: from env or http://localhost)
+#   BASE_URL      http://... (default: the store's own web/secure/base_url, else
+#                 web/unsecure/base_url, read with the Magento CLI. Only when the store names none:
+#                 http://localhost, and the "base-url" result says that it is a guess)
 #   MAGENTO_CLI   (default: from CONTEXT_FILE)
 #   CONTEXT_FILE  (default: .claude/.cache/context.json)
-#   MAGENTO_ROOT  install root holding app/etc/env.php and var/ (default: src/, then ./)
+#   MAGENTO_ROOT  install root holding app/etc/env.php and var/ (default: from CONTEXT_FILE, else
+#                 src/, then ./)
 #   ADMIN_PATH    admin frontName to probe (default: app/etc/env.php backend.frontName, else a
 #                 guessed "admin" — a 404 on the guess is recorded as skipped, not fail)
 #   SMOKE_CURL_INSECURE
@@ -29,8 +32,8 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 m2_require MODULES
-BASE_URL="${BASE_URL:-http://localhost}"
 m2_context_default MAGENTO_CLI
+m2_context_default MAGENTO_ROOT
 
 declare -a RESULTS
 
@@ -50,7 +53,7 @@ record() {
 # matched, not all. `--enabled` lists only enabled module names, one per line, so an exact
 # whole-line match per module is both disabled-safe and all-modules-required.
 if [ -n "${MAGENTO_CLI:-}" ]; then
-    enabled_list="$(eval "$MAGENTO_CLI module:status --enabled" 2>&1)"
+    enabled_list="$(eval "$MAGENTO_CLI module:status --enabled" </dev/null 2>&1)"
     missing=""
     for mod in $MODULES; do
         grep -qx "$mod" <<< "$enabled_list" || missing="${missing:+$missing }$mod"
@@ -61,7 +64,7 @@ if [ -n "${MAGENTO_CLI:-}" ]; then
         record "module-status" "fail" "not in enabled list: $missing"
     fi
 
-    if grep -qi "up to date" <<< "$(eval "$MAGENTO_CLI setup:db:status" 2>&1)"; then
+    if grep -qi "up to date" <<< "$(eval "$MAGENTO_CLI setup:db:status" </dev/null 2>&1)"; then
         record "db-status" "pass" "schema up to date"
     else
         record "db-status" "fail" "schema not up to date"
@@ -72,6 +75,25 @@ else
 fi
 
 # --- HTTP checks --------------------------------------------------------------------------------
+
+# The address is the store's own. A local stack rarely answers on http://localhost: it has its own
+# domain, often with HTTPS only, so the guess made every HTTP check fail or hit another site.
+if [ -z "${BASE_URL:-}" ]; then
+    if [ -n "${MAGENTO_CLI:-}" ]; then
+        for config_path in web/secure/base_url web/unsecure/base_url; do
+            candidate="$(eval "$MAGENTO_CLI config:show $config_path" </dev/null 2>/dev/null | tr -d '\r' | grep -E '^https?://[^[:space:]{}]+$' | head -n 1)"
+            if [ -n "$candidate" ]; then
+                BASE_URL="$candidate"
+                record "base-url" "pass" "${BASE_URL} from the store configuration (${config_path})"
+                break
+            fi
+        done
+    fi
+    if [ -z "${BASE_URL:-}" ]; then
+        BASE_URL="http://localhost"
+        record "base-url" "skipped" "BASE_URL not given and the store configuration names no base URL: http://localhost is a guess, so a failed HTTP check may only mean a wrong address"
+    fi
+fi
 
 # TLS verification. A local stack serves HTTPS with a self-signed certificate, so without -k every
 # check failed the handshake and a healthy deploy read as broken. Verification is relaxed ONLY for
@@ -178,7 +200,9 @@ fi
 #     lands in system.log alone.
 # Window-based, not baseline-based: a deploy knows when it started. Set SINCE_TS to the deploy
 # start (ISO 8601 or epoch seconds); the default 15-minute window is reported explicitly.
-if command -v python3 >/dev/null 2>&1; then
+if ! m2_stack_shared var; then
+    record "error-signals" "skipped" "var/ is not shared between the host and the PHP container (stack profile) — var/report and var/log NOT checked. Read them with the runner"
+elif command -v python3 >/dev/null 2>&1; then
     signal_json="$(MAGENTO_ROOT="${MAGENTO_ROOT:-}" MODULES="$MODULES" SINCE_TS="${SINCE_TS:-}" python3 -I - <<'PY'
 import json
 import os

@@ -12,7 +12,7 @@ that the summary leaves out.
   "skill": "context",
   "skillVersion": "{version}",
   "resolvedAt": "2026-05-26T14:30:00Z",
-  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:4",
+  "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;stack:none;doc:6",
 
   "vendor": "Acme",
   "vendor_lower": "acme",
@@ -35,6 +35,9 @@ that the summary leaves out.
   "runner_kind": "docker-compose",
   "magento_cli": "docker compose exec -T -u magento php bin/magento",
   "composer": "docker compose exec -T -u magento php composer",
+
+  "stack": null,
+  "stack_profile": null,
 
   "theme": {
     "frontend": "hyva",
@@ -77,6 +80,7 @@ that the summary leaves out.
     "runner": "docker compose ps probe (php running)",
     "magento_cli": "{runner} + bin/magento exists",
     "composer": "{runner} + composer",
+    "stack": null,
     "edition": "src/composer.json:magento/product-community-edition",
     "magento_version": "src/composer.json:magento/product-community-edition",
     "distribution_version": "src/composer.json:magento/product-community-edition (mirrors magento_version)",
@@ -106,6 +110,27 @@ that the summary leaves out.
   Use this when you need to branch on the runner *mode* rather than its string form.
   Treat `null` as "no PHP environment detected"; `bare` is valid even though `runner`
   is empty.
+- `stack` — the name of a recognised development stack, now only `docker-magento`, else `null`.
+- `stack_profile` — `null` without a stack. Else what a consumer needs to work with it, so that it never
+  branches on the name:
+
+  ```json
+  {
+    "php_service": "phpfpm",
+    "xdebug_service": "phpfpm-xdebug",
+    "db_service": "db",
+    "host_root": "src",
+    "container_root": "/var/www/html",
+    "synced_paths": ["app/code", "app/design", "app/etc", "composer.json", "composer.lock", "generated", "var"],
+    "sync_to": "bin/copytocontainer",
+    "sync_from": "bin/copyfromcontainer",
+    "start": "bin/start",
+    "xdebug_runner": "bin/docker-compose exec -T phpfpm-xdebug"
+  }
+  ```
+
+  With it the runner is `bin/clinotty`, and `magento_cli` is `bin/clinotty bin/magento`. Each field, and what
+  `synced_paths` means for reading and writing files: `context/references/runner-detection.md`, "Development stacks".
 - `magento_version` / `distribution_version` — two different questions. `magento_version`
   is the **Magento base**: which Magento APIs exist, and what version ranges (CVE
   advisories, the BC-break matrix) compare against. `distribution_version` is **what you
@@ -136,7 +161,10 @@ that the summary leaves out.
 - `execution_mode` — `agents`, `inline` or `auto` from `.claude/m2.json`, else `null`. See
   `context/references/execution-modes.md`.
 - `cacheKey` — what the document was resolved from:
-  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;doc:<n>`. `doc` stands for the
+  `lock:<sha>;json:<sha>;claude:<sha>;m2:<sha>;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>;stack:<s>;doc:<n>`. `stack` is
+  `none`, or the name of the stack with a short hash of each Compose file that decides its mounts and the id of its
+  PHP container (`down` when it does not run): a stack that was stopped or started again resolves anew. `doc` stands for the
   plugin's own rules, raised with a new field or when the same input gives another value. The resolver returns the
   cached document only when the recomputed key is byte-identical.
-- `resolution_source` — where each value came from, or why it is `null`.
+- `resolution_source` — where each value came from, or why it is `null`. `theme.vendor` is there only when the
+  themes in `vendor/` were not read on the host: `runner: …` with the reason, or `not read: …`.

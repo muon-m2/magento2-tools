@@ -7,7 +7,8 @@
 #   --no-cache  resolve again even when the cache is still valid
 #   --no-write  the same, and leave the cache file as it is
 #
-# Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
+# Run it from the project root: it reads ./, ./src/, ./CLAUDE.md and ./.claude/.cache/, and a runner such
+# as bin/clinotty is a path relative to that root.
 # Returns a single JSON object matching references/context-schema.md.
 # Exits 0 on success, even when some fields can't be resolved (those become null).
 
@@ -26,54 +27,29 @@ case "${1:-}" in
     --no-write) USE_CACHE=false; WRITE_CACHE=false ;;
 esac
 
-# --- JSON parser (PHP-first, jq fallback) ---
-# Usage: jget <file> <jq-path-or-php-path>
-# We pass two forms because jq syntax differs from PHP array access.
-jget_php() {
-    local file="$1"; local path="$2"
-    if command -v php >/dev/null 2>&1; then
-        php -r "
-            \$d = json_decode(file_get_contents('$file'), true);
-            if (!is_array(\$d)) { exit(0); }
-            \$keys = explode('.', '$path');
-            \$v = \$d;
-            foreach (\$keys as \$k) {
-                if (is_array(\$v) && array_key_exists(\$k, \$v)) { \$v = \$v[\$k]; }
-                else { exit(0); }
-            }
-            if (is_scalar(\$v)) { echo \$v; }
-        " 2>/dev/null || true
-    fi
+# --- Project files ---
+# composer.json, composer.lock and the theme files are read with python3 (lib/project_read.py), never with the
+# PHP of the host: a project whose PHP runs only in a container has none there. PHP is needed for one thing,
+# to evaluate app/etc/config.php, and that runs where PHP is: on the host, else behind the runner.
+PROJECT_READ="${SCRIPT_DIR}/lib/project_read.py"
+HAVE_PYTHON=""
+if command -v python3 >/dev/null 2>&1; then HAVE_PYTHON=1; fi
+project_read() {
+    [[ -n "$HAVE_PYTHON" ]] || return 0
+    python3 -I "$PROJECT_READ" "$@" 2>/dev/null </dev/null || true
 }
+
+# jget <json file> <dot.path> — the scalar at that path, nothing when it is not there.
+jget() { project_read get "$1" "$2"; }
 
 # Read a dot-path field off a named package in composer.lock.
 # Usage: lock_pkg_get <lock-file> <package-name> <dot-path>
 #   lock_pkg_get composer.lock mage-os/product-community-edition extra.magento_version
 #   lock_pkg_get composer.lock mage-os/product-community-edition version
 #
-# jget_php walks a dot path from the document root, but lock packages live in a
+# jget walks a dot path from the document root, but lock packages live in a
 # `packages` ARRAY and must be found by name first — hence a separate helper.
-lock_pkg_get() {
-    local file="$1"; local pkg="$2"; local path="$3"
-    if command -v php >/dev/null 2>&1; then
-        php -r "
-            \$d = json_decode(file_get_contents('$file'), true);
-            if (!is_array(\$d)) { exit(0); }
-            foreach (['packages', 'packages-dev'] as \$sect) {
-                if (!isset(\$d[\$sect]) || !is_array(\$d[\$sect])) { continue; }
-                foreach (\$d[\$sect] as \$p) {
-                    if (!is_array(\$p) || (\$p['name'] ?? '') !== '$pkg') { continue; }
-                    \$v = \$p;
-                    foreach (explode('.', '$path') as \$k) {
-                        if (is_array(\$v) && array_key_exists(\$k, \$v)) { \$v = \$v[\$k]; }
-                        else { exit(0); }
-                    }
-                    if (is_scalar(\$v)) { echo \$v; exit(0); }
-                }
-            }
-        " 2>/dev/null || true
-    fi
-}
+lock_pkg_get() { project_read lock "$1" "$2" "$3"; }
 
 # --- Helpers ---
 # Portable JSON string escaping. Tab handling uses a literal tab via printf rather than
@@ -119,16 +95,110 @@ CLAUDE_FILE=""
 M2_FILE=""
 [[ -f ".claude/m2.json" ]] && M2_FILE=".claude/m2.json"
 
+# --- Development stack ---
+# A known local environment, found from files alone: no Docker is needed, and it does not depend on which
+# runner wins below. A stack is described by data: detect_<stack> fills the STACK_* variables, and the
+# rest of this script reads only those. Another stack is one more detect function and one more name in
+# STACK_DETECTORS below.
+STACK=""               # its name, empty when none was recognised
+STACK_SRC=""           # how it was recognised, or why a project that looks like one is not
+STACK_PHP_SERVICE=""   # Compose service that runs PHP
+STACK_XDEBUG_SERVICE="" # Compose service with Xdebug, when it is a separate one
+STACK_DB_SERVICE=""
+STACK_HOST_ROOT=""     # Magento root on the host, when nothing overrides it
+STACK_CONTAINER_ROOT="" # the same folder in the PHP container, its working directory
+STACK_EXEC=""          # the stack's own command prefix for the PHP service, without a TTY
+STACK_COMPOSE="docker compose"   # how the stack calls Compose
+STACK_SYNC_TO=""       # copies a path of the Magento root into the container
+STACK_SYNC_FROM=""     # and back
+STACK_START=""         # starts the containers
+STACK_KEY_FILES=()     # files that decide the detection or the mounts: part of the cache key
+
+# compose_has_service <file> <service> — the file defines that service.
+compose_has_service() {
+    grep -qE "^[[:space:]]+$2:[[:space:]]*(#.*)?\$" "$1" 2>/dev/null
+}
+
+# markshust/docker-magento: bin/clinotty beside a Compose file that uses the markoshust/magento-* images.
+detect_docker_magento() {
+    local file="" candidate
+    for candidate in compose.yaml docker-compose.yml; do
+        if [[ -f "$candidate" ]]; then file="$candidate"; break; fi
+    done
+    local images=0
+    if [[ -n "$file" ]] && grep -qE "^[[:space:]]*image:[[:space:]]*[\"']?markoshust/magento-" "$file" 2>/dev/null; then
+        images=1
+    fi
+    if [[ ! -f "bin/clinotty" ]]; then
+        if [[ "$images" == 1 ]]; then
+            STACK_SRC="not docker-magento: ${file} uses markoshust/magento-* images, but bin/clinotty is missing"
+        fi
+        return 1
+    fi
+    if [[ "$images" == 0 ]]; then
+        STACK_SRC="not docker-magento: bin/clinotty exists, but ${file:-a compose.yaml or docker-compose.yml} names no markoshust/magento-* image"
+        return 1
+    fi
+    STACK="docker-magento"
+    STACK_SRC="bin/clinotty + ${file} with markoshust/magento-* images"
+    STACK_PHP_SERVICE="phpfpm"
+    if compose_has_service "$file" phpfpm-xdebug; then STACK_XDEBUG_SERVICE="phpfpm-xdebug"; fi
+    if compose_has_service "$file" db; then STACK_DB_SERVICE="db"; fi
+    STACK_HOST_ROOT="src"
+    STACK_CONTAINER_ROOT="/var/www/html"
+    if [[ -x "bin/clinotty" ]]; then STACK_EXEC="bin/clinotty"; fi
+    if [[ -x "bin/docker-compose" ]]; then STACK_COMPOSE="bin/docker-compose"; fi
+    if [[ -f "bin/copytocontainer" ]]; then STACK_SYNC_TO="bin/copytocontainer"; fi
+    if [[ -f "bin/copyfromcontainer" ]]; then STACK_SYNC_FROM="bin/copyfromcontainer"; fi
+    if [[ -f "bin/start" ]]; then STACK_START="bin/start"; fi
+    # What bin/docker-compose loads. The scripts are in the key through their mode, which decides the runner.
+    STACK_KEY_FILES=("$file" compose.healthcheck.yaml compose.dev.yaml compose.versions.yaml compose.override.yaml)
+    return 0
+}
+
+STACK_DETECTORS=(detect_docker_magento)
+for detect in "${STACK_DETECTORS[@]}"; do
+    if "$detect"; then break; fi
+done
+
+# The container of the PHP service, empty when it does not run. It is asked before the cache is read, because
+# the Compose files do not say everything: the same files give a stack that is down, one that was started
+# without its bind mounts (bin/setup does that while it installs) and one with them. Each start that changes
+# the mounts creates the container again, so its id stands for them.
+STACK_CID=""
+STACK_CID_STATE="none"
+if [[ -n "$STACK" ]]; then
+    if ! command -v docker >/dev/null 2>&1; then
+        STACK_CID_STATE="nodocker"
+    else
+        STACK_CID="$(docker compose ps -q "$STACK_PHP_SERVICE" 2>/dev/null </dev/null | head -1 || true)"
+        if [[ -n "$STACK_CID" ]]; then STACK_CID_STATE="${STACK_CID:0:12}"; else STACK_CID_STATE="down"; fi
+    fi
+fi
+
+# One short word for the key: the name of the stack, what its files hold and which container runs PHP.
+stack_key() {
+    if [[ -z "$STACK" ]]; then printf 'none'; return; fi
+    local part file
+    part="$STACK"
+    for file in "${STACK_KEY_FILES[@]}"; do
+        part="${part},$(hash_file "$file" | cut -c1-12)"
+    done
+    printf '%s,%s+%s,%s' "$part" "${STACK_EXEC:--}" "${STACK_COMPOSE// /_}" "$STACK_CID_STATE"
+}
+
 # The cache key folds in everything that can change resolution: the lock/json/CLAUDE.md
-# hashes, the optional .claude/m2.json override file, and the M2_* env overrides — so
-# changing any override busts the cache instead of returning a stale result. `doc` stands for the
-# plugin's own rules: raise it with a new field, or when the same input gives another value, so that a cache
-# written by an older plugin version is not used.
-CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:4"
+# hashes, the optional .claude/m2.json override file, the M2_* env overrides, and the Compose files and the
+# PHP container of a recognised stack — so changing any of them busts the cache instead of returning a stale
+# result. A file that only the container has (see project_file below) is not in the key: the TTL covers it. `doc`
+# stands for the plugin's own rules: raise it with a new field, or when the same input gives another value,
+# so that a cache written by an older plugin version is not used.
+CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};stack:$(stack_key);doc:6"
 
 # --- Cache check ---
 # The cache key busts on content change (lock/json/CLAUDE.md/m2.json hashes + env overrides),
-# but runner state is NOT in the key — a container can stop without any of those changing. A
+# but runner state is NOT in the key, except for a recognised stack — a container can stop without any of
+# those changing. A
 # TTL bounds how long that stale runner can be served: a cache older than the TTL is
 # re-resolved even on a key match. Default 24h (the documented value); M2_CACHE_TTL overrides
 # (seconds); 0 disables the TTL.
@@ -138,7 +208,7 @@ if [[ "$USE_CACHE" == "true" && -f "$CACHE_FILE" ]]; then
     if [[ "$CACHE_TTL" -gt 0 ]] && [[ -n "$(find "$CACHE_FILE" -mmin +"$((CACHE_TTL / 60))" 2>/dev/null)" ]]; then
         cache_stale=1
     fi
-    cached_key=$(jget_php "$CACHE_FILE" "cacheKey")
+    cached_key=$(jget "$CACHE_FILE" "cacheKey")
     if [[ "$cache_stale" == "0" && -n "$cached_key" && "$cached_key" == "$CACHE_KEY" ]]; then
         cat "$CACHE_FILE"
         exit 0
@@ -156,6 +226,11 @@ if [[ -n "${M2_MAGENTO_ROOT:-}" ]]; then
     MAGENTO_ROOT="$M2_MAGENTO_ROOT"
 elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
     MAGENTO_ROOT=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('magento_root',''))" 2>/dev/null || echo "")
+fi
+if [[ -z "$MAGENTO_ROOT" && -n "$STACK_HOST_ROOT" ]]; then
+    # The stack fixes the layout. Its Magento root may hold next to nothing on the host: most files are
+    # only in the container.
+    MAGENTO_ROOT="$STACK_HOST_ROOT"
 fi
 if [[ -z "$MAGENTO_ROOT" ]]; then
     if [[ -f "bin/magento" || -d "app/code" ]]; then
@@ -230,47 +305,10 @@ if [[ -z "$VENDOR" && -d "$MODULE_DIR" ]]; then
     fi
 fi
 
-# 3. composer.json `require` package-name inspection (references/vendor-resolution.md step 3).
-# Pick the most frequent letters-only "{name}/module-*" vendor prefix; a tie OR a vendor that
-# isn't pure letters (digits/hyphens — not a valid PascalCase Magento vendor per
-# vendor-resolution.md) falls through to vendor=null so the LLM resolver asks the user. The
-# composer path is passed to PHP via argv (never spliced into the code literal), so a crafted
-# magento_root cannot break out of the string.
-if [[ -z "$VENDOR" ]] && command -v php >/dev/null 2>&1; then
-    vendor_composer=""
-    [[ -f "${MAGENTO_ROOT%/}/composer.json" ]] && vendor_composer="${MAGENTO_ROOT%/}/composer.json"
-    [[ -z "$vendor_composer" && -f "composer.json" ]] && vendor_composer="composer.json"
-    if [[ -n "$vendor_composer" ]]; then
-        cand=$(php -r '
-            $d = json_decode(file_get_contents($argv[1]), true);
-            $req = (is_array($d) && isset($d["require"]) && is_array($d["require"])) ? $d["require"] : [];
-            $counts = [];
-            foreach ($req as $k => $v) {
-                if (preg_match("#^([a-z]+)/module-#", (string) $k, $m)) {
-                    $counts[$m[1]] = ($counts[$m[1]] ?? 0) + 1;
-                }
-            }
-            if (!$counts) { exit(0); }
-            arsort($counts);
-            $vals = array_values($counts);
-            if (count($vals) > 1 && $vals[0] === $vals[1]) { exit(0); }
-            echo array_key_first($counts);
-        ' "$vendor_composer" 2>/dev/null || echo "")
-        if [[ -n "$cand" && "$cand" =~ ^[a-z]+$ ]]; then
-            VENDOR=$(printf '%s' "$cand" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
-            VENDOR_SRC="${vendor_composer}:require (most-frequent {name}/module-* vendor)"
-        fi
-    fi
-fi
-
-VENDOR_LOWER=""
-if [[ -n "$VENDOR" ]]; then
-    VENDOR_LOWER=$(printf '%s' "$VENDOR" | tr '[:upper:]' '[:lower:]')
-fi
-
 # --- Runner resolution ---
 # RUNNER is the command-prefix that places subsequent argv inside a PHP-capable
-# environment. For docker-based projects it is e.g. "docker compose exec -T -u magento php".
+# environment. For docker-based projects it is e.g. "docker compose exec -T -u magento php", or "bin/clinotty"
+# for a recognised stack: a path relative to the project root, so it is always run from there.
 # For bare-host PHP it is EMPTY — callers compose argv directly (e.g. `${RUNNER} php -r ...`
 # becomes ` php -r ...`, which works).
 # RUNNER_KIND captures the mode for downstream consumers that need structured data.
@@ -278,6 +316,7 @@ RUNNER=""
 RUNNER_KIND="null"
 RUNNER_SRC="none"
 DOCKER_USER="magento"
+DOCKER_USER_SET=""     # the user from CLAUDE.md, empty when it is the default above
 
 # A container that the user named: M2_PHP_CONTAINER, else "php_container" in .claude/m2.json. While it runs
 # it wins over the CLAUDE.md hint and over detection (cli-contract.md). One that does not run is dropped.
@@ -307,17 +346,83 @@ if [[ -f "CLAUDE.md" ]]; then
         if [[ "$hint" == "php" ]]; then RUNNER=""; RUNNER_KIND="bare"; fi
     fi
     duser=$(grep -E '^[[:space:]]*Docker user[[:space:]]*:' CLAUDE.md | head -1 | sed -E 's/^[^:]*:[[:space:]]*//' | xargs || echo "")
-    [[ -n "$duser" ]] && DOCKER_USER="$duser"
+    if [[ -n "$duser" ]]; then DOCKER_USER="$duser"; DOCKER_USER_SET="$duser"; fi
+fi
+
+# The PHP service of a recognised stack: does it run, and which host paths does it share.
+STACK_RUNNING=""       # 1 when the PHP service of the stack runs
+STACK_STATE=""         # the same in words, for resolution_source.stack
+STACK_SYNCED_JSON="null"
+if [[ -n "$STACK" ]]; then
+    if ! command -v docker >/dev/null 2>&1; then
+        STACK_STATE="docker is not on the PATH"
+    elif grep -qxF -- "$STACK_PHP_SERVICE" <<< "$(docker compose ps --services --filter status=running 2>/dev/null </dev/null || true)"; then
+        STACK_RUNNING=1
+        STACK_STATE="service ${STACK_PHP_SERVICE} is running"
+    else
+        STACK_STATE="service ${STACK_PHP_SERVICE} is not running"
+    fi
+fi
+
+# stack_synced_paths — the paths below the Magento root that the running PHP container gets from the host. Sets
+# STACK_SYNCED_JSON (["."] for the whole root, null when they cannot be read) and STACK_SYNCED_LIST, the same as
+# lines. Two sources, because neither is enough alone:
+#   - the mounts of the container (docker inspect) say what is mounted now, but Docker Desktop on WSL2 replaces
+#     most host sources by an opaque path, so they do not say from where;
+#   - the Compose model (`docker compose config`) names the real source of each mount. It is built from the
+#     Compose files that the container was started with, which its label names.
+# Only a mount whose source is <Magento root>/<the same path> counts. So a file that is mounted under another
+# name (nginx.conf.sample as nginx.conf) and a folder from outside the Magento root are not shared paths.
+STACK_SYNCED_LIST=""
+stack_synced_paths() {
+    local listing files file model="" answer args=()
+    [[ -n "$STACK_CID" && -n "$HAVE_PYTHON" ]] || return 0
+    listing="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}{{"\n"}}{{range .Mounts}}{{.Type}}|{{.Source}}|{{.Destination}}{{"\n"}}{{end}}' "$STACK_CID" 2>/dev/null </dev/null || true)"
+    grep -q '|' <<< "$listing" || return 0
+    FETCH_DIR="$(mktemp -d 2>/dev/null)" || { FETCH_DIR=""; return 0; }
+    files="$(head -1 <<< "$listing")"
+    case "$files" in *'|'*) files="" ;; esac   # no label: the first line is a mount
+    printf '%s\n' "$listing" > "${FETCH_DIR}/mounts"
+    if [[ -n "$files" ]]; then
+        while IFS= read -r file; do
+            if [[ -f "$file" ]]; then args+=(-f "$file"); fi
+        done <<< "${files//,/$'\n'}"
+    fi
+    if [[ ${#args[@]} -gt 0 ]]; then
+        docker compose "${args[@]}" config --format json > "${FETCH_DIR}/model.json" 2>/dev/null </dev/null || true
+    else
+        ${STACK_COMPOSE} config --format json > "${FETCH_DIR}/model.json" 2>/dev/null </dev/null || true
+    fi
+    [[ -s "${FETCH_DIR}/model.json" ]] && model="${FETCH_DIR}/model.json"
+    answer="$(project_read mounts "${FETCH_DIR}/mounts" "${model:-/nonexistent}" "$STACK_PHP_SERVICE" "$STACK_CONTAINER_ROOT" "$MAGENTO_ROOT")"
+    [[ "$answer" == '['* ]] || return 0
+    STACK_SYNCED_JSON="$(head -1 <<< "$answer")"
+    STACK_SYNCED_LIST="$(tail -n +2 <<< "$answer")"
+}
+FETCH_DIR=""
+trap 'if [[ -n "$FETCH_DIR" ]]; then rm -rf "$FETCH_DIR"; fi' EXIT
+if [[ -n "$STACK_RUNNING" ]]; then
+    stack_synced_paths
 fi
 
 # Docker compose probe. The PHP service is named differently across stacks: generic `php`,
 # markshust `phpfpm`, Warden `php-fpm`, ddev `web`. Match a running service by name instead
 # of requiring a literal `php` (CTX-8), preferring php-named services over the generic `web`.
+#
+# A recognised stack names its PHP service itself, and its own command for it comes before the plain Compose
+# command. That command sets no user: the image of such a stack already runs as the right one, and a user
+# such as `magento` need not exist there. Only an explicit `Docker user:` in CLAUDE.md adds `-u`.
 if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
-    running_svcs="$(docker compose ps --services --filter status=running 2>/dev/null || true)"
-    compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^php(-?fpm)?$' | head -1 || true)"
-    [[ -z "$compose_svc" ]] && compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^(fpm|web)$' | head -1 || true)"
-    compose_src="service: ${compose_svc}"
+    if [[ -n "$STACK" ]]; then
+        compose_svc=""
+        [[ -n "$STACK_RUNNING" ]] && compose_svc="$STACK_PHP_SERVICE"
+        compose_src="${STACK} stack, service: ${compose_svc}"
+    else
+        running_svcs="$(docker compose ps --services --filter status=running 2>/dev/null || true)"
+        compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^php(-?fpm)?$' | head -1 || true)"
+        [[ -z "$compose_svc" ]] && compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^(fpm|web)$' | head -1 || true)"
+        compose_src="service: ${compose_svc}"
+    fi
     # A named container that is this very service keeps the Compose command, because that sets the user.
     # Any other one is used below.
     if [[ -n "$compose_svc" && -n "$named" ]]; then
@@ -328,11 +433,30 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
             compose_svc=""
         fi
     fi
-    if [[ -n "$compose_svc" ]]; then
+    if [[ -n "$compose_svc" && -n "$STACK" ]]; then
+        if [[ -n "$DOCKER_USER_SET" ]]; then
+            RUNNER="docker compose exec -T -u ${DOCKER_USER_SET} ${compose_svc}"
+        elif [[ -n "$STACK_EXEC" ]]; then
+            RUNNER="$STACK_EXEC"
+        else
+            RUNNER="docker compose exec -T ${compose_svc}"
+        fi
+        RUNNER_KIND="docker-compose"
+        RUNNER_SRC="docker compose ps probe (${compose_src})"
+    elif [[ -n "$compose_svc" ]]; then
         RUNNER="docker compose exec -T -u ${DOCKER_USER} ${compose_svc}"
         RUNNER_KIND="docker-compose"
         RUNNER_SRC="docker compose ps probe (${compose_src})"
     fi
+fi
+
+# A recognised stack that is down gets no other runner: a container found by its name, or the PHP of the
+# host, is not the environment of this project. A container that the user named still counts.
+STACK_DOWN=""
+if [[ "$RUNNER_KIND" == "null" && -n "$STACK" && -z "$named" ]]; then
+    STACK_DOWN=1
+    RUNNER_SRC="${STACK} stack: ${STACK_STATE}. Start it with ${STACK_START:-${STACK_COMPOSE} up -d}"
+    m2_warn "${RUNNER_SRC}"
 fi
 
 # project_containers <name>… — print the containers that belong to this project: one that mounts the
@@ -372,7 +496,7 @@ for line in sys.stdin:
 
 # Bare docker exec for a known container.
 # The named container from above, else generic name patterns.
-if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
+if [[ "$RUNNER_KIND" == "null" && -z "$STACK_DOWN" ]] && command -v docker >/dev/null 2>&1; then
     container="$named"
     container_src="$named_src"
     # Generic fallback patterns — match magento*/m2* php containers, any "<name>-php"
@@ -401,13 +525,51 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
 fi
 
 # Bare host PHP — RUNNER stays empty; downstream `${RUNNER} php -r ...` works.
-if [[ "$RUNNER_KIND" == "null" ]] && command -v php >/dev/null 2>&1; then
+if [[ "$RUNNER_KIND" == "null" && -z "$STACK_DOWN" ]] && command -v php >/dev/null 2>&1; then
     if php --version >/dev/null 2>&1; then
         RUNNER=""
         RUNNER_KIND="bare"
         RUNNER_SRC="bare php on PATH"
     fi
 fi
+
+# --- Host or container ---
+# With a container runner of a recognised stack, a path that the container does not share is read behind the
+# runner: the host has no copy of it, or an old one that can differ from what runs. Everywhere else the host
+# copy is the one to read: without a stack, with bare PHP, and while the stack is down (nothing else is there).
+CONTAINER_RUNNER=""
+case "$RUNNER_KIND" in docker-compose|docker-exec|custom) CONTAINER_RUNNER=1 ;; esac
+
+# host_authoritative <path relative to the Magento root> — 0 when the host copy of that path is the one to read.
+host_authoritative() {
+    [[ -n "$STACK" && -n "$STACK_RUNNING" && -n "$CONTAINER_RUNNER" ]] || return 0
+    local entry
+    while IFS= read -r entry; do
+        [[ -n "$entry" ]] || continue
+        if [[ "$entry" == "." || "$1" == "$entry" || "$1" == "$entry"/* ]]; then return 0; fi
+    done <<< "$STACK_SYNCED_LIST"
+    return 1
+}
+
+# runner_file <path relative to the Magento root> — copy a file that only the container has into a temporary
+# folder. Sets RUNNER_FILE to the copy. Returns 1 when the file is not there or is empty.
+RUNNER_FILE=""
+runner_file() {
+    RUNNER_FILE=""
+    [[ -n "$CONTAINER_RUNNER" ]] || return 1
+    if [[ -z "$FETCH_DIR" ]]; then FETCH_DIR="$(mktemp -d 2>/dev/null)" || { FETCH_DIR=""; return 1; }; fi
+    local copy="${FETCH_DIR}/${1//\//_}"
+    if ${RUNNER} cat "$1" > "$copy" 2>/dev/null </dev/null && [[ -s "$copy" ]]; then
+        RUNNER_FILE="$copy"
+        return 0
+    fi
+    return 1
+}
+
+# A probe behind the runner needs a sign that this is a Magento project: a composer.lock on the host, or a
+# recognised stack, which keeps that file in the container while it installs. An empty folder never starts one.
+RUNNER_PROBE=""
+if [[ -n "$CONTAINER_RUNNER" ]] && [[ -n "$LOCK_FILE" || -n "$STACK" ]]; then RUNNER_PROBE=1; fi
 
 # --- Magento CLI ---
 MAGENTO_CLI="null"
@@ -421,10 +583,27 @@ if [[ "$RUNNER_KIND" != "null" ]]; then
     if [[ "$RUNNER_KIND" == "bare" && "$MAGENTO_ROOT" != "." ]]; then
         cli_path="${MAGENTO_ROOT%/}/bin/magento"
     fi
-    if [[ -f "${MAGENTO_ROOT}/bin/magento" || -f "bin/magento" ]]; then
+    # bin/magento in the project root of a stack is its own wrapper, not the Magento CLI.
+    cli_on_host=""
+    if host_authoritative bin/magento; then
+        if [[ -f "${MAGENTO_ROOT}/bin/magento" ]] || [[ -z "$STACK" && -f "bin/magento" ]]; then cli_on_host=1; fi
+    fi
+    if [[ -n "$cli_on_host" ]]; then
         # ${RUNNER} is empty for bare mode, so leading-space collapses naturally.
         MAGENTO_CLI="$(echo "${RUNNER} ${cli_path}" | sed 's/^ //')"
         MAGENTO_CLI_SRC="{runner} + ${cli_path} exists"
+    else
+        # The file may be only in the container: a stack that shares a few folders keeps bin/ there.
+        case "$RUNNER_KIND" in
+            docker-compose|docker-exec|custom)
+                if ${RUNNER} test -f bin/magento >/dev/null 2>&1 </dev/null; then
+                    MAGENTO_CLI="${RUNNER} bin/magento"
+                    MAGENTO_CLI_SRC="{runner} + bin/magento exists in the runner, not on the host"
+                    if [[ -f "${MAGENTO_ROOT}/bin/magento" ]]; then
+                        MAGENTO_CLI_SRC="{runner} + bin/magento exists in the runner (the copy on the host is not shared with it)"
+                    fi
+                fi ;;
+        esac
     fi
 fi
 
@@ -453,6 +632,45 @@ COMPOSER_JSON="${MAGENTO_ROOT}/composer.json"
 [[ ! -f "$COMPOSER_JSON" && -f "composer.json" ]] && COMPOSER_JSON="composer.json"
 COMPOSER_LOCK="${MAGENTO_ROOT}/composer.lock"
 [[ ! -f "$COMPOSER_LOCK" && -f "composer.lock" ]] && COMPOSER_LOCK="composer.lock"
+# COMPOSER_JSON and COMPOSER_LOCK name the file in a source string; the *_FILE variables are what is read.
+# They differ when the container does not share the file: then a copy from the runner is read.
+COMPOSER_JSON_FILE="$COMPOSER_JSON"
+COMPOSER_LOCK_FILE="$COMPOSER_LOCK"
+if ! host_authoritative composer.json; then
+    COMPOSER_JSON_FILE=""
+    if runner_file composer.json; then COMPOSER_JSON_FILE="$RUNNER_FILE"; COMPOSER_JSON="composer.json in the runner"; fi
+fi
+if ! host_authoritative composer.lock; then
+    COMPOSER_LOCK_FILE=""
+    if runner_file composer.lock; then COMPOSER_LOCK_FILE="$RUNNER_FILE"; COMPOSER_LOCK="composer.lock in the runner"; fi
+fi
+
+# --- Vendor resolution, step 3 ---
+# 3. composer.json `require` package-name inspection (references/vendor-resolution.md step 3).
+# Pick the most frequent letters-only "{name}/module-*" vendor prefix; a tie OR a vendor that
+# isn't pure letters (digits/hyphens — not a valid PascalCase Magento vendor per
+# vendor-resolution.md) falls through to vendor=null so the LLM resolver asks the user. It runs here, after
+# the runner is known, because composer.json may be a file that only the container has.
+if [[ -z "$VENDOR" && -n "$HAVE_PYTHON" ]]; then
+    vendor_composer=""
+    [[ -f "${MAGENTO_ROOT%/}/composer.json" ]] && vendor_composer="${MAGENTO_ROOT%/}/composer.json"
+    [[ -z "$vendor_composer" && -f "composer.json" ]] && vendor_composer="composer.json"
+    vendor_file="$vendor_composer"
+    if [[ "$COMPOSER_JSON_FILE" != "$COMPOSER_JSON" ]]; then vendor_file="$COMPOSER_JSON_FILE"; vendor_composer="$COMPOSER_JSON"; fi
+    if [[ -n "$vendor_file" ]]; then
+        cand=$(project_read vendor "$vendor_file")
+        if [[ -n "$cand" && "$cand" =~ ^[a-z]+$ ]]; then
+            VENDOR=$(printf '%s' "$cand" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')
+            VENDOR_SRC="${vendor_composer}:require (most-frequent {name}/module-* vendor)"
+        fi
+    fi
+fi
+
+VENDOR_LOWER=""
+if [[ -n "$VENDOR" ]]; then
+    VENDOR_LOWER=$(printf '%s' "$VENDOR" | tr '[:upper:]' '[:lower:]')
+fi
+
 
 # IMPORTANT (CTX-Compound): strip operator CHARACTERS only — deliberately NOT the space —
 # because this sed does not PARSE the constraint, it deletes characters. A simple
@@ -500,11 +718,11 @@ mirror_distribution_version() {
     fi
 }
 
-if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
-    ent=$(jget_php "$COMPOSER_JSON" "require.magento/product-enterprise-edition")
-    com=$(jget_php "$COMPOSER_JSON" "require.magento/product-community-edition")
-    cloud=$(jget_php "$COMPOSER_JSON" "require.magento/magento-cloud-metapackage")
-    mageos=$(jget_php "$COMPOSER_JSON" "require.mage-os/product-community-edition")
+if [[ -f "$COMPOSER_JSON_FILE" && -n "$HAVE_PYTHON" ]]; then
+    ent=$(jget "$COMPOSER_JSON_FILE" "require.magento/product-enterprise-edition")
+    com=$(jget "$COMPOSER_JSON_FILE" "require.magento/product-community-edition")
+    cloud=$(jget "$COMPOSER_JSON_FILE" "require.magento/magento-cloud-metapackage")
+    mageos=$(jget "$COMPOSER_JSON_FILE" "require.mage-os/product-community-edition")
     if [[ -n "$cloud" ]]; then
         # Commerce Cloud ships the cloud metapackage on top of the enterprise edition.
         EDITION="commerce-cloud"
@@ -562,7 +780,7 @@ if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
         # The base is published as extra.magento_version on the metapackage; composer.lock
         # carries the installed, pinned metadata, so it is the source of truth.
         base=""
-        [[ -f "$COMPOSER_LOCK" ]] && base=$(lock_pkg_get "$COMPOSER_LOCK" "mage-os/product-community-edition" "extra.magento_version")
+        [[ -f "$COMPOSER_LOCK_FILE" ]] && base=$(lock_pkg_get "$COMPOSER_LOCK_FILE" "mage-os/product-community-edition" "extra.magento_version")
         if [[ -n "$base" ]]; then
             MAGENTO_VERSION="$base"
             MAGENTO_VERSION_SRC="${COMPOSER_LOCK}:mage-os/product-community-edition:extra.magento_version"
@@ -584,7 +802,7 @@ if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
         # branches do. Note the deliberate asymmetry with MAGENTO_VERSION above, where
         # that same fallback is the bug this file guards against.
         dist=""
-        [[ -f "$COMPOSER_LOCK" ]] && dist=$(lock_pkg_get "$COMPOSER_LOCK" "mage-os/product-community-edition" "version")
+        [[ -f "$COMPOSER_LOCK_FILE" ]] && dist=$(lock_pkg_get "$COMPOSER_LOCK_FILE" "mage-os/product-community-edition" "version")
         if [[ -n "$dist" ]]; then
             DISTRIBUTION_VERSION="$dist"
             DISTRIBUTION_VERSION_SRC="${COMPOSER_LOCK}:mage-os/product-community-edition:version"
@@ -606,9 +824,9 @@ if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
             fi
         fi
     fi
-    pc=$(jget_php "$COMPOSER_JSON" "require.php")
+    pc=$(jget "$COMPOSER_JSON_FILE" "require.php")
     [[ -n "$pc" ]] && PHP_CONSTRAINT="$pc"
-    fc=$(jget_php "$COMPOSER_JSON" "require.magento/framework")
+    fc=$(jget "$COMPOSER_JSON_FILE" "require.magento/framework")
     [[ -n "$fc" ]] && FRAMEWORK_CONSTRAINT="$fc"
 fi
 
@@ -620,7 +838,7 @@ B2B_VERSION="null"
 B2B_VERSION_SRC=""
 if [[ "$EDITION" == "commerce" || "$EDITION" == "commerce-cloud" ]]; then
     b2b=""
-    [[ -f "$COMPOSER_LOCK" ]] && b2b=$(lock_pkg_get "$COMPOSER_LOCK" "magento/extension-b2b" "version")
+    [[ -f "$COMPOSER_LOCK_FILE" ]] && b2b=$(lock_pkg_get "$COMPOSER_LOCK_FILE" "magento/extension-b2b" "version")
     if [[ -n "$b2b" ]]; then
         B2B_VERSION="$b2b"
         B2B_VERSION_SRC="${COMPOSER_LOCK}:magento/extension-b2b:version"
@@ -634,7 +852,9 @@ PHP_VERSION="null"
 PHP_VERSION_SRC=""
 if [[ "$RUNNER_KIND" != "null" ]]; then
     # `${RUNNER} php -r ...` works for docker (wrapper + php) and bare (empty + php).
-    pv=$(${RUNNER} php -r 'echo PHP_VERSION;' 2>/dev/null || echo "")
+    pv=$(${RUNNER} php -r 'echo PHP_VERSION;' 2>/dev/null </dev/null || echo "")
+    # The PHP of a container may print a warning first: the version is the last line.
+    case "$pv" in *$'\n'*) pv="$(printf '%s\n' "$pv" | tail -n 1)" ;; esac
     if [[ -n "$pv" ]]; then
         PHP_VERSION="$pv"
         PHP_VERSION_SRC="${RUNNER_KIND}:php -r"
@@ -651,33 +871,48 @@ THEME_FRONTEND_SRC=""
 THEME_ADMIN="null"
 THEME_ADMIN_SRC=""
 
+# config.php is PHP, so PHP evaluates it: on the host when the host copy is the one to read and has PHP, else
+# behind a container runner. The answer is one marked line, because the PHP of a container may print warnings
+# to stdout.
+# config.php's `themes` array is the list of REGISTERED themes, NOT the active one (the
+# active theme is in the DB: core_config_data design/theme/theme_id). The old code took
+# the FIRST frontend theme, which is almost always Magento/blank — steering frontend work
+# to Luma even on a custom/Hyva storefront (CTX-2). We instead prefer a non-Magento
+# registered frontend theme (a custom/Hyva theme is far more likely the active one than
+# the base), and mark the source as unverified.
+# shellcheck disable=SC2016  # PHP code, not shell
+CONFIG_THEMES_PHP='
+    if (!is_file($argv[1])) { exit(0); }
+    $d = include $argv[1];
+    $themes = is_array($d) ? ($d["themes"] ?? []) : [];
+    $frontend = []; $admin = [];
+    foreach (is_array($themes) ? $themes : [] as $code => $row) {
+        $area = $row["area"] ?? "";
+        $path = $row["theme_path"] ?? $code;
+        if ($area === "frontend") { $frontend[] = $path; }
+        if ($area === "adminhtml") { $admin[] = $path; }
+    }
+    $pick = "";
+    foreach ($frontend as $p) { if (stripos($p, "Magento/") !== 0) { $pick = $p; break; } }
+    if ($pick === "") { foreach ($frontend as $p) { if ($p !== "Magento/blank") { $pick = $p; break; } } }
+    if ($pick === "" && $frontend) { $pick = $frontend[0]; }
+    echo "\nM2CONFIG ", $pick, "|", ($admin[0] ?? ""), "\n";
+'
 CONFIG_PHP=""
-[[ -f "${MAGENTO_ROOT}/app/etc/config.php" ]] && CONFIG_PHP="${MAGENTO_ROOT}/app/etc/config.php"
-[[ -z "$CONFIG_PHP" && -f "app/etc/config.php" ]] && CONFIG_PHP="app/etc/config.php"
-
+active=""
+if host_authoritative app/etc/config.php; then
+    [[ -f "${MAGENTO_ROOT}/app/etc/config.php" ]] && CONFIG_PHP="${MAGENTO_ROOT}/app/etc/config.php"
+    [[ -z "$CONFIG_PHP" && -f "app/etc/config.php" ]] && CONFIG_PHP="app/etc/config.php"
+fi
 if [[ -n "$CONFIG_PHP" ]] && command -v php >/dev/null 2>&1; then
-    # config.php's `themes` array is the list of REGISTERED themes, NOT the active one (the
-    # active theme is in the DB: core_config_data design/theme/theme_id). The old code took
-    # the FIRST frontend theme, which is almost always Magento/blank — steering frontend work
-    # to Luma even on a custom/Hyva storefront (CTX-2). We instead prefer a non-Magento
-    # registered frontend theme (a custom/Hyva theme is far more likely the active one than
-    # the base), and mark the source as unverified.
-    active=$(php -r "
-        \$d = include '$CONFIG_PHP';
-        \$themes = \$d['themes'] ?? [];
-        \$frontend = []; \$admin = [];
-        foreach (\$themes as \$code => \$row) {
-            \$area = \$row['area'] ?? '';
-            \$path = \$row['theme_path'] ?? \$code;
-            if (\$area === 'frontend') { \$frontend[] = \$path; }
-            if (\$area === 'adminhtml') { \$admin[] = \$path; }
-        }
-        \$pick = '';
-        foreach (\$frontend as \$p) { if (stripos(\$p, 'Magento/') !== 0) { \$pick = \$p; break; } }
-        if (\$pick === '') { foreach (\$frontend as \$p) { if (\$p !== 'Magento/blank') { \$pick = \$p; break; } } }
-        if (\$pick === '' && \$frontend) { \$pick = \$frontend[0]; }
-        echo \$pick . '|' . (\$admin[0] ?? '');
-    " 2>/dev/null || echo "|")
+    active="$(php -r "$CONFIG_THEMES_PHP" "$CONFIG_PHP" 2>/dev/null </dev/null | grep -m1 '^M2CONFIG ' || true)"
+elif [[ -n "$RUNNER_PROBE" ]]; then
+    # No PHP on the host, or the file is only in the container.
+    CONFIG_PHP="app/etc/config.php in the runner"
+    active="$(${RUNNER} php -r "$CONFIG_THEMES_PHP" app/etc/config.php 2>/dev/null </dev/null | grep -m1 '^M2CONFIG ' || true)"
+fi
+if [[ -n "$active" ]]; then
+    active="${active#M2CONFIG }"
     fe="${active%%|*}"; ah="${active##*|}"
     if [[ -n "$fe" ]]; then
         THEME_FRONTEND="$fe"
@@ -691,14 +926,8 @@ fi
 
 # Hyva-from-composer is evidence of an installed package, not necessarily the active theme.
 # Only set if we still have no frontend evidence.
-if [[ "$THEME_FRONTEND" == "null" && -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
-    has_hyva=$(php -r '
-        $d = json_decode(file_get_contents($argv[1]), true);
-        $marks = json_decode(file_get_contents($argv[2]), true)["detect"]["packages"];
-        foreach (array_keys($d["require"] ?? []) as $k) {
-            foreach ($marks as $m) { if (strpos((string) $k, $m) === 0) { echo "yes"; exit; } }
-        }
-    ' "$COMPOSER_JSON" "${THEME_PRESETS}/hyva.json" 2>/dev/null || true)
+if [[ "$THEME_FRONTEND" == "null" && -f "$COMPOSER_JSON_FILE" ]]; then
+    has_hyva=$(project_read has-package "$COMPOSER_JSON_FILE" "${THEME_PRESETS}/hyva.json")
     if [[ "$has_hyva" == "yes" ]]; then
         THEME_FRONTEND="hyva"
         THEME_FRONTEND_SRC="${COMPOSER_JSON}:hyva-themes/* dependency (installed, active-theme unverified)"
@@ -718,85 +947,62 @@ fi
 #   - vendor/<vendor>/<pkg>/registration.php          (path from the THEME registration string)
 # The vendor glob is pinned to package roots so a theme.xml buried in some package's test
 # fixtures cannot be mistaken for an installed theme.
-THEME_MAP_JSON="{}"
+#
+# vendor/ is read on the host when the host copy is the one to read. A stack that keeps vendor/ in the
+# container has none on the host, or an old copy: then the PHP of the container lists the themes, and so it
+# does for any container runner when the host has no vendor/ at all. resolution_source["theme.vendor"] says
+# so; it is absent when the host was read.
+# shellcheck disable=SC2016  # PHP code, not shell
+VENDOR_THEMES_PHP='
+    $isCode = static fn (string $c): bool => (bool) preg_match("#\\A[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\z#", $c);
+    $themes = [];
+    foreach (glob("vendor/*/*/registration.php") ?: [] as $reg) {
+        $c = (string) @file_get_contents($reg);
+        if (stripos($c, "ComponentRegistrar::THEME") === false) { continue; }
+        if (!preg_match("#[\x27\"]frontend/([^\x27\"]+)[\x27\"]#", $c, $m)) { continue; }
+        $path = trim($m[1]);
+        if (!$isCode($path) || isset($themes[$path])) { continue; }
+        $xml = dirname($reg) . "/theme.xml";
+        $parent = "";
+        if (is_file($xml) && preg_match("#<parent>\s*([^<]+?)\s*</parent>#", (string) @file_get_contents($xml), $p)
+            && $isCode(trim($p[1]))) { $parent = trim($p[1]); }
+        $themes[$path] = $parent;
+    }
+    echo "\nM2THEMES ", json_encode((object) $themes), "\n";
+'
 THEME_CHAIN_JSON="null"
-if command -v php >/dev/null 2>&1; then
-    theme_probe=$(php -r '
-        $root = rtrim($argv[1], "/");
-        $known = $argv[2];
-        $marks = json_decode((string) file_get_contents($argv[3]), true)["detect"]["theme_code"] ?? [];
+THEME_VENDOR_SRC=""
+breeze_ancestor=""
+if [[ -n "$HAVE_PYTHON" ]]; then
+    vendor_source="host"
+    vendor_why=""
+    if ! host_authoritative vendor; then
+        vendor_why="the container does not share vendor/ with the host"
+    elif [[ -z "$STACK" && -n "$RUNNER_PROBE" && ! -d "${MAGENTO_ROOT%/}/vendor" ]]; then
+        vendor_why="the host has no vendor/"
+    fi
+    if [[ -n "$vendor_why" ]]; then
+        vendor_map="$(${RUNNER} php -r "$VENDOR_THEMES_PHP" 2>/dev/null </dev/null | grep -m1 '^M2THEMES ' || true)"
+        if [[ -n "$vendor_map" && -z "$FETCH_DIR" ]]; then FETCH_DIR="$(mktemp -d 2>/dev/null)" || FETCH_DIR=""; fi
+        if [[ -n "$vendor_map" && -n "$FETCH_DIR" ]]; then
+            printf '%s\n' "${vendor_map#M2THEMES }" > "${FETCH_DIR}/vendor-themes.json"
+            vendor_source="${FETCH_DIR}/vendor-themes.json"
+            # Without a stack the field appears only when the runner knows a theme: a project that resolved
+            # before keeps its document.
+            if [[ -n "$STACK" || "$vendor_map" != "M2THEMES {}" ]]; then
+                THEME_VENDOR_SRC="runner: vendor/*/*/registration.php (${vendor_why})"
+            fi
+        elif [[ -n "$STACK" ]]; then
+            vendor_source="none"
+            THEME_VENDOR_SRC="not read: ${vendor_why}, and the runner did not list the themes"
+        fi
+    fi
 
-        // Theme names come from files of third parties and are printed later. Only a plain code counts,
-        // so that text with a line break cannot pass as a line of our own output.
-        $isCode = static fn (string $c): bool => (bool) preg_match("#\\A[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\z#", $c);
-
-        $parentOf = static function (string $xml) use ($isCode): string {
-            if (!is_file($xml)) { return ""; }
-            $c = (string) file_get_contents($xml);
-            return preg_match("#<parent>\s*([^<]+?)\s*</parent>#", $c, $m) && $isCode(trim($m[1])) ? trim($m[1]) : "";
-        };
-
-        $themes = [];
-
-        foreach (glob($root . "/app/design/frontend/*/*/theme.xml") ?: [] as $xml) {
-            $path = basename(dirname(dirname($xml))) . "/" . basename(dirname($xml));
-            if ($isCode($path)) { $themes[$path] = $parentOf($xml); }
-        }
-
-        foreach (glob($root . "/vendor/*/*/registration.php") ?: [] as $reg) {
-            $c = (string) file_get_contents($reg);
-            if (stripos($c, "ComponentRegistrar::THEME") === false) { continue; }
-            // Matches both the single-line and the multi-line (trailing-comma) call forms.
-            if (!preg_match("#[\x27\"]frontend/([^\x27\"]+)[\x27\"]#", $c, $m)) { continue; }
-            $path = trim($m[1]);
-            if (!$isCode($path) || isset($themes[$path])) { continue; }
-            $themes[$path] = $parentOf(dirname($reg) . "/theme.xml");
-        }
-
-        // A theme something else inherits from is a base, not the storefront theme. The active
-        // theme is a LEAF of the parent chain — still unverified without the DB, but a far
-        // better guess than the first registered entry, which is almost always Magento/blank.
-        $isParent = array_flip(array_filter(array_values($themes)));
-        $leaves = [];
-        foreach ($themes as $path => $_parent) {
-            if (stripos($path, "Magento/") === 0) { continue; }
-            if (isset($isParent[$path])) { continue; }
-            $leaves[] = $path;
-        }
-        sort($leaves);
-
-        $pick = $isCode($known) ? $known : ($leaves[0] ?? "");
-
-        // Walk the chain over the WHOLE map, so a vendor-packaged ancestor resolves too.
-        // The chain itself goes into theme.chain: theme-preset.sh reads the family from it.
-        $ancestor = "";
-        $cur = $pick;
-        $seen = [];
-        for ($i = 0; $i < 10; $i++) {
-            if ($cur === "" || isset($seen[$cur])) { break; }
-            $seen[$cur] = true;
-            foreach ($marks as $m) {
-                if ($ancestor === "" && stripos($cur, $m) !== false) { $ancestor = $cur; }
-            }
-            $cur = $themes[$cur] ?? "";
-        }
-
-        echo json_encode([
-            "pick" => $pick,
-            "ancestor" => $ancestor,
-            "leaves" => count($leaves),
-            "discovered" => count($themes),
-            "chain" => array_keys($seen),
-            "map" => $themes,
-        ]);
-    ' "$MAGENTO_ROOT" "$([[ "$THEME_FRONTEND" == "null" ]] && echo "" || echo "$THEME_FRONTEND")" "${THEME_PRESETS}/breeze.json" 2>/dev/null || echo "")
-
+    theme_probe="$(project_read themes "$MAGENTO_ROOT" "$([[ "$THEME_FRONTEND" == "null" ]] && echo "" || echo "$THEME_FRONTEND")" "${THEME_PRESETS}/breeze.json" "$vendor_source")"
     if [[ -n "$theme_probe" ]]; then
-        THEME_MAP_JSON="$theme_probe"
-        THEME_CHAIN_JSON=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo json_encode(($d["chain"] ?? []) ?: null, JSON_UNESCAPED_SLASHES);' 2>/dev/null)
-        fs_pick=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo $d["pick"] ?? "";' 2>/dev/null)
-        fs_leaves=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo (int)($d["leaves"] ?? 0);' 2>/dev/null)
-        fs_found=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo (int)($d["discovered"] ?? 0);' 2>/dev/null)
+        { IFS= read -r fs_pick; IFS= read -r fs_leaves; IFS= read -r fs_found; IFS= read -r fs_chain
+          IFS= read -r breeze_ancestor; } <<< "$theme_probe" || true
+        THEME_CHAIN_JSON="${fs_chain:-null}"
 
         if [[ "$THEME_FRONTEND" == "null" && -n "$fs_pick" ]]; then
             THEME_FRONTEND="$fs_pick"
@@ -822,17 +1028,8 @@ BREEZE_PARENT="null"
 BREEZE_PACKAGES_JSON="[]"
 BREEZE_SRC=""
 
-if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
-    BREEZE_PACKAGES_JSON=$(php -r '
-        $d = json_decode(file_get_contents($argv[1]), true);
-        $r = (is_array($d) && isset($d["require"]) && is_array($d["require"])) ? $d["require"] : [];
-        $marks = json_decode((string) file_get_contents($argv[2]), true)["detect"]["packages"] ?? [];
-        $hit = [];
-        foreach (array_keys($r) as $k) {
-            foreach ($marks as $m) { if (strpos((string) $k, $m) === 0) { $hit[] = $k; break; } }
-        }
-        echo json_encode($hit);
-    ' "$COMPOSER_JSON" "${THEME_PRESETS}/breeze.json" 2>/dev/null || echo "[]")
+if [[ -f "$COMPOSER_JSON_FILE" && -n "$HAVE_PYTHON" ]]; then
+    BREEZE_PACKAGES_JSON=$(project_read packages "$COMPOSER_JSON_FILE" "${THEME_PRESETS}/breeze.json")
     [[ -z "$BREEZE_PACKAGES_JSON" ]] && BREEZE_PACKAGES_JSON="[]"
     if [[ "$BREEZE_PACKAGES_JSON" != "[]" ]]; then
         BREEZE_INSTALLED="true"
@@ -845,19 +1042,13 @@ fi
 # The map spans app/design AND vendor packages, which the previous app/design-only lookup did
 # not: a Breeze storefront installs its themes through composer, so the walk found no
 # theme.xml at the first hop and stopped, reporting active = false.
-if [[ "$THEME_FRONTEND" != "null" && "$THEME_FRONTEND" != "hyva" ]] && command -v php >/dev/null 2>&1; then
-    breeze_parent=$(printf '%s' "$THEME_MAP_JSON" | php -r '
-        $d = json_decode(stream_get_contents(STDIN), true);
-        echo is_array($d) ? (string) ($d["ancestor"] ?? "") : "";
-    ' 2>/dev/null || echo "")
-    if [[ -n "$breeze_parent" ]]; then
-        BREEZE_ACTIVE="true"
-        BREEZE_PARENT="$breeze_parent"
-        if [[ -z "$BREEZE_SRC" ]]; then
-            BREEZE_SRC="theme.frontend parent chain resolves to ${breeze_parent}"
-        else
-            BREEZE_SRC="${BREEZE_SRC}; theme.frontend chain → ${breeze_parent}"
-        fi
+if [[ "$THEME_FRONTEND" != "null" && "$THEME_FRONTEND" != "hyva" && -n "$breeze_ancestor" ]]; then
+    BREEZE_ACTIVE="true"
+    BREEZE_PARENT="$breeze_ancestor"
+    if [[ -z "$BREEZE_SRC" ]]; then
+        BREEZE_SRC="theme.frontend parent chain resolves to ${breeze_ancestor}"
+    else
+        BREEZE_SRC="${BREEZE_SRC}; theme.frontend chain → ${breeze_ancestor}"
     fi
 fi
 
@@ -885,7 +1076,7 @@ probe_vendor_tool() {
     local host_path="${MAGENTO_ROOT%/}/vendor/bin/${tool}"
     [[ "$MAGENTO_ROOT" == "." ]] && host_path="vendor/bin/${tool}"
 
-    if [[ -x "$host_path" ]]; then
+    if host_authoritative vendor && [[ -x "$host_path" ]]; then
         case "$RUNNER_KIND" in
             docker-compose|docker-exec|custom) printf '"vendor/bin/%s"' "$tool" ;;
             *)                                 printf '"%s"' "$host_path" ;;
@@ -895,7 +1086,9 @@ probe_vendor_tool() {
 
     case "$RUNNER_KIND" in
         docker-compose|docker-exec|custom)
-            if [[ -n "$LOCK_FILE" ]] && ${RUNNER} test -x "vendor/bin/${tool}" >/dev/null 2>&1; then
+            if [[ -n "$RUNNER_TOOLS" ]]; then
+                if [[ "$RUNNER_TOOLS" == *" ${tool} "* ]]; then printf '"vendor/bin/%s"' "$tool"; return; fi
+            elif [[ -n "$RUNNER_PROBE" ]] && ${RUNNER} test -x "vendor/bin/${tool}" >/dev/null 2>&1 </dev/null; then
                 printf '"vendor/bin/%s"' "$tool"
                 return
             fi
@@ -955,6 +1148,23 @@ probe_headless_browser() {
     printf 'null'
 }
 
+# One question to the runner for all of vendor/bin, when the host cannot answer for every tool: each call
+# into a container takes up to a second. RUNNER_TOOLS is then " phpcs phpstan … ". A runner that does not
+# answer it (no sh) is asked tool by tool in probe_vendor_tool.
+VENDOR_TOOLS="phpcs phpstan phpunit phpmd rector psalm php-cs-fixer n98-magerun2"
+RUNNER_TOOLS=""
+if [[ -n "$RUNNER_PROBE" ]]; then
+    ask=""
+    for tool in $VENDOR_TOOLS; do
+        if ! host_authoritative vendor || [[ ! -x "${MAGENTO_ROOT%/}/vendor/bin/${tool}" ]]; then ask=1; fi
+    done
+    if [[ -n "$ask" ]]; then
+        # shellcheck disable=SC2016,SC2086  # $@ and $t belong to the shell in the container; the list is words
+        RUNNER_TOOLS="$(${RUNNER} sh -c 'printf M2TOOLS; for t in "$@"; do [ -x "vendor/bin/$t" ] && printf " %s" "$t"; done; echo " "' sh $VENDOR_TOOLS 2>/dev/null </dev/null | grep -m1 '^M2TOOLS ' || true)"
+        RUNNER_TOOLS="${RUNNER_TOOLS#M2TOOLS}"
+    fi
+fi
+
 T_PHPCS=$(probe_vendor_tool phpcs)
 T_PHPSTAN=$(probe_vendor_tool phpstan)
 T_PHPUNIT=$(probe_vendor_tool phpunit)
@@ -985,7 +1195,7 @@ case "$RUNNER_KIND" in
         if [[ "$(probe_vendor_tool n98-magerun2)" != "null" ]]; then
             T_MAGERUN2='"vendor/bin/n98-magerun2"'
             MAGERUN2_SRC="runner: vendor/bin"
-        elif [[ -n "$LOCK_FILE" ]]; then
+        elif [[ -n "$RUNNER_PROBE" ]]; then
             for name in n98-magerun2 magerun2 n98-magerun2.phar; do
                 # shellcheck disable=SC2016  # $1 belongs to the shell in the container
                 if grep -q "/${name}\$" <<< "$(${RUNNER} sh -c 'command -v "$1"' sh "$name" </dev/null 2>/dev/null)"; then
@@ -994,6 +1204,11 @@ case "$RUNNER_KIND" in
                     break
                 fi
             done
+            # A copy in bin/ of the Magento root: where the helper of docker-magento puts it.
+            if [[ "$T_MAGERUN2" == "null" ]] && ${RUNNER} test -x bin/n98-magerun2.phar >/dev/null 2>&1 </dev/null; then
+                T_MAGERUN2='"bin/n98-magerun2.phar"'
+                MAGERUN2_SRC="runner: bin"
+            fi
         fi ;;
     bare)
         if [[ -x "$MAGERUN2_LOCAL" ]]; then
@@ -1011,7 +1226,32 @@ if [[ "$T_MAGERUN2" == "null" ]]; then
     done
 fi
 
+# --- Stack profile ---
+# Everything a consumer needs to work with the stack, so that it never branches on the name.
+STACK_PROFILE_JSON="null"
+if [[ -n "$STACK" ]]; then
+    STACK_XDEBUG_RUNNER=""
+    [[ -n "$STACK_XDEBUG_SERVICE" ]] && STACK_XDEBUG_RUNNER="${STACK_COMPOSE} exec -T ${STACK_XDEBUG_SERVICE}"
+    STACK_PROFILE_JSON="{
+    \"php_service\": $(json_or_null "$STACK_PHP_SERVICE"),
+    \"xdebug_service\": $(json_or_null "$STACK_XDEBUG_SERVICE"),
+    \"db_service\": $(json_or_null "$STACK_DB_SERVICE"),
+    \"host_root\": $(json_or_null "$MAGENTO_ROOT"),
+    \"container_root\": $(json_or_null "$STACK_CONTAINER_ROOT"),
+    \"synced_paths\": ${STACK_SYNCED_JSON},
+    \"sync_to\": $(json_or_null "$STACK_SYNC_TO"),
+    \"sync_from\": $(json_or_null "$STACK_SYNC_FROM"),
+    \"start\": $(json_or_null "$STACK_START"),
+    \"xdebug_runner\": $(json_or_null "$STACK_XDEBUG_RUNNER")
+  }"
+    STACK_SRC="${STACK_SRC}; ${STACK_STATE}"
+fi
+
 # --- Assemble JSON ---
+THEME_VENDOR_LINE=""
+if [[ -n "$THEME_VENDOR_SRC" ]]; then
+    THEME_VENDOR_LINE=$'\n'"    \"theme.vendor\": $(json_or_null "$THEME_VENDOR_SRC"),"
+fi
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 CONTEXT_SKILL_VERSION="$(m2_skill_version context)"
 
@@ -1045,6 +1285,9 @@ emit_document() {
   "runner_kind": $(json_or_null "$RUNNER_KIND"),
   "magento_cli": $(json_or_null "$MAGENTO_CLI"),
   "composer": $(json_or_null "$COMPOSER_CMD"),
+
+  "stack": $(json_or_null "$STACK"),
+  "stack_profile": ${STACK_PROFILE_JSON},
 
   "theme": {
     "frontend": $(json_or_null "$THEME_FRONTEND"),
@@ -1087,6 +1330,7 @@ emit_document() {
     "runner": $(json_or_null "$RUNNER_SRC"),
     "magento_cli": $(json_or_null "$MAGENTO_CLI_SRC"),
     "composer": $(json_or_null "$COMPOSER_CMD_SRC"),
+    "stack": $(json_or_null "$STACK_SRC"),
     "edition": $(json_or_null "$EDITION_SRC"),
     "magento_version": $(json_or_null "$MAGENTO_VERSION_SRC"),
     "distribution_version": $(json_or_null "$DISTRIBUTION_VERSION_SRC"),
@@ -1094,7 +1338,7 @@ emit_document() {
     "php_version": $(json_or_null "$PHP_VERSION_SRC"),
     "execution_mode": $(json_or_null "$EXECUTION_MODE_SRC"),
     "theme.frontend": $(json_or_null "$THEME_FRONTEND_SRC"),
-    "theme.adminhtml": $(json_or_null "$THEME_ADMIN_SRC"),
+    "theme.adminhtml": $(json_or_null "$THEME_ADMIN_SRC"),${THEME_VENDOR_LINE}
     "tools.magerun2": $(json_or_null "$MAGERUN2_SRC")
   }
 }

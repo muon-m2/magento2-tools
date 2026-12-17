@@ -22,11 +22,15 @@ cat > "$WORK/doc.json" <<'JSON'
  "project_root":".","magento_root":"src","module_dir":"src/app/code","docs_root":".docs","execution_mode":null,
  "edition":"commerce","magento_version":"2.4.7-p1","distribution_version":"2.4.7-p1","b2b_version":null,
  "php_version":"8.2.15","php_constraint":"~8.2.0","framework_constraint":"103.0.7","runner":"","runner_kind":"bare",
- "magento_cli":null,"composer":"composer",
+ "magento_cli":null,"composer":"composer","stack":"docker-magento",
+ "stack_profile":{"php_service":"phpfpm","xdebug_service":"phpfpm-xdebug","db_service":"db","host_root":"src",
+  "container_root":"/var/www/html","synced_paths":["app/code","var"],"sync_to":"bin/copytocontainer",
+  "sync_from":"bin/copyfromcontainer","start":"bin/start","xdebug_runner":"bin/docker-compose exec -T phpfpm-xdebug"},
  "theme":{"frontend":"hyva","frontend_source":"src/composer.json (active-theme unverified)","adminhtml":null,"adminhtml_source":null,
   "breeze":{"installed":true,"active":false,"parent":null,"packages":["swissup/breeze-x"],"source":"composer"}},
  "tools":{"phpcs":"vendor/bin/phpcs","curl":"curl","phpstan":null,"headless_browser":null},
- "resolution_source":{"vendor":"CLAUDE.md","execution_mode":"unsupported value 'fast' in .claude/m2.json","magento_cli":null}}
+ "resolution_source":{"vendor":"CLAUDE.md","execution_mode":"unsupported value 'fast' in .claude/m2.json","magento_cli":null,
+  "theme.vendor":"runner: vendor/*/*/registration.php (the container does not share vendor/ with the host)"}}
 JSON
 cp -R skills/context/scripts/lib skills/context/scripts/context-summary.sh "$WORK/stub/scripts/"
 printf '#!/usr/bin/env bash\necho "$@" > "%s/args"\ncat "%s"\n' "$WORK" "$WORK/doc.json" > "$WORK/stub/scripts/resolve-context.sh"
@@ -38,10 +42,14 @@ for field in 'vendor="Acme"' 'magento_root="src"' 'module_dir="src/app/code"' 'd
     'edition="commerce"' 'magento_version="2.4.7-p1"' 'distribution_version="2.4.7-p1"' 'b2b_version=null' \
     'php_version="8.2.15"' 'php_constraint="~8.2.0"' 'framework_constraint="103.0.7"' 'runner=""' 'runner_kind="bare"' \
     'magento_cli=null' 'composer="composer"' 'theme.frontend="hyva"' 'active-theme unverified' 'theme.adminhtml=null' \
-    '"installed": true' '"active": false' 'phpcs=vendor/bin/phpcs' 'curl=curl'; do has "$field"; done
+    '"installed": true' '"active": false' 'phpcs=vendor/bin/phpcs' 'curl=curl' 'stack="docker-magento"' \
+    'stack_profile.php_service="phpfpm"' 'stack_profile.synced_paths=["app/code", "var"]' \
+    'stack_profile.xdebug_runner="bin/docker-compose exec -T phpfpm-xdebug"' 'only synced_paths are shared'; do has "$field"; done
 # Honest gaps: what is missing is named, with the reason when there is one.
 grep -qF headless_browser <<< "$(grep -E '^tools null:' <<< "$OUT" | grep -F phpstan)" || fail "missing tools are not listed"
 has "unsupported value 'fast'"
+has 'themes in vendor/: runner: vendor/*/*/registration.php'
+grep -qF 'theme.vendor is null' <<< "$OUT" && fail "the source of the vendor themes is shown as a missing value"
 
 # --no-cache reaches the resolver; a word it does not know is refused, not ignored.
 SUMMARY="$WORK/stub/scripts/context-summary.sh"
@@ -75,6 +83,7 @@ if command -v php >/dev/null 2>&1; then
     (cd "$WORK/shop" && bash "$ROOT/skills/context/scripts/resolve-context.sh" 2>/dev/null) | python3 -I -c 'import json,sys; json.load(sys.stdin)' \
         || fail "the resolver no longer prints JSON"
     full="$(wc -c < "$WORK/shop/.claude/.cache/context.json")"
+    grep -qE '(^| )stack=null$' <<< "$REAL" || fail "a project without a stack does not say stack=null"
     [ "${#REAL}" -gt 300 ] && [ "${#REAL}" -lt $((full * 2 / 3)) ] || fail "summary is ${#REAL} characters, document $full"
 fi
 

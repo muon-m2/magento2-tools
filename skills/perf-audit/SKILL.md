@@ -1,6 +1,6 @@
 ---
 name: perf-audit
-version: 1.4.0
+version: 1.4.1
 description: >-
   Performance audit of a Magento 2 module or site: N+1 queries, caching, indexers, queues,
   expensive plugins. Use for slowness or a pre-launch performance check. Static, optional runtime
@@ -75,8 +75,8 @@ Only if user authorizes. The `{magento_cli}` rows also need the Magento CLI:
 | Pending cron | DB query on `cron_schedule` |
 | Queue backlog | `{magento_cli} queue:consumers:list` + RabbitMQ stats |
 | Cache type status | `{magento_cli} cache:status` |
-| Slow queries | MySQL slow log — resolve the path via `SHOW VARIABLES LIKE 'slow_query_log_file'`; only when `slow_query_log` is ON |
-| Redis hit rate | `redis-cli INFO stats` |
+| Slow queries | MySQL slow log — resolve the path via `SHOW VARIABLES LIKE 'slow_query_log_file'`; only when `slow_query_log` is ON. How to reach the database and the log: `debug/references/slow-query-patterns.md` |
+| Redis hit rate | Redis `INFO stats`: `redis-cli` of the host, else PHP behind `{ctx.runner}` asks the cache server of `app/etc/env.php` |
 | Pages served from the full-page cache | `fpc-probe.sh`, only for the pages in `--url` |
 
 `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` automates the tool-based probes (indexer,
@@ -181,7 +181,7 @@ Flags:
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/static-perf.sh` — static pattern scan over PHP and layout XML.
-- `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` — bin/magento (indexer, cache, queue) and redis-cli probes.
+- `${CLAUDE_SKILL_DIR}/scripts/runtime-checks.sh` — bin/magento (indexer, cache, queue) and Redis probes.
 - `${CLAUDE_SKILL_DIR}/scripts/fpc-probe.sh` — asks a store whether pages come from the full-page cache.
 - `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs them and saves JSON and SARIF (Phase 5).
 

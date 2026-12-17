@@ -1,6 +1,6 @@
 ---
 name: debug
-version: 2.0.0
+version: 2.0.1
 description: >-
   Inspect a Magento 2 store without changing code: rank its errors by module, read logs, trace plugins
   or observers, walk the DI graph, find slow queries, snapshot indexer/queue/cron state, set up Xdebug.
@@ -136,8 +136,9 @@ with placeholders). Top 20 by total time + per-query suggestions:
 - Table scan hint
 - Repeat-query pattern hint
 
-`bash ${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh <slow-log>` prints the groups. Read
-`references/slow-query-patterns.md` before you suggest an index.
+The log is on the database server, not in the PHP container. Read `references/slow-query-patterns.md` first: it says
+how to reach the database through `{ctx.runner}` and how to fetch the log. Then
+`bash ${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh <slow-log>` prints the groups.
 
 ### `snapshot`
 
@@ -166,9 +167,11 @@ that cannot run says so. `references/snapshot-format.md` explains a section.
 /debug xdebug
 ```
 
-- Check Xdebug config in container
-- Verify port 9003 + IDE-side path mapping
-- Toggle Xdebug on/off (delegating to Makefile / project script if present)
+- Check the Xdebug config where Xdebug runs: `{ctx.stack_profile.xdebug_runner}` when the context has one, else
+  `{ctx.runner}`. With an `xdebug_runner`, the PHP service has no Xdebug by design, a request is debugged when it
+  carries the `XDEBUG_SESSION` cookie, and there is nothing to toggle
+- Verify port 9003 + IDE-side path mapping (container Magento root to `{ctx.magento_root}` on the host)
+- Without an `xdebug_runner`: toggle Xdebug on/off (delegating to Makefile / project script if present)
 
 Read `references/xdebug-troubleshooting.md` first. It has the checklist.
 

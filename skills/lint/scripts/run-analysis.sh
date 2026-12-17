@@ -3,13 +3,14 @@
 # diff scope and aggregate results into a findings JSON array file.
 #
 # Inputs (env vars or positional):
-#   TARGET_PATH   Path to analyse (required, or $1)
+#   TARGET_PATH   Path to analyse, as the host spells it: {ctx.magento_root}/app/code/… (required, or $1).
+#                 Behind a container runner the tools get it without the Magento root, see
+#                 context/references/stack-profile.md. Findings name files by the host path again.
 #   SCOPE         "module" | "site" | "diff" (default: module)
-#   RUNNER        Runner prefix, e.g. "docker compose exec -T php" (default: "")
-#   PHPCS         Path to phpcs binary (default: vendor/bin/phpcs)
-#   PHPSTAN       Path to phpstan binary (default: "")
-#   PHPMD         Path to phpmd binary (default: "")
-#   RECTOR        Path to rector binary (default: "")
+#   RUNNER        Runner prefix, {ctx.runner} (default: the runner of the context, else the host's PHP). Run from the project root.
+#   PHPCS, PHPSTAN, PHPMD, RECTOR
+#                 Path of that binary as the runner sees it (default: vendor/bin/<tool>, looked up
+#                 behind the runner, because the host may have no vendor/ or an old copy)
 #   PHPSTAN_MEMORY_LIMIT
 #                 Value for phpstan's --memory-limit (default: 2G). php.ini's default (commonly
 #                 128M) crashes phpstan on a Magento codebase and yields an apparently-clean run.
@@ -42,37 +43,33 @@ m2_handle_help "$@"
 
 # shellcheck source=exclude-lib.sh
 source "${SCRIPT_DIR}/exclude-lib.sh"
+# shellcheck source=runner-lib.sh
+source "${SCRIPT_DIR}/runner-lib.sh"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
 m2_require TARGET_PATH "pass as env var or \$1"
 command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: static analysis did NOT run"
 
 SCOPE="${SCOPE:-module}"
-RUNNER="${RUNNER:-}"
+# No RUNNER given: take the one of the context, so that a direct call does not fall to the host.
+m2_context_default RUNNER
 PHPCS="${PHPCS:-}"
 PHPSTAN="${PHPSTAN:-}"
 PHPMD="${PHPMD_BIN:-${PHPMD:-}}"
 RECTOR="${RECTOR:-}"
 
-# Resolve tool paths — prefer env overrides, fall back to vendor/bin probes.
-_resolve_tool() {
-    local env_val="$1" bin_name="$2"
-    if [ -n "$env_val" ]; then
-        printf '%s' "$env_val"
-        return
-    fi
-    for candidate in "vendor/bin/${bin_name}" "src/vendor/bin/${bin_name}"; do
-        if [ -x "$candidate" ]; then
-            printf '%s' "$candidate"
-            return
-        fi
-    done
-}
-
-PHPCS_BIN="$(_resolve_tool "$PHPCS" phpcs)"
-PHPSTAN_BIN="$(_resolve_tool "$PHPSTAN" phpstan)"
-PHPMD_BIN_RESOLVED="$(_resolve_tool "$PHPMD" phpmd)"
-RECTOR_BIN="$(_resolve_tool "$RECTOR" rector)"
+# The target and the tools as they are where the tools run: behind the runner, else on the host.
+if ! lint_runner_view "$TARGET_PATH" "$RUNNER" phpcs phpstan phpmd rector; then
+    m2_warn "the runner did not answer (${RUNNER}): no tool was found, so nothing was checked. Is the stack up?"
+fi
+RUN_TARGET="$LINT_RUN_TARGET"
+PHPCS_BIN="$(lint_tool "$PHPCS" phpcs)"
+PHPSTAN_BIN="$(lint_tool "$PHPSTAN" phpstan)"
+PHPMD_BIN_RESOLVED="$(lint_tool "$PHPMD" phpmd)"
+RECTOR_BIN="$(lint_tool "$RECTOR" rector)"
+if ! m2_stack_shared "$TARGET_PATH"; then
+    m2_warn "${TARGET_PATH} is not shared with the container: the tools read the container's copy, which may differ from the host's"
+fi
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -90,7 +87,7 @@ RECTOR_ERR="${TMP_DIR}/rector.err"
 # Exclude dirs common to all tools, anchored at the target as the tools will see it. Free-floating
 # `*/var/*`-style globs excluded every file under a container's /var/www install root and every file
 # of a Composer-installed module — see exclude-lib.sh.
-EXCLUDE_PATTERN="$(lint_exclude_pattern "$TARGET_PATH" "$RUNNER")"
+EXCLUDE_PATTERN="$(lint_exclude_pattern "$RUN_TARGET" "$RUNNER")"
 # The resolved target (the realpath as the tools see it) prefixes every pattern; peeled back off
 # here rather than probing the runner a second time.
 TARGET_ANCHOR="${EXCLUDE_PATTERN%%/vendor/\**}"
@@ -125,9 +122,13 @@ STATUS_PHPMD="unavailable"
 STATUS_RECTOR="unavailable"
 STATUS_SURFACE="unavailable"
 
-# Where a Magento install's own configs live, relative to the cwd these scanners run from.
-# `src/` is this toolchain's convention; a bare install has them at the root.
-MAGENTO_ROOT_GUESS="$([ -d src/vendor ] && echo src || echo .)"
+# Where a Magento install's own configs live, relative to the directory the tools run in. A
+# container runner works in the Magento root. On the host it is the context's root, else a guess.
+HOST_MAGENTO_ROOT="${MAGENTO_ROOT:-}"
+m2_context_default HOST_MAGENTO_ROOT magento_root
+HOST_MAGENTO_ROOT="${HOST_MAGENTO_ROOT:-$([ -d src/vendor ] && echo src || echo .)}"
+MAGENTO_ROOT_GUESS="$HOST_MAGENTO_ROOT"
+if [ -n "$RUNNER" ] && [ "$RUN_TARGET" != "$TARGET_PATH" ]; then MAGENTO_ROOT_GUESS="."; fi
 
 echo "[]" > "$PHPCS_OUT"
 echo "[]" > "$PHPSTAN_OUT"
@@ -144,13 +145,14 @@ ANCHOR = os.environ.get('LINT_TARGET_ANCHOR', '').rstrip('/')
 TARGET = os.environ.get('LINT_TARGET_PATH', '').rstrip('/')
 if TARGET.startswith('./'):
     TARGET = TARGET[2:]
+RUN = os.environ.get('LINT_RUN_TARGET', '').rstrip('/')
 INCLUDE = os.environ.get('LINT_INCLUDE_TESTS', '0') == '1'
 
 
 def is_test(path):
     p = str(path).replace('\\', '/')
     rel = p
-    for root in (ANCHOR, TARGET):
+    for root in (ANCHOR, TARGET, RUN):
         if root and p.startswith(root + '/'):
             rel = p[len(root) + 1:]
             break
@@ -160,6 +162,7 @@ def is_test(path):
     return rel.startswith(('Test/', 'tests/')) or '/Test/' in rel or '/tests/' in rel
 PY
 export LINT_TARGET_ANCHOR="$TARGET_ANCHOR" LINT_TARGET_PATH="$TARGET_PATH" LINT_INCLUDE_TESTS
+export LINT_RUN_TARGET="$RUN_TARGET"
 # python3 -I ignores PYTHONPATH, so the parsers add this directory to sys.path themselves.
 export LINT_PY_DIR="$TMP_DIR"
 
@@ -174,6 +177,16 @@ strip_json_preamble() {
             echo "stripped non-JSON preamble from ${tool} stdout" >> "$err_file"
             mv "${raw_file}.stripped" "$raw_file"
         fi
+    fi
+}
+
+# config_mentions <file> <text> — where the tools run.
+config_mentions() {
+    if [ -n "$RUNNER" ]; then
+        # shellcheck disable=SC2086  # the runner is a multi-word prefix
+        $RUNNER grep -qs -- "$2" "$1" </dev/null
+    else
+        grep -qs -- "$2" "$1"
     fi
 }
 
@@ -193,10 +206,10 @@ run_phpcs() {
         run_cmd=($RUNNER)
     fi
     run_cmd+=("$PHPCS_BIN" --standard=Magento2 --report=json
-        "--ignore=${EXCLUDE_PATTERN}" "$TARGET_PATH")
+        "--ignore=${EXCLUDE_PATTERN}" "$RUN_TARGET")
 
     # phpcs exits 1 when violations found — that is expected; capture output regardless.
-    "${run_cmd[@]}" > "$raw_file" 2> "$PHPCS_ERR" || true
+    "${run_cmd[@]}" > "$raw_file" 2> "$PHPCS_ERR" </dev/null || true
     m2_end_line "$PHPCS_ERR"
 
     # PHP_CodeSniffer writes deprecation notices to STDOUT, ahead of the --report=json payload:
@@ -298,22 +311,21 @@ run_phpstan() {
     # PHPSTAN_CONFIG overrides; otherwise probe the conventional locations, nearest first. Magento
     # ships its own bootstrap under dev/tests/static/framework, which is what a project config
     # normally wires up.
+    # The config is looked up where phpstan runs: behind a runner the host may not have the file.
     local phpstan_config="${PHPSTAN_CONFIG:-}"
-    if [ -z "$phpstan_config" ]; then
-        for candidate in \
-            "${TARGET_PATH%/}/phpstan.neon" \
-            "$(dirname "${TARGET_PATH%/}")"/phpstan-devpath.neon \
-            "$(dirname "${TARGET_PATH%/}")"/phpstan.neon \
+    if [ -n "$phpstan_config" ]; then
+        if [ -n "$RUNNER" ] && [ "$RUN_TARGET" != "$TARGET_PATH" ]; then
+            phpstan_config="$(m2_runner_path "$phpstan_config")"
+        fi
+    else
+        phpstan_config="$(lint_first_file "$RUNNER" \
+            "${RUN_TARGET%/}/phpstan.neon" \
+            "$(dirname "${RUN_TARGET%/}")"/phpstan-devpath.neon \
+            "$(dirname "${RUN_TARGET%/}")"/phpstan.neon \
             "${MAGENTO_ROOT_GUESS}/phpstan.neon" \
             "${MAGENTO_ROOT_GUESS}/phpstan.neon.dist" \
             "phpstan.neon" \
-            "phpstan.neon.dist"
-        do
-            if [ -n "$candidate" ] && [ -f "$candidate" ]; then
-                phpstan_config="$candidate"
-                break
-            fi
-        done
+            "phpstan.neon.dist")" || phpstan_config=""
     fi
 
     # Without an explicit limit phpstan inherits php.ini's default (commonly 128M) and dies with
@@ -325,20 +337,20 @@ run_phpstan() {
     if [ -n "$phpstan_config" ]; then
         run_cmd+=("-c" "$phpstan_config")
     else
-        m2_warn "phpstan: no config found (looked for phpstan.neon in ${TARGET_PATH%/}/, phpstan-devpath.neon and phpstan.neon in $(dirname "${TARGET_PATH%/}")/, and phpstan.neon/phpstan.neon.dist in ${MAGENTO_ROOT_GUESS}/ and the cwd; PHPSTAN_CONFIG overrides) — running without a config, so framework classes will not resolve and 'unknown class' errors are likely to be false positives"
+        m2_warn "phpstan: no config found (looked${RUNNER:+ behind the runner} for phpstan.neon in ${RUN_TARGET%/}/, phpstan-devpath.neon and phpstan.neon in $(dirname "${RUN_TARGET%/}")/, and phpstan.neon/phpstan.neon.dist in ${MAGENTO_ROOT_GUESS}/ and the cwd; PHPSTAN_CONFIG overrides) — running without a config, so framework classes will not resolve and 'unknown class' errors are likely to be false positives"
     fi
 
-    run_cmd+=("$TARGET_PATH")
+    run_cmd+=("$RUN_TARGET")
 
     # Test/ rows are dropped unless the config loads phpstan-phpunit: without it every createMock()
     # reads as bare `object` (the devpath config excludes Test/ for exactly that reason).
     local phpstan_tests="drop"
-    if [ "$LINT_INCLUDE_TESTS" = "1" ] || { [ -n "$phpstan_config" ] && grep -qs 'phpstan-phpunit' "$phpstan_config"; }; then
+    if [ "$LINT_INCLUDE_TESTS" = "1" ] || { [ -n "$phpstan_config" ] && config_mentions "$phpstan_config" phpstan-phpunit; }; then
         phpstan_tests="keep"
     fi
 
     # phpstan exits 1 when errors found — expected.
-    "${run_cmd[@]}" > "$raw_file" 2> "$PHPSTAN_ERR" || true
+    "${run_cmd[@]}" > "$raw_file" 2> "$PHPSTAN_ERR" </dev/null || true
     m2_end_line "$PHPSTAN_ERR"
 
     if python3 -I - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
@@ -440,13 +452,11 @@ run_phpmd() {
     # validate-module.sh and the seeded module CI enforce, so this keeps the audit aligned with
     # the gate the project actually ships.
     #
-    # The probe runs on the HOST while phpmd may run inside a container via $RUNNER. A path under
-    # $TARGET_PATH is safe either way — it is the same string the tool is handed, so a host hit
-    # means the mount resolves. A BARE relative path is not: it resolves against the container's
-    # cwd, which need not be the host's, so that fallback is taken only when running locally.
-    local phpmd_ruleset="cleancode,codesize,controversial,design,naming,unusedcode"
-    if [ -f "${TARGET_PATH}/phpmd.xml" ]; then
-        phpmd_ruleset="${TARGET_PATH}/phpmd.xml"
+    # The module's file is looked up where phpmd runs. A BARE relative path resolves against the
+    # container's cwd, which need not be the host's, so that fallback is taken only when running locally.
+    local phpmd_ruleset="cleancode,codesize,controversial,design,naming,unusedcode" module_ruleset
+    if module_ruleset="$(lint_first_file "$RUNNER" "${RUN_TARGET%/}/phpmd.xml")"; then
+        phpmd_ruleset="$module_ruleset"
     elif [ -z "$RUNNER" ] && [ -f "phpmd.xml" ]; then
         phpmd_ruleset="phpmd.xml"
     fi
@@ -455,12 +465,12 @@ run_phpmd() {
     if [ "$LINT_INCLUDE_TESTS" != "1" ]; then
         phpmd_exclude="${phpmd_exclude},${TEST_EXCLUDE_PATTERN}"
     fi
-    run_cmd+=("$PHPMD_BIN_RESOLVED" "$TARGET_PATH" json
+    run_cmd+=("$PHPMD_BIN_RESOLVED" "$RUN_TARGET" json
         "$phpmd_ruleset"
         "--exclude=${phpmd_exclude}")
 
     # phpmd exits 2 when violations found (non-zero).
-    "${run_cmd[@]}" > "$raw_file" 2> "$PHPMD_ERR" || true
+    "${run_cmd[@]}" > "$raw_file" 2> "$PHPMD_ERR" </dev/null || true
     m2_end_line "$PHPMD_ERR"
 
     # Which rules judged the module is provenance the report must carry: with a module ruleset the
@@ -590,8 +600,8 @@ run_rector_dry() {
     # still get its refactoring pass. RECTOR_FORCE=1 overrides.
     if [ "${RECTOR_FORCE:-0}" != "1" ]; then
         local rector_php rector_ver
-        rector_php="$( { [ -n "$RUNNER" ] && $RUNNER php -r 'echo PHP_VERSION;'; } 2>/dev/null || php -r 'echo PHP_VERSION;' 2>/dev/null )"
-        rector_ver="$( { [ -n "$RUNNER" ] && $RUNNER "$RECTOR_BIN" --version; } 2>/dev/null || "$RECTOR_BIN" --version 2>/dev/null )"
+        rector_php="$( { [ -n "$RUNNER" ] && $RUNNER php -r 'echo PHP_VERSION;' </dev/null; } 2>/dev/null || php -r 'echo PHP_VERSION;' 2>/dev/null )"
+        rector_ver="$( { [ -n "$RUNNER" ] && $RUNNER "$RECTOR_BIN" --version </dev/null; } 2>/dev/null || "$RECTOR_BIN" --version 2>/dev/null )"
         rector_ver="$(printf '%s' "$rector_ver" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
 
         case "${rector_php}|${rector_ver}" in
@@ -609,10 +619,10 @@ run_rector_dry() {
         # shellcheck disable=SC2206
         run_cmd=($RUNNER)
     fi
-    run_cmd+=("$RECTOR_BIN" process --dry-run --output-format=json "$TARGET_PATH")
+    run_cmd+=("$RECTOR_BIN" process --dry-run --output-format=json "$RUN_TARGET")
 
     # rector --dry-run exits non-zero when changes are proposed.
-    "${run_cmd[@]}" > "$raw_file" 2> "$RECTOR_ERR" || true
+    "${run_cmd[@]}" > "$raw_file" 2> "$RECTOR_ERR" </dev/null || true
     m2_end_line "$RECTOR_ERR"
 
     if python3 -I - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
@@ -684,8 +694,12 @@ completeness was NOT checked; invoke per module to cover it"
         STATUS_SURFACE="skipped"
         return
     fi
+    # Runs on the host and reads the host's vendor/. Where the container alone has vendor/, the
+    # script says that the reference set is not there.
     local magento_root=""
-    if [ -d "src/vendor" ]; then
+    if [ -d "${HOST_MAGENTO_ROOT}/vendor" ]; then
+        magento_root="$HOST_MAGENTO_ROOT"
+    elif [ -d "src/vendor" ]; then
         magento_root="src"
     elif [ -d vendor ]; then
         magento_root="."
@@ -799,9 +813,31 @@ if [ -z "${FINDINGS_FILE:-}" ]; then
     FINDINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/run-analysis-findings.XXXXXX")"
 fi
 
+# A tool behind a runner names files as the container has them (/var/www/html/app/code/…). The
+# findings name them as the host has them, so that a reader can open the file.
+LINT_RUNNER="$RUNNER" \
 python3 -I - "$PHPCS_OUT" "$PHPSTAN_OUT" "$PHPMD_OUT" "$RECTOR_OUT" "$SURFACE_OUT" > "$FINDINGS_FILE" <<'PY'
 import json
+import os
 import sys
+
+host = os.environ.get('LINT_TARGET_PATH', '').rstrip('/')
+anchor = os.environ.get('LINT_TARGET_ANCHOR', '').rstrip('/')
+run_target = os.environ.get('LINT_RUN_TARGET', '').rstrip('/')
+roots = []
+if os.environ.get('LINT_RUNNER') and host:
+    if anchor and anchor != host:
+        roots.append(anchor)
+    if run_target and run_target != host:
+        roots.append(run_target)
+
+
+def host_path(path):
+    for root in roots:
+        if path == root or str(path).startswith(root + '/'):
+            return host + path[len(root):]
+    return path
+
 
 merged = []
 for path in sys.argv[1:]:
@@ -812,6 +848,12 @@ for path in sys.argv[1:]:
             merged.extend(data)
     except Exception:
         continue
+
+if roots:
+    for finding in merged:
+        for evidence in finding.get('evidence', []) if isinstance(finding, dict) else []:
+            if isinstance(evidence, dict) and isinstance(evidence.get('file'), str):
+                evidence['file'] = host_path(evidence['file'])
 
 print(json.dumps(merged, indent=2))
 PY

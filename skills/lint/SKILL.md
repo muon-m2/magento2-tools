@@ -1,6 +1,6 @@
 ---
 name: lint
-version: 1.5.0
+version: 1.5.1
 description: >-
   Run phpcs (Magento2), phpstan, phpmd, php-cs-fixer and rector over a Magento 2 module or diff,
   apply the safe fixes, list the rest. Use for 'fix coding-standard violations', 'make this pass
@@ -48,7 +48,8 @@ Determine which files to analyse. Three modes:
 | Diff | `--diff[=<ref>]` (default `origin/main`) — analyse only changed files |
 | Explicit files | One or more file paths passed directly |
 
-For module scope, resolve the absolute path via `{ctx.magento_root}/app/code/{Vendor}/{Module}`.
+For module scope the target is the path on the host, `{ctx.magento_root}/app/code/{Vendor}/{Module}`. The scripts
+turn it into the path a container runner needs, and the findings name files by the host path again.
 Exclude `vendor/`, `generated/`, `var/`, `pub/static/` unconditionally — **anchored at the scan
 target** (`<target>/vendor/*`, …), never as free-floating `*/var/*` globs: those match the whole install root, the scanners
 check 0 files and the pass reads as clean. The scripts below do this themselves.
@@ -62,6 +63,7 @@ TARGET_PATH=<path> SCOPE=<module|site|diff> RUNNER="{ctx.runner}" TOOLS_FILE=<te
 bash ${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh
 ```
 
+Run every script of this skill from the project root. It looks for the tools behind `{ctx.runner}`, where `vendor/` is.
 It prints the path of a JSON file with the findings, writes the status of each scanner to `TOOLS_FILE`, and warns on stderr
 about a scanner that checked nothing. It also runs the
 **surface-invariant** rules (`category: surface`), which need no external tool: they find a surface that is incomplete as a

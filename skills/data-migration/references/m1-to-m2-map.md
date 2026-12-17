@@ -84,5 +84,9 @@ composer require magento/data-migration-tool
 {ctx.magento_cli} migrate:data <path-to-config>.xml
 ```
 
+`<path-to-config>` is relative to the Magento root, where the command works, and the file must be there. In a project
+with a stack profile a config written on the host outside `synced_paths` is copied first
+(`context/references/stack-profile.md`).
+
 For most migrations this is the right starting point. This skill complements it for
 custom data not covered by the official tool.

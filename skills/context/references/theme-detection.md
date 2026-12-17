@@ -19,6 +19,8 @@ the source describes how it was derived (e.g. `"src/app/etc/config.php:themes[].
     - `theme.frontend = "<theme_path>"`.
     - `theme.frontend_source = "<config.php path>:themes[] registered (active theme unverified …)"`.
     - The resolver checks `src/app/etc/config.php` first, then `app/etc/config.php`.
+    - The file is PHP, so PHP evaluates it: on the host when there is one, else behind a container runner
+      (`{runner} php -r … app/etc/config.php`). The source then starts with `app/etc/config.php in the runner`.
     - **Not authoritative, and frequently absent.** The `themes` key is written by some install
       paths and not others; a composer-installed store routinely has no `themes` key at all. The
       genuinely authoritative source is the database (`core_config_data design/theme/theme_id`),
@@ -31,8 +33,8 @@ the source describes how it was derived (e.g. `"src/app/etc/config.php:themes[].
     - The source string explicitly notes this is package-presence evidence, not
       active-theme confirmation.
 
-3. **Component registration scan (filesystem).** The scan itself **always runs** (wherever PHP is
-   available) — the theme map it builds is what the Breeze parent-chain walk below consumes, so
+3. **Component registration scan (filesystem).** The scan itself **always runs** (it needs `python3`,
+   no PHP) — the theme map it builds is what the Breeze parent-chain walk below consumes, so
    it is not gated on steps 1–2. Only its *pick* is conditional: the discovered theme is adopted
    as `theme.frontend` only when steps 1–2 produced no result. The pick is the **leaf** of the
    parent chain. Two registration shapes are indexed, because a theme is a component like any
@@ -43,6 +45,11 @@ the source describes how it was derived (e.g. `"src/app/etc/config.php:themes[].
       single-line and the multi-line (trailing-comma) call forms are matched. The glob is pinned
       to package roots, so a `theme.xml` inside a package's test fixtures is never indexed as a
       real theme.
+    - `vendor/` is read on the host, except where it is not the truth: a recognised stack whose container does
+      not share `vendor/` (docker-magento with its default mounts), and any container runner when the host has
+      no `vendor/` at all. Then the PHP of the container lists the theme registrations in one call, and
+      `resolution_source["theme.vendor"]` says so. A copy of `vendor/` on the host that the container does not
+      share is never read. While such a stack is down the host is read, as nothing else is there.
 
    A theme that something else inherits from is a base, not the storefront theme, so the
    candidates are the non-`Magento/` themes that are nobody's parent. With exactly one candidate

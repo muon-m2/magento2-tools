@@ -2,9 +2,21 @@
 
 Which tool detects vs fixes what, and how to invoke each via `{ctx.runner}` and `{ctx.tools}`.
 
-All commands below assume the tool path was resolved by `context` into `{ctx.tools}`.
-Prefix with `{ctx.runner}` when running inside a Docker container (e.g.
-`docker compose exec -T php vendor/bin/phpcs ...`).
+All commands below assume the tool path was resolved by `context` into `{ctx.tools}`. The scripts of this skill
+do all of this themselves; the rules matter when you run one tool by hand.
+
+- `{ctx.runner}` is empty for bare PHP. Else it puts the command where PHP is, and it is run from the project root.
+- `{scope}` is the path **as the runner sees it**. A container runner works in the Magento root: give it
+  `app/code/Acme/Foo` for the host's `{ctx.magento_root}/app/code/Acme/Foo`. Bare PHP gets the host path.
+- `{ctx.tools.*}` are paths as the runner sees them. The host may have no `vendor/`, or an old copy: never test
+  for a tool on the host when there is a runner.
+- A tool behind a runner writes its files in the container. Take the report from stdout (`> {TMP}/…` is a
+  redirect on the host), never with `--report-file` or a like option.
+- A tool behind a runner names files as the container has them, such as `/var/www/html/app/code/…`.
+- A config in the Magento root (`phpstan.neon`, `rector.php`, `.php-cs-fixer.dist.php`) may be in the container
+  only. Ask the runner: `{ctx.runner} test -f phpstan.neon`.
+
+The rules in full: `context/references/stack-profile.md`.
 
 ## Tool Roles
 
@@ -22,11 +34,7 @@ Prefix with `{ctx.runner}` when running inside a Docker container (e.g.
 ### phpcs — Detect
 
 ```bash
-# Via runner (Docker):
-{ctx.runner} {ctx.tools.phpcs} --standard=Magento2 --report=json --report-file={TMP}/phpcs.json {scope}
-
-# Bare PHP:
-{ctx.tools.phpcs} --standard=Magento2 --report=json --report-file={TMP}/phpcs.json {scope}
+{ctx.runner} {ctx.tools.phpcs} --standard=Magento2 --report=json {scope} > {TMP}/phpcs.json
 ```
 
 Exit code: 0 = no violations, 1 = violations found, 2 = runtime error.

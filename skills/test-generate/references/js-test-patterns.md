@@ -82,6 +82,10 @@ Or per file:
 {ctx.runner} grunt test:js --file=path/to/component.test.js
 ```
 
+`grunt` is not on the PATH of every runner: a PHP container often has none. Check with
+`{ctx.runner} sh -c 'command -v grunt'`. Nothing found: the harness cannot run here. Say so, and keep the syntax
+check below.
+
 ## Lint
 
 ```bash

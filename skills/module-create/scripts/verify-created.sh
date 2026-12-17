@@ -3,6 +3,11 @@
 #
 # Usage: verify-created.sh src/app/code/{Vendor}/{ModuleName} [--verbose]
 #
+# Run it from the project root, with the module's path on the host. PHP, Composer, phpcs and phpstan
+# run behind the runner of the context ($CONTEXT_FILE, default .claude/.cache/context.json), which gets
+# the path without the Magento root (context/references/stack-profile.md). Without a context: a
+# running Compose service `php`, else the host's tools.
+#
 # Output: quiet by default — every WARN/FAIL line plus a one-line PASS/WARN/FAIL tally and the
 # RESULT verdict. The per-check PASS lines and category headers print only with VERBOSE=1 in the
 # environment or --verbose as an argument.
@@ -46,16 +51,44 @@ PASS=0
 WARN=0
 FAIL=0
 
-# Prefer containerized PHP/Composer when a running php service is available.
-# Falls back to host binaries when Docker is unavailable or the container is not running.
+# The context decides where PHP and Composer run. Without one: a running Compose service `php`, else
+# the host. PHP_OK=0: the context found no PHP, and the host's must not stand in for a stack that is down.
 PHP_RUNNER=""
 COMPOSER_CMD="composer"
-if command -v docker >/dev/null 2>&1 && \
+PHP_OK=1
+RUNNER_KIND="" MAGENTO_ROOT=""
+if [[ -f "${CONTEXT_FILE:-.claude/.cache/context.json}" ]] && command -v python3 >/dev/null 2>&1; then
+    m2_context_default RUNNER_KIND
+    m2_context_default MAGENTO_ROOT
+    case "$RUNNER_KIND" in
+        docker-compose|docker-exec|custom)
+            m2_context_default PHP_RUNNER runner
+            COMPOSER_CMD="${PHP_RUNNER} composer" ;;
+        bare) ;;
+        *) PHP_OK=0 ;;
+    esac
+elif command -v docker >/dev/null 2>&1 && \
    grep -q "running" <<< "$(docker compose ps php 2>/dev/null)"; then
     PHP_RUNNER="docker compose exec -T -u magento php"
     COMPOSER_CMD="${PHP_RUNNER} composer"
 fi
 PHP_CMD="${PHP_RUNNER:+$PHP_RUNNER }php"
+# The module as PHP and the tools get it: without the Magento root behind a container runner.
+run_path="$module_path"
+if [[ -n "$PHP_RUNNER" ]]; then run_path="$(m2_runner_path "$module_path")"; fi
+# The quality tools as they are where they run. The host may have no vendor/, or an old copy.
+tool_bin() { # <name>: prints the path, fails when there is none
+    local candidate
+    if [[ -n "$PHP_RUNNER" ]]; then
+        # shellcheck disable=SC2086  # the runner is a multi-word prefix
+        $PHP_RUNNER test -f "vendor/bin/$1" </dev/null 2>/dev/null && printf 'vendor/bin/%s' "$1"
+        return
+    fi
+    for candidate in "vendor/bin/$1" "${MAGENTO_ROOT:+${MAGENTO_ROOT%/}/vendor/bin/$1}"; do
+        if [[ -n "$candidate" && -f "$candidate" ]]; then printf '%s' "$candidate"; return 0; fi
+    done
+    return 1
+}
 
 vsay() { [[ "$VERBOSE" == "1" ]] && echo "$@"; return 0; }
 ok()   { PASS=$((PASS + 1)); [[ "$VERBOSE" == "1" ]] && printf "  ✓  %s\n" "$1"; return 0; }
@@ -215,15 +248,17 @@ php_syntax_error() {
     fail "PHP syntax error: ${1#"$module_path/"}"
     printf "     %s\n" "$2"
 }
-if $PHP_CMD -v >/dev/null 2>&1 </dev/null; then
+if [[ "$PHP_OK" == 1 ]] && $PHP_CMD -v >/dev/null 2>&1 </dev/null; then
     php_files=()
     while IFS= read -r -d '' file; do php_files+=("$file"); done \
         < <(find "$module_path/" -type f -name '*.php' -print0)
     if [[ ${#php_files[@]} -eq 0 ]] || m2_lint_php php_syntax_error "$PHP_RUNNER" "${php_files[@]}"; then
         ok "All PHP files pass syntax check"
     fi
-else
+elif [[ "$PHP_OK" == 1 ]]; then
     warn "php not available — PHP syntax check skipped"
+else
+    warn "the context has no PHP runner (is the stack up?) — PHP syntax check skipped"
 fi
 
 # declare(strict_types=1) in every non-test PHP file
@@ -462,15 +497,17 @@ vsay ""
 vsay "== Composer validate =="
 
 if [[ -f "${module_path}/composer.json" ]]; then
-    if $COMPOSER_CMD --version >/dev/null 2>&1; then
-        result=$($COMPOSER_CMD validate --no-check-publish "${module_path}/composer.json" 2>&1 || true)
+    if [[ "$PHP_OK" != 1 ]]; then
+        warn "the context has no PHP runner — composer.json validation skipped"
+    elif $COMPOSER_CMD --version >/dev/null 2>&1 </dev/null; then
+        result=$($COMPOSER_CMD validate --no-check-publish "${run_path}/composer.json" 2>&1 </dev/null || true)
         if grep -qi "is valid" <<< "$result"; then
             ok "composer validate passed"
         else
             fail "composer validate failed: $result"
         fi
-    elif $PHP_CMD -v >/dev/null 2>&1; then
-        if $PHP_CMD -r "json_decode(file_get_contents('${module_path}/composer.json'), true, 512, JSON_THROW_ON_ERROR);" 2>/dev/null; then
+    elif $PHP_CMD -v >/dev/null 2>&1 </dev/null; then
+        if $PHP_CMD -r "json_decode(file_get_contents('${run_path}/composer.json'), true, 512, JSON_THROW_ON_ERROR);" 2>/dev/null </dev/null; then
             ok "composer.json parses as valid JSON (composer not available for full validation)"
         else
             fail "composer.json is not valid JSON"
@@ -486,27 +523,33 @@ fi
 vsay ""
 vsay "== Optional quality tools =="
 
-if [[ -f "vendor/bin/phpcs" ]]; then
-    vsay "  Running phpcs (Magento2 standard)..."
-    # The exit code decides, not the words: it is also not 0 when the tool died. -n: errors only.
-    if ! vendor/bin/phpcs -n --standard=Magento2 --report=summary "$module_path" >/dev/null 2>&1; then
-        warn "phpcs errors found, or phpcs failed — run vendor/bin/phpcs --standard=Magento2 ${module_path} for details"
-    else
-        ok "phpcs Magento2 standard — no errors"
-    fi
+if [[ "$PHP_OK" != 1 ]]; then
+    warn "the context has no PHP runner — PHPCS and PHPStan checks skipped"
 else
-    warn "vendor/bin/phpcs not available — PHPCS check skipped"
-fi
+    if phpcs_bin="$(tool_bin phpcs)"; then
+        vsay "  Running phpcs (Magento2 standard)..."
+        # The exit code decides, not the words: it is also not 0 when the tool died. -n: errors only.
+        # shellcheck disable=SC2086  # the runner is a multi-word prefix
+        if ! $PHP_RUNNER "$phpcs_bin" -n --standard=Magento2 --report=summary "$run_path" >/dev/null 2>&1 </dev/null; then
+            warn "phpcs errors found, or phpcs failed — run ${PHP_RUNNER:+$PHP_RUNNER }${phpcs_bin} --standard=Magento2 ${run_path} for details"
+        else
+            ok "phpcs Magento2 standard — no errors"
+        fi
+    else
+        warn "vendor/bin/phpcs not available — PHPCS check skipped"
+    fi
 
-if [[ -f "vendor/bin/phpstan" ]]; then
-    vsay "  Running phpstan..."
-    if ! vendor/bin/phpstan analyse --error-format=table "$module_path" >/dev/null 2>&1; then
-        warn "phpstan errors found, or phpstan failed — run vendor/bin/phpstan analyse ${module_path} for details"
+    if phpstan_bin="$(tool_bin phpstan)"; then
+        vsay "  Running phpstan..."
+        # shellcheck disable=SC2086  # the runner is a multi-word prefix
+        if ! $PHP_RUNNER "$phpstan_bin" analyse --error-format=table "$run_path" >/dev/null 2>&1 </dev/null; then
+            warn "phpstan errors found, or phpstan failed — run ${PHP_RUNNER:+$PHP_RUNNER }${phpstan_bin} analyse ${run_path} for details"
+        else
+            ok "phpstan analysis passed"
+        fi
     else
-        ok "phpstan analysis passed"
+        warn "vendor/bin/phpstan not available — PHPStan check skipped"
     fi
-else
-    warn "vendor/bin/phpstan not available — PHPStan check skipped"
 fi
 
 # =============================================================================

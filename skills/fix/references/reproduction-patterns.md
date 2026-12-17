@@ -93,8 +93,13 @@ rabbitmqadmin publish exchange={ex} routing_key={topic} payload='{...}'
 When the bug requires specific data:
 
 ```
-{ctx.runner} mysql -u magento -p{pw} magento -e "SELECT ... FROM ..."
+{ctx.runner} env MYSQL_PWD={password} mysql -h {host} -u {username} {dbname} -e "SELECT ... FROM ..."
 ```
+
+`{host}`, `{username}`, `{password}` and `{dbname}` are `db.connection.default` in
+`{ctx.magento_root}/app/etc/env.php`: read it, do not guess. Run from the project root. Behind a
+container runner the client runs in the PHP container, where the DB host name resolves; `-h` is
+required, there is no local server. With bare PHP: `MYSQL_PWD={password} mysql -h {host} …`.
 
 Or seed via a Setup/Patch/Data class in a throwaway test module — preferred for
 repeatable reproduction.

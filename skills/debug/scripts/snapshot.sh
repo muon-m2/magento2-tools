@@ -6,8 +6,9 @@
 #
 # Usage: snapshot.sh
 #
-# Inputs (env vars, optional): MAGENTO_CLI and RUNNER. Default: from CONTEXT_FILE, which is
-# .claude/.cache/context.json unless set.
+# Inputs (env vars, optional): MAGENTO_CLI, RUNNER, RUNNER_KIND, COMPOSER and MAGENTO_ROOT. Default:
+# from CONTEXT_FILE, which is .claude/.cache/context.json unless set. Run it from the project root.
+# RUNNER_KIND says whether there is PHP: an empty RUNNER is bare PHP ("bare") or none ("null").
 #
 # Exits: 0 always; a probe that fails is noted in the document.
 
@@ -20,14 +21,28 @@ m2_handle_help "$@"
 
 CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 
-if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(m2_context_get magento_cli)"
+export CONTEXT_FILE
+m2_context_default MAGENTO_CLI
+m2_context_default RUNNER
+m2_context_default RUNNER_KIND
+m2_context_default COMPOSER
+m2_context_default MAGENTO_ROOT
+# Without a context the kind is unknown: a runner that was passed in is used, else PHP of the host.
+if [ -z "$RUNNER_KIND" ]; then
+    if [ -n "$RUNNER" ]; then RUNNER_KIND="custom"
+    elif command -v php >/dev/null 2>&1; then RUNNER_KIND="bare"
+    else RUNNER_KIND="null"; fi
 fi
-if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(m2_context_get runner)"
-fi
-MAGENTO_CLI="${MAGENTO_CLI:-}"
-RUNNER="${RUNNER:-}"
+
+# php_run <args…> — PHP in the project's environment. Returns 127 when there is none.
+php_run() {
+    case "$RUNNER_KIND" in
+        bare|docker-compose|docker-exec|custom)
+            # shellcheck disable=SC2086  # RUNNER is a command prefix; stdin is kept from a docker runner
+            $RUNNER php "$@" </dev/null 2>&1 ;;
+        *) return 127 ;;
+    esac
+}
 
 # Run a Magento CLI sub-command best-effort; print its output or a "not available" note.
 mg() {
@@ -36,7 +51,7 @@ mg() {
         return
     fi
     # shellcheck disable=SC2086  # MAGENTO_CLI may be a multi-word runner+cli prefix
-    if ! $MAGENTO_CLI "$@" 2>&1; then
+    if ! $MAGENTO_CLI "$@" </dev/null 2>&1; then
         echo "_(\`$* \` failed or is unavailable in this environment.)_"
     fi
 }
@@ -67,27 +82,18 @@ extra() {
 extra "Environment check (magerun2)" sys:check
 extra "Last cron runs (magerun2)" sys:cron:history
 
+NO_PHP="_(no PHP: the context found no runner (runner_kind '${RUNNER_KIND}'). Start the stack, then run the context skill again.)_"
+
 section "PHP version"
-if [ -n "$RUNNER" ]; then
-    # shellcheck disable=SC2086
-    $RUNNER php -v 2>&1 || echo "_(php not reachable via runner)_"
-elif command -v php >/dev/null 2>&1; then
-    php -v 2>&1
-else
-    echo "_(php not available)_"
-fi
+php_run -v; rc=$?
+if [ "$rc" -eq 127 ]; then echo "$NO_PHP"; elif [ "$rc" -ne 0 ]; then echo "_(php not reachable via runner)_"; fi
 endsec
 
 section "PHP extensions"
-if [ -n "$RUNNER" ]; then
-    # shellcheck disable=SC2086
-    $RUNNER php -m 2>&1 | tr '\n' ' ' || echo "_(php -m not reachable)_"
-elif command -v php >/dev/null 2>&1; then
-    php -m 2>&1 | tr '\n' ' '
-else
-    echo "_(php not available)_"
-fi
-echo
+php_out="$(php_run -m)"; rc=$?
+if [ "$rc" -eq 127 ]; then echo "$NO_PHP"
+elif [ "$rc" -ne 0 ]; then echo "_(php -m not reachable)_"
+else printf '%s' "$php_out" | tr '\n' ' '; echo; fi
 endsec
 
 section "Pending cron jobs"
@@ -97,10 +103,22 @@ echo "  WHERE status IN ('pending','running') GROUP BY job_code, status;"
 endsec
 
 section "Composer outdated (direct deps)"
-if command -v composer >/dev/null 2>&1; then
-    composer outdated --direct 2>&1 | head -50 || echo "_(composer outdated failed)_"
+# The context's composer runs where the store's vendor/ is. A container works in the Magento root;
+# Composer of the host is told where that is.
+composer_argv=()
+if [ -n "$COMPOSER" ]; then
+    # shellcheck disable=SC2206
+    composer_argv=($COMPOSER)
+elif command -v composer >/dev/null 2>&1 && [ "$RUNNER_KIND" = "bare" ]; then
+    composer_argv=(composer)
+fi
+if [ "${#composer_argv[@]}" -gt 0 ]; then
+    if [ "$RUNNER_KIND" = "bare" ] && [ -n "$MAGENTO_ROOT" ] && [ "$MAGENTO_ROOT" != "." ]; then
+        composer_argv+=("--working-dir=${MAGENTO_ROOT}")
+    fi
+    "${composer_argv[@]}" outdated --direct </dev/null 2>&1 | head -50 || echo "_(composer outdated failed)_"
 else
-    echo "_(composer not on PATH — run \`composer outdated --direct\` in the project)_"
+    echo "_(no Composer in the context — run \`composer outdated --direct\` in the Magento root)_"
 fi
 endsec
 

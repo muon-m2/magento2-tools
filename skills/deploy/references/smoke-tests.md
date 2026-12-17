@@ -9,6 +9,10 @@ report.
 > it verifies reachability and error signals, not rendering, so a browser would add a
 > dependency without adding signal.
 
+`{base_url}` is the store's own: `{magento_cli} config:show web/secure/base_url`, else
+`web/unsecure/base_url`. `smoke.sh` reads it the same way when `BASE_URL` is not set. Never assume
+`http://localhost`: a local stack has its own domain.
+
 ## Default Smokes (Always Run)
 
 ### Module status
@@ -171,13 +175,21 @@ Pass: output includes every consumer declared in the deployed modules'
 
 Run when the relevant infra is available.
 
-### Redis hit rate (if Redis CLI present)
+### Redis hit rate (if Redis is the cache)
 
 ```bash
-redis-cli INFO stats | grep -E 'keyspace_(hits|misses)'
+redis-cli -h <host> -p <port> INFO stats | grep -E 'keyspace_(hits|misses)'
 ```
 
-Report: hit rate. No pass/fail — informational only.
+`<host>` and `<port>` are `cache.frontend.default.backend_options` in `app/etc/env.php`. In a container
+stack that host name resolves only inside the Compose network, and the PHP image often has no
+`redis-cli`. Ask first: `{ctx.runner} sh -c 'command -v redis-cli'`. Without it, PHP has the extension:
+
+```bash
+{ctx.runner} php -r '$r = new Redis(); $r->connect("<host>", <port>); $i = $r->info("stats"); echo $i["keyspace_hits"], " ", $i["keyspace_misses"], "\n";'
+```
+
+Report: hit rate. No pass/fail — informational only. No answer: report "not measured", not a rate.
 
 ### Varnish health (if Varnish detected)
 

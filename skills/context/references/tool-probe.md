@@ -37,9 +37,15 @@ it misses a `src/` layout (where the tool is at `src/vendor/bin/phpcs`) and a Do
 Magento root). Resolve in this order:
 
 1. **Host path at the Magento root** — `[ -x {magento_root}/vendor/bin/phpcs ]`. Covers both
-   `.` and `src/` layouts without spawning a container.
-2. **Runner-relative probe** (only if step 1 misses and the runner is Docker, i.e. the tool
-   lives inside the image, not on the host mount) — `{runner} test -x vendor/bin/phpcs`.
+   `.` and `src/` layouts without spawning a container. Skipped for a recognised stack whose container does not
+   share `vendor/` (`stack_profile.synced_paths`): a `vendor/` on the host is then an old copy, and a tool that
+   only it has would not start in the container.
+2. **Runner-relative probe** (only if step 1 misses or was skipped, and the runner is Docker, i.e. the tool
+   lives inside the image, not on the host mount). This is the normal case for a stack that keeps `vendor/` in
+   the container, such as docker-magento with its default mounts. All tools are asked in one call,
+   `{runner} sh -c 'for t …; do [ -x vendor/bin/$t ] …'`, because a call into a container can take a second;
+   a runner that does not answer it is asked tool by tool with `{runner} test -x vendor/bin/phpcs`. It needs a
+   `composer.lock` on the host, or a recognised stack.
 
 **Resolved value is always the bare relative `vendor/bin/<tool>`** (relative to the runner's
 working dir = the Magento root) for runner-backed modes, or the host path
@@ -50,9 +56,10 @@ prefixed value would double the runner.
 ## magerun2
 
 Optional. The first hit counts: `vendor/bin/n98-magerun2` of the project, then `n98-magerun2`, `magerun2` or
-`n98-magerun2.phar` on the PATH of the container, then the same names on the PATH of the host. The value has no runner
-prefix. `resolution_source["tools.magerun2"]` says where it is: `runner: vendor/bin`, `runner: PATH`,
-`host: vendor/bin` or `host: PATH`.
+`n98-magerun2.phar` on the PATH of the container, then an executable `bin/n98-magerun2.phar` in the Magento root of
+the container (where `bin/n98-magerun2` of docker-magento puts it), then the same names on the PATH of the host. The
+value has no runner prefix. `resolution_source["tools.magerun2"]` says where it is: `runner: vendor/bin`,
+`runner: PATH`, `runner: bin`, `host: vendor/bin` or `host: PATH`.
 
 Call it only through `scripts/magerun.sh`, which allows four read-only commands. Nothing depends on it.
 

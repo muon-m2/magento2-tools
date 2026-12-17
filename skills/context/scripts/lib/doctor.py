@@ -122,7 +122,12 @@ def project_and_runner(ctx, messages):
     kind, why = ctx['runner_kind'], ctx['resolution_source'].get('runner') or 'no reason recorded'
     docker = shutil.which('docker')
     compose = [f for root in ('.', 'src') for f in glob.glob(os.path.join(root, '*compose*.y*ml'))]
-    if kind is None:
+    stack, profile = ctx.get('stack'), ctx.get('stack_profile') or {}
+    start = profile.get('start') or 'docker compose up -d'
+    if kind is None and stack:
+        # The PHP of the host is not used for a stack that keeps Magento in its containers.
+        problem('runner.none', f'no PHP: {why}', start)
+    elif kind is None:
         problem('runner.none', 'no PHP was found: no running PHP container and no php on the host',
                 'start the containers of the project, or set php_container in .claude/m2.json, or install PHP')
     else:
@@ -132,12 +137,14 @@ def project_and_runner(ctx, messages):
         else:
             problem('runner.silent', 'this runner does not start PHP',
                     'check that the container runs and that the command is right')
-    if kind in (None, 'bare') and compose:
+    if stack:
+        stack_lines(ctx, profile, start)
+    if kind in (None, 'bare') and compose and not (stack and kind is None):
         problem('runner.compose', f'{os.path.normpath(compose[0])} is here, but no PHP service of it is running or it '
                 'was not recognised' + ('' if docker else '. docker is not on the PATH'),
                 'docker compose up -d, or set php_container in .claude/m2.json')
     for line in messages.splitlines():
-        if line.startswith('WARN: '):
+        if line.startswith('WARN: ') and not (stack and kind is None and why in line):
             note(line.split(': ', 2)[-1])
     if ctx['magento_cli']:
         ok(f"Magento CLI: {ctx['magento_cli']}")
@@ -145,6 +152,37 @@ def project_and_runner(ctx, messages):
         problem('magento_cli.none', 'no Magento CLI: deploy and debug cannot work',
                 'bin/magento and a working PHP are both needed. If vendor/ is empty, run composer install')
     return magento
+
+
+def stack_lines(ctx, profile, start):
+    """What a recognised stack means for the files: which of them the container shares with the host."""
+    service, root = profile.get('php_service'), ctx['magento_root']
+    ok(f"stack: {ctx['stack']}. {root} is {profile.get('container_root')} in the service {service}")
+    synced = profile.get('synced_paths')
+    if synced == ['.']:
+        ok('shared with the container: the whole Magento root')
+    elif synced is not None:
+        copy = [f'{profile[key]} <path>' for key in ('sync_to', 'sync_from') if profile.get(key)]
+        add('ok', f"shared with the container: {', '.join(synced) or 'nothing'}. Every other file of {root} counts as the "
+            'container has it: the host has no copy, or an old one', fix=f"copy to and from it with {' and '.join(copy)}" if copy else None)
+    elif ctx['runner_kind'] is not None:
+        note(f'the mounts of the service {service} were not read: it is not running, or docker does not answer', start)
+    # A fresh install can leave app/code owned by root: then neither the host nor the container user can add a module.
+    modules = os.path.join(root, 'app', 'code')
+    if os.path.isdir(modules) and not os.access(modules, os.W_OK):
+        fixowns = os.path.join('bin', 'fixowns')
+        problem('stack.readonly', f'{modules} is not writable for you, so no skill can create or change a module',
+                f'run {fixowns} app/code' if os.access(fixowns, os.X_OK) and ctx['runner_kind'] is not None
+                else f'make {modules} writable for your user')
+    # A user that the image does not have stops every command. Asked in the container itself, without -u.
+    argv = (ctx['runner'] or '').split()
+    if ctx['runner_kind'] == 'docker-compose' and '-u' in argv[:-1]:
+        at = argv.index('-u')
+        code, out, err = run(argv[:at] + argv[at + 2:] + ['id', '-u', argv[at + 1]], LIMIT)
+        if code == 1 and re.search(r'no such user|unknown user', out + err, re.I):
+            problem('runner.user', f'the user "{clean(argv[at + 1], 40)}" of "Docker user:" in CLAUDE.md does not exist in '
+                    f'the service {service}, so no command starts there',
+                    'remove the line "Docker user:" from CLAUDE.md: this stack needs none')
 
 
 def composer_lock(root):
@@ -175,26 +213,39 @@ def tools(ctx):
     place['on the host'] = [f'python3 {sys.version.split()[0]}']
     if shutil.which('php'):
         place['on the host'].append('php')
-    else:
-        problem('tool.php', 'php is not on the host. The plugin reads composer.json and the themes with it, so Magento '
-                'version, edition and theme stay unknown' + (', although the container has PHP' if 'php' in inside else ''),
-                'install the PHP command line on the host, any version from 8.1')
+    elif in_runner:
+        # composer.json and the themes are read without PHP, and app/etc/config.php by the PHP of the container.
+        ok('php is not on the host, and is not needed there: the PHP of the container is used')
+    elif not ctx.get('stack'):
+        problem('tool.php', 'php is not on the host, and no container runs it. Without PHP no check, no test and no '
+                'Magento command runs', 'install the PHP command line on the host, any version from 8.1, or start '
+                'the containers of the project')
 
     lock, missing = composer_lock(root), []
     composer = ctx['composer'] or 'composer'
-    have_vendor = any(os.path.isdir(os.path.join(r, 'vendor')) for r in {root, '.'}) or any(map(found.get, VENDOR_TOOLS))
-    if not have_vendor:
+    profile = ctx.get('stack_profile') or {}
+    synced = profile.get('synced_paths')
+    # With a stack, vendor/ on the host counts only when the container shares it: else it is an old copy, or
+    # absent, and the container was asked.
+    host_vendor = not ctx.get('stack') or ctx['runner_kind'] == 'bare' or (isinstance(synced, list) and bool({'.', 'vendor'} & set(synced)))
+    have_vendor = any(map(found.get, VENDOR_TOOLS)) or (
+        host_vendor and any(os.path.isdir(os.path.join(r, 'vendor')) for r in {root, '.'}))
+    if ctx.get('stack') and ctx['runner_kind'] is None and not host_vendor:
+        have_vendor = False
+        missing.append((False, '', 'vendor/ of this stack is only in the container, which is not running: the tools of '
+                        'the project were not looked for', profile.get('start')))
+    elif not have_vendor:
         missing.append((True, 'vendor.none', f'the project has no vendor/, so these are missing: {", ".join(VENDOR_TOOLS)}. '
                         'Effect: no coding standard check, no type check, no tests', f'{composer} install, without --no-dev'))
     for name, (package, require, lost, important) in VENDOR_TOOLS.items():
         path = os.path.normpath(os.path.join(root, 'vendor/bin', name))
         if found.get(name):
-            where = 'in vendor/bin of the project' if os.path.exists(path) else 'in vendor/bin, only in the container'
+            where = 'in vendor/bin of the project' if host_vendor and os.path.exists(path) else 'in vendor/bin, only in the container'
             place.setdefault(where, []).append(name)
             continue
         if not have_vendor:
             continue
-        if os.path.exists(path):
+        if host_vendor and os.path.exists(path):
             why, fix = f'{path} exists but is not executable', f'chmod +x {path}'
         elif lock is not None and package in lock:
             why, fix = 'it is in composer.lock but not installed', f'{composer} install, without --no-dev'
@@ -219,7 +270,8 @@ def tools(ctx):
                         'Effect: admin and storefront tests use curl only', 'npm install playwright'))
     source = ctx['resolution_source'].get('tools.magerun2') or ''
     if found.get('magerun2'):
-        text = {'runner: PATH': 'in the container', 'runner: vendor/bin': 'in vendor/bin of the project',
+        text = {'runner: PATH': 'in the container', 'runner: bin': 'in bin/ of the container',
+                'runner: vendor/bin': 'in vendor/bin of the project',
                 'host: vendor/bin': 'in vendor/bin of the project'}.get(source, 'on the host')
         place.setdefault(text, []).append('magerun2')
         if text == 'on the host' and in_runner:
@@ -246,13 +298,16 @@ def cache(ctx):
     raw = os.environ.get('M2_CACHE_TTL') or '86400'
     ttl = int(raw) if raw.isdigit() else 86400
     names = {'lock': 'composer.lock', 'json': 'composer.json', 'claude': 'CLAUDE.md', 'm2': M2_JSON,
-             'env': 'M2_MAGENTO_ROOT or M2_PHP_CONTAINER', 'doc': 'the plugin version'}
+             'env': 'M2_MAGENTO_ROOT or M2_PHP_CONTAINER', 'stack': 'the Compose files or the PHP container of the stack',
+             'doc': 'the plugin version'}
 
     def parts(doc):
         return dict(p.partition(':')[::2] for p in str(doc.get('cacheKey') or '').split(';'))
 
     before, now = parts(old), parts(ctx)
-    changed = [text for key, text in names.items() if before.get(key) != now.get(key)]
+    # A cache of an older plugin version has no part for the stack: that is the plugin version alone.
+    changed = [text for key, text in names.items() if before.get(key) != now.get(key)
+               and not (key == 'stack' and key not in before)]
     text = f'{age(seconds_old)} old'
     if changed:
         note(f'{text}. Changed since: {", ".join(changed)}. The next skill resolves the context again')

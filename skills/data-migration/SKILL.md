@@ -1,6 +1,6 @@
 ---
 name: data-migration
-version: 1.4.0
+version: 1.4.1
 description: >-
   Generate idempotent Magento 2 data patches, CSV/JSON importers and data transformations. Use to
   seed reference data, migrate from Magento 1, import bulk data from external systems, or
@@ -100,6 +100,7 @@ Read `references/importer-patterns.md` first.
 - `php -l` on each file.
 - Run the Phase 2A test with `{ctx.runner} vendor/bin/phpunit` and confirm it now **passes**
   (it failed before 2B). Run the affected module's suite to confirm nothing else broke.
+  Config, path form and what a container needs: `test-generate/references/running-tests.md`.
 - The generated import command has its own optional `--dry-run`, which outputs what would be
   imported without writing.
 - Stamp the license header on new PHP files:

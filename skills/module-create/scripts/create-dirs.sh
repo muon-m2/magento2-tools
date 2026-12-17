@@ -18,9 +18,9 @@
 #
 # Environment (optional):
 #   VERBOSE=1   Per-surface lines + directory tree + notes (see --verbose).
-#   MODULE_DIR  Module directory root. Defaults to `src/app/code` when src/ exists,
-#               otherwise `app/code`. The value from context's `module_dir`
-#               field should be exported by callers.
+#   MODULE_DIR  Module directory root on the host. Defaults to the context's `module_dir`
+#               ($CONTEXT_FILE, default .claude/.cache/context.json), else `src/app/code` when
+#               that exists, otherwise `app/code`.
 #
 # Example:
 #   create-dirs.sh Acme OrderExport persistence service_contracts admin_ui
@@ -42,7 +42,9 @@ fi
 VENDOR="$1"
 MODULE_NAME="$2"
 
-# Determine module root. Honour MODULE_DIR if supplied; otherwise auto-detect.
+# Determine module root. Honour MODULE_DIR if supplied, then the context's module_dir; otherwise auto-detect.
+MODULE_DIR="${MODULE_DIR:-}"
+m2_context_default MODULE_DIR
 if [[ -z "${MODULE_DIR:-}" ]]; then
     if [[ -d "src/app/code" ]]; then
         MODULE_DIR="src/app/code"

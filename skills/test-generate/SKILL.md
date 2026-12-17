@@ -1,6 +1,6 @@
 ---
 name: test-generate
-version: 1.3.1
+version: 1.3.2
 description: >-
   Generate tests for an existing Magento 2 module: unit, integration, REST/GraphQL API, JavaScript
   (Jasmine), MFTF. Use when tests are missing or coverage is below a target. Asks before it
@@ -104,8 +104,10 @@ test, and only for the types in the approved plan.
 - `php -l` on every PHP test file.
 - `node --check` on every JS test file.
 - `xmllint --noout` on every MFTF XML file.
+- Read `references/running-tests.md` before the first run: paths behind the runner, the config of each suite, what
+  to do in a container that shares only part of the project.
 - Run unit tests via `{ctx.runner} vendor/bin/phpunit {paths}`. Fix failures.
-- Run integration tests if Magento install available.
+- Run integration and API tests when their config is there. If not, say so: never call a test passed that did not run.
 - Stamp the license header on new PHP files:
   `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
   A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
@@ -163,6 +165,7 @@ A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
 - `references/js-test-patterns.md` — Jasmine + RequireJS + KO patterns.
 - `references/mftf-patterns.md` — MFTF section/page/test structure.
 - `references/coverage-rules.md` — 80% target, exceptions, exemptions.
+- `references/running-tests.md` — Phase 4: test paths behind the runner, suite configs, coverage command.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates

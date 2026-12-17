@@ -13,11 +13,17 @@
 #      directly; VULNERABLE verdicts become findings. Absence is recorded on stderr.
 #
 # Inputs:
-#   $1                Path to composer.lock (default: composer.lock or src/composer.lock)
-#   RUNNER            Runner prefix for vendor/bin/patch-status, e.g.
-#                     "docker compose exec -T -u magento php" (default: "" — host).
+#   $1                Path to composer.lock (default: {magento_root of the context}/composer.lock,
+#                     else composer.lock or src/composer.lock)
+#   RUNNER, RUNNER_KIND  Runner prefix for vendor/bin/patch-status, {ctx.runner} and
+#                     {ctx.runner_kind} (default: from CONTEXT_FILE; "" is PHP of the host).
 #                     The tool is PHP and shells out to patch(1), so on a Dockerised
-#                     stack it usually only works through the runner.
+#                     stack it usually only works through the runner. A container runner is
+#                     run from the current directory, which must be the project root, and is
+#                     asked whether the tool exists: vendor/ may live only in the container.
+#                     It also runs `composer audit` when the host has no composer, or when
+#                     the context says that vendor/ is not shared with the host.
+#   CONTEXT_FILE      default: .claude/.cache/context.json
 #   SCOPE, TARGET_PATH  At module/vendor scope (SCOPE unset counts as module) with a
 #                     TARGET_PATH/composer.json, advisories for packages outside the target's
 #                     dependency closure (resolved from composer.lock) drop to info as
@@ -37,7 +43,28 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
-COMPOSER_LOCK="${1:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}"
+m2_context_default RUNNER
+m2_context_default RUNNER_KIND
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+if [ -n "${1:-}" ]; then
+    COMPOSER_LOCK="$1"
+elif [ -n "$CTX_ROOT" ]; then
+    COMPOSER_LOCK="${CTX_ROOT%/}/composer.lock"; COMPOSER_LOCK="${COMPOSER_LOCK#./}"
+else
+    COMPOSER_LOCK="$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)"
+fi
+MAGENTO_ROOT="$(dirname "$COMPOSER_LOCK")"
+
+# A container runner works in the Magento root and is started from the project root: no `cd` before
+# it (a stack's runner, such as bin/clinotty, is a relative path), and paths without the root prefix.
+RUNNER_ARGV=()
+IN_CONTAINER=0
+if [ -n "$RUNNER" ] && [ "${RUNNER_KIND:-}" != "bare" ] && [ "${RUNNER_KIND:-}" != "null" ]; then
+    IN_CONTAINER=1
+    # shellcheck disable=SC2206  # RUNNER is a command prefix that word-splits into argv
+    RUNNER_ARGV=($RUNNER)
+fi
 
 command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: dependency advisories were NOT checked"
 
@@ -46,15 +73,22 @@ command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 not found: depende
 # Capture stdout regardless of exit code (the JSON is authoritative) and let the Python
 # pass surface any parse failure on stderr.
 AUDIT_OUTPUT=""
+AUDIT_VIA=""
 if [ ! -f "$COMPOSER_LOCK" ]; then
     m2_skip "no composer.lock at ${COMPOSER_LOCK} — dependency advisories were NOT checked"
+elif [ "$IN_CONTAINER" = 1 ] && { ! m2_stack_shared vendor || ! command -v composer >/dev/null 2>&1; }; then
+    # `composer audit` reads the installed packages. Where vendor/ is not shared, the host has none
+    # or an old copy, so the container answers.
+    AUDIT_VIA="${RUNNER} composer"
+    AUDIT_OUTPUT="$("${RUNNER_ARGV[@]}" composer audit --format=json </dev/null 2>/dev/null)" || true
 elif ! command -v composer >/dev/null 2>&1; then
     m2_skip "composer not on PATH — dependency advisories were NOT checked"
 else
-    AUDIT_OUTPUT="$(composer audit --working-dir="$(dirname "$COMPOSER_LOCK")" --format=json 2>/dev/null)" || true
-    if [ -z "$AUDIT_OUTPUT" ]; then
-        m2_warn "composer audit produced no output (composer error, missing deps, or no network) — dependency advisories were NOT checked"
-    fi
+    AUDIT_VIA="composer"
+    AUDIT_OUTPUT="$(composer audit --working-dir="$MAGENTO_ROOT" --format=json 2>/dev/null)" || true
+fi
+if [ -n "$AUDIT_VIA" ] && [ -z "$AUDIT_OUTPUT" ]; then
+    m2_warn "${AUDIT_VIA} audit produced no output (composer error, missing deps, or no network) — dependency advisories were NOT checked"
 fi
 
 # --- vendor/bin/patch-status --------------------------------------------------
@@ -65,22 +99,31 @@ fi
 # it prints an error and still exits 0) — validity is decided by parsing the JSON.
 PATCH_STATUS_FILE=""
 PATCH_STATUS="${PATCH_STATUS:-${CVE_PATCH_STATUS:-1}}"
-RUNNER="${RUNNER:-}"
-MAGENTO_ROOT="$(dirname "$COMPOSER_LOCK")"
-[ -z "$MAGENTO_ROOT" ] && MAGENTO_ROOT="."
 
-if [ "$PATCH_STATUS" != "0" ] && [ -x "${MAGENTO_ROOT}/vendor/bin/patch-status" ]; then
+# 0 the tool is there, 1 it is not, 2 the runner did not answer.
+patch_status_present() {
+    if [ "$IN_CONTAINER" = 0 ]; then
+        [ -x "${MAGENTO_ROOT}/vendor/bin/patch-status" ]; return
+    fi
+    # The answer is read from the output: a runner that fails also exits with 1, as `test` does.
+    case "$("${RUNNER_ARGV[@]}" sh -c 'if test -x vendor/bin/patch-status; then echo M2-YES; else echo M2-NO; fi' </dev/null 2>/dev/null)" in
+        *M2-YES*) return 0 ;;
+        *M2-NO*)  return 1 ;;
+    esac
+    return 2
+}
+
+ps_present=1
+if [ "$PATCH_STATUS" != "0" ]; then patch_status_present; ps_present=$?; fi
+
+if [ "$PATCH_STATUS" != "0" ] && [ "$ps_present" = 0 ]; then
     _ps_raw="$(mktemp)"
     trap 'rm -f "$_ps_raw"' EXIT
-    # RUNNER is a command PREFIX that word-splits into argv, so it is collected into an
-    # array rather than left unquoted at the point of use.
-    _ps_cmd=()
-    if [ -n "$RUNNER" ]; then
-        # shellcheck disable=SC2206
-        _ps_cmd=($RUNNER)
+    if [ "$IN_CONTAINER" = 1 ]; then
+        timeout 120 "${RUNNER_ARGV[@]}" vendor/bin/patch-status --format json </dev/null > "$_ps_raw" 2>/dev/null || true
+    else
+        (cd "$MAGENTO_ROOT" && timeout 120 vendor/bin/patch-status --format json) > "$_ps_raw" 2>/dev/null || true
     fi
-    _ps_cmd+=(vendor/bin/patch-status --format json)
-    (cd "$MAGENTO_ROOT" && timeout 120 "${_ps_cmd[@]}") > "$_ps_raw" 2>/dev/null || true
     if python3 -I -c "
 import json, sys
 try:
@@ -94,6 +137,8 @@ sys.exit(0 if isinstance(d.get('vulnerability_status'), dict) else 1)
         rm -f "$_ps_raw"
         m2_warn "vendor/bin/patch-status present but produced no usable JSON — it failed to run, or emitted something unparseable. Most often patch(1) is missing or it needs the app container (pass RUNNER=...); a PHP error, a missing timeout(1), or permissions look the same. Adobe patch-state verdicts unavailable this run."
     fi
+elif [ "$PATCH_STATUS" != "0" ] && [ "$ps_present" = 2 ]; then
+    m2_warn "the runner '${RUNNER}' did not answer, so it is not known whether vendor/bin/patch-status is installed — Adobe patch-state verdicts were NOT checked. Run from the project root with the stack up."
 elif [ "$PATCH_STATUS" != "0" ]; then
     m2_skip "vendor/bin/patch-status not installed — Adobe patch-state verdicts (is APSB-XX applied?) unavailable; composer-level advisories above still apply"
 fi

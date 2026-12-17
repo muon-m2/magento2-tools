@@ -7,7 +7,8 @@
 #   TARGET_MODULE       e.g. "Acme_OrderS3Export" or "site"
 #   TARGET_PATH         e.g. "src/app/code/Acme/OrderS3Export" or "."
 #   SCOPE               "module" | "site"  (default: module)
-#   SCAN_ROOT           default: src/app/code. Site scope also scans the app/design next to it.
+#   SCAN_ROOT           default: {magento_root of the context}/app/code, else app/code or src/app/code.
+#                       Site scope also scans the app/design next to it.
 #   INCLUDE_RUNTIME     "1" to include runtime-checks.sh output (default: off)
 #   FPC_URLS            public pages for fpc-probe.sh, comma-separated. Needs INCLUDE_RUNTIME=1
 #   FPC_INSECURE        "1": fpc-probe.sh accepts a certificate that is not trusted
@@ -29,6 +30,13 @@ source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
 m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
+# The context knows the Magento root. The guess is for a run without one.
+CTX_ROOT=""
+m2_context_default CTX_ROOT magento_root
+if [ -n "$CTX_ROOT" ]; then
+    CTX_ROOT="${CTX_ROOT%/}/"; CTX_ROOT="${CTX_ROOT#./}"
+    SCAN_ROOT="${SCAN_ROOT:-${CTX_ROOT}app/code}"
+fi
 SCAN_ROOT="${SCAN_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 INCLUDE_RUNTIME="${INCLUDE_RUNTIME:-0}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"

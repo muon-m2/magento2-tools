@@ -112,8 +112,9 @@ rm -f var/.maintenance.flag          # disable
 
 ## Snapshot Restore
 
-Run these in the directory `snapshot.sh` ran in (the Magento root): the paths in the archive are
-relative to it.
+Run these in the Magento root on the host (`{ctx.magento_root}`): the paths in the archive are
+relative to it. `generated/` and `var/` are restored on the host, so they must be shared with the PHP
+container; `snapshot.sh` writes no snapshot when the stack profile says they are not.
 
 ```
 ts=$(date +%s)
@@ -131,12 +132,26 @@ tar -xzf {snapshot.tar.gz}
   before the `tar` command as well, so that no file of the failed update stays. An archive that a
   version before 3.0 wrote lacks every path below `vendor/` that starts with `Test`, production
   classes included. With one of those, leave `vendor/` in place and run `composer install` instead.
+- Where `vendor/` is not shared with the host (`{ctx.stack_profile.synced_paths}`), `snapshot.sh` wrote
+  it from the container into a second archive, `…-snapshot-vendor.tar.gz`. Restore it there, from the
+  project root: `{ctx.runner} mv vendor "vendor.failed.$ts"`, then
+  `{ctx.runner} tar -xzf - < {snapshot-vendor.tar.gz}`.
 
 The database, from the dump `--include-db` wrote (`snapshot.sh` prints this command filled in):
 
 ```
 gunzip < deploy-{env}-{timestamp}-db.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
 ```
+
+Behind a container runner the dump was taken in the container, and it goes back the same way, from the
+project root. The DB host name only resolves there, and the host needs no MySQL client:
+
+```
+gunzip < deploy-{env}-{timestamp}-db.sql.gz | {ctx.runner} env MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
+```
+
+Host, user and database name are in `app/etc/env.php`. A runner without `-T` or `-i` does not pass
+stdin on: use the `-T` form (`docker compose exec -T <php service> …`).
 
 Tables that the failed upgrade created are not in the dump and stay. Verify with the smoke tests.
 

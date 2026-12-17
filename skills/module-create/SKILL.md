@@ -1,6 +1,6 @@
 ---
 name: module-create
-version: 1.12.0
+version: 1.12.1
 description: >-
   Create a new Magento 2 module, extension or package under the project's vendor namespace, empty
   or with tables, repository, admin grid, API. Use to create, scaffold or build a module. One surface
@@ -104,12 +104,11 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 - **Stamp copyright headers (required, run first):**
   `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {module_path} {Vendor}`. It stamps every new
   `.php` file that lacks the header. If the script is unavailable, add the block by hand (`context/references/module-hygiene.md`).
-- Run `php -l` on every generated PHP file. Fix syntax errors before proceeding.
 - Run `xmllint --noout` on every generated XML file. Fix well-formedness errors before proceeding.
-- Run `composer validate --no-check-publish` on the generated `composer.json`.
-- **Run the creation gate:** `${CLAUDE_SKILL_DIR}/scripts/verify-created.sh {module_path}`. It prints every
-  ⚠/✗ and a tally for the required files, the composer metadata and the copyright headers. Any ✗ is blocking: fix it and
-  run the script again before Step 6.
+- **Run the creation gate** from the project root: `${CLAUDE_SKILL_DIR}/scripts/verify-created.sh {module_path}`. It
+  prints every ⚠/✗ and a tally for the required files, the composer metadata and the copyright headers, and runs `php -l`,
+  `composer validate`, phpcs and phpstan behind `{ctx.runner}`. Any ✗ is blocking: fix it and run the script again
+  before Step 6.
 - Run available quality tools opportunistically (phpcs, phpstan) from `{ctx.tools}`. Unavailable tools are
   reported, not treated as failures.
 - Do NOT run `bin/magento setup:di:compile`, `setup:upgrade`, or
