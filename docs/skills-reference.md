@@ -52,8 +52,9 @@ rarely invoked directly.
   **test-first (TDD) discipline** (`references/tdd-discipline.md` — the red → green →
   refactor loop and the behaviour/boilerplate line, consumed by `fix`,
   `feature`, `data-migration`, and `eav-attribute`).
-- **Scripts:** `scripts/resolve-context.sh` (emit JSON without an LLM pass),
-  `scripts/probe-tools.sh`.
+- **Scripts:** `scripts/context-summary.sh` (resolve and print the values), `scripts/resolve-context.sh`
+  (the whole JSON, for scripts), `scripts/wiring-query.sh` (who touches a class, event, table, route, layout
+  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/probe-tools.sh`.
 
 ---
 

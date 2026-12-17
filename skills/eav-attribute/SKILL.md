@@ -170,8 +170,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Templates
 
-Every file in `templates/` is named in Phase 3. `module-create/templates/` holds simpler copies of the patch templates,
-without the idempotency check: never use those here.
+Every file in `templates/` is named in Phase 3. `module-create` uses these same files for a new module.
 
 ## Acceptance Criteria
 

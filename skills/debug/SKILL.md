@@ -28,7 +28,7 @@ and easy to misread.
 
 ### Phase 0 — Context Resolution
 
-Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). The scripts read `magento_cli`, `runner` and `module_dir` from its cache, and
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). The scripts read `magento_cli`, `runner`, `magento_root` and `module_dir` from its cache, and
 `--save` uses `{ctx.docs_root}`.
 
 ### Phase 1 — Run the mode
@@ -62,14 +62,25 @@ when the symptom is not in the default logs.
 /debug trace --class='Magento\Catalog\Api\ProductRepositoryInterface'
 ```
 
-For an event: lists all observers across enabled modules, sorted by area then module.
-For a method: lists all plugins (before / around / after) with `sortOrder` and `disabled`.
-For a class: shows DI `<preference>` resolution.
+For an event: all observers, with area and module. For a method: all plugins on its class. For a class: which
+`<preference>` is used.
 
-Output: Mermaid sequence diagram of the actual call chain.
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh --event=<event>
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh --class='<class or class::method>'
+```
 
-`bash ${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh --event=<event>|--method=<class::method>|--class=<class>`
-prints the entries. Read `references/event-catalog.md` when the event name is not known.
+Each line has area, module and `file:line`: plugins by `sortOrder`, the rest in load order. A `=>` line gives the result where several modules declare the
+same name: the class that runs, its `sortOrder`, or "disabled". Long sections are cut at 12 lines: add `--limit=0`.
+
+- **A method:** the index knows the plugin class, not its methods. Look in each plugin class for
+  `before{Method}`, `around{Method}` and `after{Method}`, and report those that are there.
+- **Parents and interfaces:** a class also inherits their plugins. Query those names too, and name each one you asked.
+- **Exit code 1 with an `INCOMPLETE` line:** the files it names could not be read. Check them with grep and say so.
+- **Exit code 2:** no Magento root was found. Nothing was searched, which is not "no plugins".
+
+Output: Mermaid sequence diagram of the actual call chain. Read `references/event-catalog.md` when the event name is not
+known.
 
 ### `di`
 
@@ -77,16 +88,15 @@ prints the entries. Read `references/event-catalog.md` when the event name is no
 /debug di --for='Magento\Catalog\Api\ProductRepositoryInterface'
 ```
 
-Shows DI graph for a type:
-
-- All `<preference>` for the interface
-- All plugins on the resolved type
-- All argument bindings from `<type>` entries
-
+Shows the DI graph of a type: preferences, plugins on the resolved type, constructor arguments, virtual types.
 Useful when wondering "why is Magento using this implementation?"
 
-`bash ${CLAUDE_SKILL_DIR}/scripts/di-walk.sh <class>` prints the graph. Read
-`references/di-graph-walk.md` when the result does not explain the class that is used.
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh --class='<class>'
+```
+
+For an interface, ask again with the class that is marked `used`: the plugins on it are part of the answer. Gaps and exit
+codes: as in `trace`. Read `references/di-graph-walk.md` when the result does not explain the class that is used.
 
 ### `slow-queries`
 
@@ -175,14 +185,14 @@ Common flags:
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/log-triage.sh` — group log entries by signature.
-- `${CLAUDE_SKILL_DIR}/scripts/di-walk.sh` — di.xml graph walker.
-- `${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh` — plugin discovery for a target.
 - `${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh` — MySQL slow-log parser.
 - `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — system snapshot for the `snapshot` mode.
+- `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh` — answers `trace` and `di` from the wiring index.
 
 ## Acceptance Criteria
 
-- Each mode runs without writing to source code.
+- Each mode runs without writing to source code. `trace` and `di` write only `.claude/.cache/wiring.json`.
+- Files that could not be read are named in the answer.
 - Failure to read a log file degrades gracefully (reports "log not readable" rather than
   crashing).
 - `trace` mode produces output matching `bin/magento dev:di:info` where the CLI is

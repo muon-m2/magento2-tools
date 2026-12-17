@@ -142,6 +142,7 @@ One module per run:
 - `references/eqp-checklist.md` — Phase 2: the full EQP checklist (cross-references
   `security/references/eqp-rules.md` for static code rules).
 - `references/readiness-scoring.md` — Phase 3: severities, the EQP tier tag, score formula, verdict.
+- `context/references/finding-shape.md` — only when you write findings of your own (agent pass).
 - `references/packaging.md` — only for a packaging finding: package structure, exclusions, validation.
 
 ## Scripts

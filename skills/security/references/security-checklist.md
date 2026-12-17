@@ -1,7 +1,7 @@
 # Security Audit Checklist
 
 The full pattern catalogue for Phase 4 (Magento static pattern pass). Each item maps to
-a finding category from `context/references/findings-schema.md`.
+a finding category from `context/references/finding-shape.md`.
 
 ## CSRF (category: `csrf`)
 

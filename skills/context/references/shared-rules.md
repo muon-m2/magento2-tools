@@ -40,7 +40,8 @@ is done: they may be deprecated, unfinished or third-party. You may read only:
   satisfy: an `Api/` interface, an event name, a method signature;
 - the directory names directly under `app/code`, to find the vendor prefix.
 
-The report names the sources and each override used. Doubtful case: `source-of-truth.md`.
+The report names the sources and each override used. Unclear whether you may read a module or fetch a page:
+`source-of-truth.md`.
 
 ### Coding style
 

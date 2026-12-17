@@ -39,7 +39,7 @@ and OpenAPI/`.http`/Postman for machines when the module declares REST routes.
   a "Screenshots to capture" appendix that lists navigation paths and suggested
   `docs/screenshots/<name>.png` filenames so a human can supply the images later.
 - **Mermaid from facts only.** Every Mermaid diagram is generated strictly from extracted
-  facts (surfaces, dependencies, routes). No edges, nodes, or labels may be invented.
+  facts (surfaces, dependencies, routes). No edges, nodes, or labels may be invented. Recipes: `references/doc-diagrams.md`.
 - **Derived error models.** Error envelopes and HTTP status mappings are derived from
   Magento conventions (REST: `{"message":"…","parameters":{}}` envelope + standard HTTP
   codes; GraphQL: `errors[].message` + `extensions.category`). They are never invented.
@@ -73,8 +73,8 @@ TARGET_PATH=<module path> bash ${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh
 ```
 
 It changes nothing and prints the path of a surface JSON: which surfaces exist, their entries and source files. The file
-is temporary; remove it when the run is done. Read `references/surface-extraction.md` only to check
-an entry that looks wrong or missing.
+is temporary; remove it when the run is done. `references/surface-extraction.md` has the command that counts the entries,
+and names the one recipe file to read for an entry that looks wrong or missing.
 
 From the surface JSON, present the **doc plan** to the user:
 
@@ -100,8 +100,8 @@ changed. No file is written, and the surface JSON is removed.
 ### Phase 3 — Render
 
 **Read `references/phase3-render.md` before starting this phase.** Fill the chosen templates with extracted facts; every
-technical-reference table row carries its source file path. Section order, example rules and Mermaid recipes:
-`references/doc-structure.md`. A `SearchCriteriaInterface` parameter: `references/search-criteria-params.md`. CHANGELOG:
+technical-reference table row carries its source file path. `references/doc-structure.md` names the file with the section
+order and example rules of each document: read only those of this run. A `SearchCriteriaInterface` parameter: `references/search-criteria-params.md`. CHANGELOG:
 `context/references/changelog-format.md`.
 
 API description artifacts (OpenAPI / HTTP client / Postman) are **never composed by hand**:
@@ -206,7 +206,12 @@ Run report (project root, NOT inside the module):
 Phase 1 `references/phase1-scope.md`; Phase 3 `references/phase3-render.md`, `references/doc-structure.md`; Phase 4
 `references/phase4-verify.md`; Phase 5 `references/phase5-report.md`. Only when the case comes up:
 
-- `references/surface-extraction.md` — Phase 2, how each surface is found.
+- `references/surface-extraction.md` — Phase 2. It leads to `surface-php.md`, `surface-xml.md`, `surface-rest.md`,
+  `surface-graphql.md` and `surface-user.md`, for a surface that looks wrong.
+- `references/doc-readme.md`, `doc-technical-reference.md`, `doc-developer-guide.md`, `doc-user-guide.md`,
+  `doc-api-reference.md`, `doc-graphql-reference.md` — Phase 3, only for a document of this run, with `doc-examples.md`
+  and `doc-diagrams.md` where `doc-structure.md` says so.
+- `references/doc-api-artifacts.md` — Phase 3, an API artifact that was blocked or looks wrong.
 - `references/search-criteria-params.md` — Phase 3, a `SearchCriteriaInterface` route parameter.
 - `context/references/placeholder-schema.md` — a template token with an unclear meaning.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.

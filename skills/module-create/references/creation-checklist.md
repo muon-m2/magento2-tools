@@ -169,7 +169,9 @@ and all `Api/` and `Service/` classes. See `references/phpdoc-rules.md` for the 
 
 ## Category 8 — ACL & REST/GraphQL
 
-- [ ] `etc/acl.xml` present when `admin_ui` or `admin_config` surface declared
+- [ ] `etc/acl.xml` present when `admin_ui` or `admin_config` surface declared, or `rest_api` with a route that is not
+  `self` or `anonymous`
+- [ ] Every `{Vendor}_{ModuleName}::…` in `webapi.xml` is a resource in `etc/acl.xml`
 - [ ] Root ACL resource ID: `{Vendor}_{ModuleName}::main`
 - [ ] Config ACL resource ID: `{Vendor}_{ModuleName}::config` (child of `::main`)
 - [ ] Every admin controller declares `public const ADMIN_RESOURCE = '{Vendor}_{ModuleName}::main';`

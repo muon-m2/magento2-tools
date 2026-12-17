@@ -33,6 +33,15 @@ for a in reviewer explorer; do
     [ -f "agents/$a.md" ] || { echo "FAIL: agents/$a.md missing"; FAIL=1; }
 done
 
+# A subagent that works on an existing module starts from the task brief. The command stands in the canon;
+# the skills that brief a subagent only point there. `explorer` runs the script itself.
+grep -qF -- 'scripts/task-brief.sh" <Vendor_Module>' "$CANON" || { echo "FAIL: canon does not show the task-brief.sh command"; FAIL=1; }
+for md in skills/fix/SKILL.md skills/feature/SKILL.md skills/audit/references/parallel-dispatch.md; do
+    tr '\n' ' ' < "$md" | grep -qE 'task brief[^.]{0,200}execution-modes\.md|execution-modes\.md[^.]{0,200}task brief' \
+        || { echo "FAIL: $md does not point to the task brief in execution-modes.md"; FAIL=1; }
+    grep -q 'task-brief\.sh' "$md" && { echo "FAIL: $md repeats the task-brief.sh command, point to the canon"; FAIL=1; }
+done
+
 # Every consumer cites the canon and names its default.
 declare -A DEFAULT=(
     [audit]=agents [review]=auto [security]=auto [perf-audit]=auto

@@ -29,6 +29,21 @@ for rule in ('Run scripts, do not read them', '`--help` shows the inputs', '{out
     if rule not in shared:
         bad(f'{SHARED} lost the rule {rule!r}')
 
+# source-of-truth.md adds the doubtful cases to the "Source of truth" section. It repeats no rule of it:
+# no run of eight words is in both files, and each names the other.
+SOT = 'skills/context/references/source-of-truth.md'
+def runs(text, n=8):
+    words = re.findall(r'[a-z0-9_]+', text.lower())
+    return {' '.join(words[i:i + n]) for i in range(len(words) - n + 1)}
+sot = open(SOT, encoding='utf-8').read()
+for twice in sorted(runs(sot) & runs(shared))[:5]:
+    bad(f'{SOT} repeats {SHARED}: "{twice}"')
+for order in ('stop at the first that answers', '.claude/m2/rules.md', 'Skill templates'):
+    if order in sot:
+        bad(f'{SOT} states the order of the sources again ({order!r}); it is in {SHARED}')
+if 'shared-rules.md' not in sot or 'source-of-truth.md' not in shared:
+    bad('shared-rules.md and source-of-truth.md must point to each other')
+
 # A block (bullet or paragraph) of 180+ characters may appear in at most three skills. The pointers to
 # the shared file are the exception: each is the one line that keeps a gate or safety rule in view.
 POINTERS = ('**Source of truth.**', '**Dry run.**', '**Shared rules.**', 'Stamp the license header')

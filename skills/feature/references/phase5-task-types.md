@@ -13,7 +13,7 @@ an edge case of a Core Rule.
 
 ## Environment context (resolve once, before Phase 5 tool steps)
 
-**Invoke the `context` skill** — it is the single source of truth for `{ctx.vendor}`,
+**Use the context summary already in this conversation, else invoke `context`** — the single source of truth for `{ctx.vendor}`,
 `{ctx.runner}`, `{ctx.magento_cli}`, `{ctx.composer}`, `{ctx.tools.*}`, edition, versions, and
 the active theme. Do **not** hand-roll a runner/tool probe here (that duplicated the hub and
 drifted from it — FI-3). The same applies to the Phase 1 vendor lookup: prefer `{ctx.vendor}`,

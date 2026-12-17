@@ -58,12 +58,13 @@ The skills that dispatch `reviewer`. The categories of the script-only producers
 
 `architecture` | `security` | `performance` | `persistence` | `di` | `controllers` |
 `api` | `frontend` | `admin` | `cron` | `queue` | `testing` | `style` | `phpdoc` |
-`i18n` | `csp` | `dry-solid` | `wcag` | `pci` | `gdpr`
+`i18n` | `csp` | `dry-solid` | `wcag` | `pci` | `gdpr` | `preference-collision`
 
 ### security
 
 `cve` | `secret` | `eqp` | `dep-audit` | `csrf` | `auth` | `session` | `cookie` |
-`acl` | `preference-collision` | `cron-ownership` | `graphql-auth`
+`acl` | `preference-collision` | `cron-ownership` | `graphql-auth` | `encryption` |
+`filesystem` | `input-validation` | `logging`
 
 ### perf-audit
 

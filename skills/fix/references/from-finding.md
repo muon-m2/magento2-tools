@@ -140,7 +140,7 @@ Closes-Finding: {fingerprint}
 
 ## Related
 
-- `context/references/findings-schema.md` — the finding object this flag consumes.
+- `context/references/finding-shape.md` — the finding object this flag consumes.
 - `context/references/fix-routing.md` — which findings route here at all.
 - `triage` — turns a whole report into an ordered plan of such invocations.
 - `remediate` — executes that plan and owns the batch approval gate.

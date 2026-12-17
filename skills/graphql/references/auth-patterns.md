@@ -44,6 +44,34 @@ if ($context->getExtensionAttributes()->getIsCustomer() === false) {
 Equivalent: `getUserType() !== UserContextInterface::USER_TYPE_CUSTOMER`. Use for any
 mutation modifying customer-owned data.
 
+#### Ownership
+
+"Is a customer" is not enough when the id comes from the request: every customer could change every record by counting
+up the id. Load the record, compare its owner with the user of the token, and only then read or change it:
+
+```php
+if ($context->getExtensionAttributes()->getIsCustomer() === false) {
+    throw new GraphQlAuthorizationException(__('Current customer does not have access'));
+}
+
+$entityId = (int) ($args['input']['id'] ?? 0);
+try {
+    $entity = $this->repository->getById($entityId);
+} catch (NoSuchEntityException $e) {
+    throw new GraphQlNoSuchEntityException(__('No {entity} with ID %1.', $entityId), $e);
+}
+
+if ((int) $entity->getCustomerId() !== (int) $context->getUserId()) {
+    // The same answer as for a missing record: another one would confirm that the id exists.
+    throw new GraphQlNoSuchEntityException(__('No {entity} with ID %1.', $entityId));
+}
+```
+
+- The owner comes from the stored record and the user from `$context`, never from `$args`.
+- A new record gets its owner from `$context->getUserId()`. Do not accept `customer_id` as an input field.
+- An entity without an owner column cannot be checked like this. Use **Admin-only** below.
+- Test it with a second customer: the mutation fails and the record is unchanged.
+
 ### Admin-only
 
 ```php
@@ -84,6 +112,7 @@ if ($customerWebsiteId !== $activeWebsiteId) {
 
 | Mistake | Result |
 |---------|--------|
+| Loading a record by an id from `$args` without an owner check | Any customer reads or changes the records of others |
 | Checking `getCustomerId()` instead of `getIsCustomer()` | Guests with valid customer ID context (via stale token) pass |
 | No check on schema directive AND in resolver | One change can accidentally remove auth |
 | Returning data array even after auth fail | Data leak |

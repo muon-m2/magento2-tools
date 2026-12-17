@@ -64,6 +64,7 @@ with no match yields `owner=unrouted`, which is an explicit bucket, never a sile
 | `dry-solid` | `lint` | ✳ `feature --mode=extend` when severity ≥ medium |
 | `wcag` | `frontend` | |
 | `pci`, `gdpr` | `fix` | gate `manual` — compliance classes require human sign-off |
+| `preference-collision` | `extension-point` | as for `security` |
 
 **Producer: `security`**
 
@@ -72,7 +73,7 @@ with no match yields `owner=unrouted`, which is an explicit bucket, never a sile
 | `cve`, `dep-audit` | `upgrade` | constraint bump, not a code patch |
 | `secret` | `fix` | gate `manual` — **code removal does not rotate a burned credential**; the plan carries a mandatory human rotation action |
 | `eqp` | `lint` | ✳ `fix` when subcategory is a security rule |
-| `csrf`, `auth`, `session`, `cookie`, `acl` | `fix` | |
+| `csrf`, `auth`, `session`, `cookie`, `acl`, `encryption`, `filesystem`, `input-validation`, `logging` | `fix` | |
 | `preference-collision` | `extension-point` | |
 | `cron-ownership` | `cli-command` | |
 | `graphql-auth` | `graphql` | |
@@ -177,6 +178,7 @@ review	dry-solid	*	-	lint	batch
 review	wcag	*	-	frontend	batch
 review	pci	*	-	fix	manual
 review	gdpr	*	-	fix	manual
+review	preference-collision	*	-	extension-point	batch
 security	cve	*	-	upgrade	batch
 security	dep-audit	*	-	upgrade	batch
 security	secret	*	-	fix	manual
@@ -189,6 +191,10 @@ security	acl	*	-	fix	batch
 security	preference-collision	*	-	extension-point	batch
 security	cron-ownership	*	-	cli-command	batch
 security	graphql-auth	*	-	graphql	batch
+security	encryption	*	-	fix	batch
+security	filesystem	*	-	fix	batch
+security	input-validation	*	-	fix	batch
+security	logging	*	-	fix	batch
 perf-audit	n_plus_one	*	-	fix	batch
 perf-audit	indexer	*	-	indexer	batch
 perf-audit	cache	*	-	fix	batch

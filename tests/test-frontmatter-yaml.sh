@@ -32,8 +32,6 @@ fail = 0
 checked = 0
 DESC_MAX = 300
 DESC_TOTAL_MAX = 10000
-# Skills with a longer description than DESC_MAX. Keep this list empty once context is trimmed.
-DESC_EXCEPTIONS = {'context': 460}
 desc_total = 0
 
 def check(path, is_skill, is_agent=False):
@@ -62,9 +60,8 @@ def check(path, is_skill, is_agent=False):
     elif is_skill:
         n = len(' '.join(desc.split()))
         desc_total += n
-        limit = DESC_EXCEPTIONS.get(os.path.basename(os.path.dirname(path)), DESC_MAX)
-        if n > limit:
-            print(f"FAIL: {path} description is {n} chars (max {limit})")
+        if n > DESC_MAX:
+            print(f"FAIL: {path} description is {n} chars (max {DESC_MAX})")
             fail = 1
     if is_agent and not (isinstance(data.get('name'), str) and data['name'].strip()):
         print(f"FAIL: {path} agent frontmatter needs a non-empty `name`")

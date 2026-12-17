@@ -20,7 +20,7 @@ Drives a Magento 2 feature or change from analysis to tested, reviewed, reported
 - **Two approval gates.** Do not write any code until the user approves both the feature blueprint
   (after Phase 2) and the task plan (after Phase 4), per `context/references/approval-gate.md`.
   In `hotfix` and `extend` mode only the blueprint gate applies.
-- **Dry run.** `--dry-run` ends the run before any code: the plan is saved and shown, nothing is asked (`references/modes.md` §"Dry run").
+- **Dry run.** `--dry-run` ends the run before any code: the plan is saved and shown, nothing is asked (`references/modes.md`).
 - **Blueprint first.** Save the blueprint before building the module schema, which derives from it.
 - **Save before present.** Write `blueprint.md`, `plan.md` and task records to disk and read them back before presenting; cite the path, never present from memory.
 - **Ask once.** One batch of questions in Phase 1. Later only for a blocking ambiguity.
@@ -33,11 +33,11 @@ Drives a Magento 2 feature or change from analysis to tested, reviewed, reported
 - **Smoke loop is bounded.** Critical/High smoke findings go to the owning sub-skill, then Phase 6 re-runs from 6A. After
   **5 iterations** stop and ask the user (`retry` / `accept-known-issues <IDs>` / `abort`).
 - **No empty implementations.** Never report a stub class with a `// TODO` body as done.
-- **All diagrams are Mermaid,** in every document. No ASCII art or external image links.
+- **All diagrams are Mermaid.** No ASCII art or external image links.
 - **Document before report (required).** 7B may not start until the 7A documentation set is on disk and current (`references/documentation-guide.md`).
 - **Guides and user docs are HTML.** One shared inline CSS color schema; each HTML file declares `<meta charset="utf-8">` first in `<head>`.
 - **Per-task git commits (opt-in).** `--per-task-commits`, CLAUDE.md or `MAGENTO2_FI_PER_TASK_COMMITS=1` ⇒ one commit per Phase 5 task (`references/per-task-commits.md`).
-- **Model tiering.** Advisory `Model tier` per task; every `Agent` call sets `model`, and comprehension/findings go to `explorer`/`reviewer`, never `Explore`/`general-purpose` (`context/references/execution-modes.md` §"Subagent dispatch").
+- **Model tiering.** Advisory `Model tier` per task. Every `Agent` call sets `model` and gets the task brief; comprehension/findings go to `explorer`/`reviewer`, never `Explore`/`general-purpose` (`context/references/execution-modes.md` §"Subagent dispatch").
 - **Delegate by probing, never by assumption.** Attempt the sub-skill's `Skill` call; fall back inline only on a real failure, and record it. Never pre-declare one unreachable.
 - **Deploy delegation.** D* tasks delegate to `deploy` (module list + environment); `feature` never runs `bin/magento` itself.
 - **One artifact home.** Never invoke a sub-skill without `--docs-root=.docs/{FeatureName}`: all reports of the run belong
@@ -68,8 +68,8 @@ request is a new feature.
         - `Status: Awaiting Approval` — present the existing blueprint + plan and go to the Phase 4 approval prompt.
         - `Status: Approved` or `Status: In Progress` — proceed to step 3 below.
     3. Announce the feature: name, mode (from blueprint), and a summary of completed vs
-       pending tasks from `plan.md`'s **Current State** checklist (count of `[x]` vs
-       `[ ]` and the next unchecked task ID/title).
+       pending tasks from `plan.md`'s **Current State** checklist (`[x]` vs `[ ]`,
+       and the next unchecked task).
     4. Jump directly to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the blueprint
        and plan approvals. All Phase 5 rules apply unchanged.
 
@@ -142,13 +142,13 @@ completed task breaks resume. Once a task's acceptance criteria are met, **befor
    from `- [ ] {ID}: …` to `- [x] {ID}: …`.
 2. Save `plan.md`, then read the line back to confirm the `[x]` landed. Without a line for this task, add
    `- [x] {ID}: {Title}`.
-3. If per-task commits are enabled (see Core Rules), make the commit now.
-4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished. This is an order, not a pause.
-5. **Immediately begin the next unchecked task**, in the same turn, with no progress summary and no check-in. After the
-   last one go straight into Phase 6.
+3. If per-task commits are on, make the commit now.
+4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished.
+5. **Immediately begin the next unchecked task**, in the same turn, with no progress summary and no check-in; after the
+   last, Phase 6.
 
-**"→ run the Per-task completion protocol"** in the task types means these five steps. With parallel tasks, run them once
-per task as each one finishes, not once for the wave.
+**"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task as
+each one finishes, not once for the wave.
 
 #### Fallback discipline (applies to every delegating task below)
 
@@ -166,7 +166,7 @@ Refuse to run against production unless `CLAUDE.md` contains `Allow smoke on pro
 ### Phase 7 — Documentation and Final Report
 
 **7A** documentation is **required** — on disk and current before **7B**, the final report.
-**Read `references/phase7-docs-report.md` before starting this phase.** In the report, fill
+**Read `references/phase7-docs-report.md` before starting this phase.** Fill
 `{skill_versions}` as in Phase 2, for `feature module-create review context`.
 After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 
@@ -188,14 +188,16 @@ category, e.g. `.docs/{FeatureName}/reviews/`. Full tree: `references/feature-fo
 
 ## Reference Files
 
-Each phase names the file it needs. Besides those:
+Besides the files each phase names:
 
 - `references/core-rules-detail.md` — the long form of a Core Rule.
+- `references/mode-hotfix.md`, `mode-extend.md`, `mode-spike.md` — only the chosen mode.
 - `references/feature-blueprint-format.md` — Phase 2; `references/module-schema-guide.md` — Phase 3.
 - `references/tdd-mode.md`, `references/per-task-commits.md` — only when that option is on.
-- `references/smoke-test-guide.md`, `references/smoke-runner.md`, `references/error-signal-baseline.md` — Phase 6B.
+- `references/smoke-test-guide.md`, `smoke-runner.md` — Phase 6B; `smoke-browser-suites.md` if S3–S7 run,
+  `error-signal-baseline.md` if S8 exits non-zero.
 - `references/documentation-guide.md` — Phase 7A.
-- `references/final-report-format.md`, `references/tradeoffs-catalog.md` — Phase 7B.
+- `references/final-report-format.md` — Phase 7B; `tradeoffs-catalog.md`, only the entries met.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates

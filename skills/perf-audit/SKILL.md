@@ -161,7 +161,7 @@ Flags:
 - `references/indexer-health.md`, `references/queue-health.md` — Phase 3: how to read indexer modes and backlogs.
 - `references/blackfire-integration.md` — Phase 4.
 - `references/severity-perf.md` — Phase 5: severity anchors.
-- `context/references/findings-schema.md` — only when you write findings of your own (manual or agent pass).
+- `context/references/finding-shape.md` — only when you write findings of your own (manual or agent pass).
 
 ## Scripts
 

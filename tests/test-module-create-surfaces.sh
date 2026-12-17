@@ -63,6 +63,7 @@ for title, section in re.findall(r'^## ([^\n]+)\n(.*?)(?=^## |\Z)', text, re.M |
     values = dict(BASE)
     if title == 'Queue':
         values['EntityName'] = BASE['MessageName']     # as the section says
+    acl_ids, acl_refs = set(), {}
     renames = re.findall(r'^\| `([^`]+)` \| `([^`]+)` \|$', section, re.M) if title == 'Admin UI' else []
     for target, tpl, adapt in bullets(section):
         src = f'{SKILL}/{tpl}' if tpl.startswith('templates/') else f'skills/{tpl}'
@@ -89,8 +90,23 @@ for title, section in re.findall(r'^## ([^\n]+)\n(.*?)(?=^## |\Z)', text, re.M |
             body = re.sub(r'^namespace .*;', lambda m: f'namespace Acme\\Blog\\{ns};', body, flags=re.M)
             body = re.sub(r'^class \S+', f'class {os.path.basename(path)[:-4]}', body, flags=re.M)
             values = dict(values, EntityName='Post')
-        module[path] = fill(body, values, path)
+        filled = fill(body, values, path)
+        if path == 'etc/acl.xml':
+            acl_ids |= set(re.findall(r'<resource id="(Acme_Blog::\w+)"', filled))
+            # "if not already present": an earlier surface wrote it.
+            if path in module:
+                continue
+        else:
+            for ref in re.findall(r'(?:\bresource="|\bref="|<(?:aclR|r)esource>|ADMIN_RESOURCE = \')(Acme_Blog::\w+)', filled):
+                acl_refs.setdefault(ref, path)
+        module[path] = filled
         values = dict(values, EntityName=BASE['MessageName']) if title == 'Queue' else values
+
+    # A surface may be declared without any other, so it brings the ACL resources that its files name. One that
+    # is not declared cannot be granted to a role or an integration.
+    for ref, path in sorted(acl_refs.items()):
+        if ref not in acl_ids:
+            problems.append(f'{title}: {path} uses {ref}, which no acl.xml of this surface declares')
 
 # The Tests section names templates without a path. These three test classes that are generated above.
 for tpl, name in (('module-create/templates/test-repository.php', 'Test/Unit/Model/PostRepositoryTest.php'),

@@ -4,7 +4,7 @@ For people changing this plugin. Three sets of rules, each enforced by a contrac
 
 ## SKILL.md
 
-Enforced by `tests/test-doc-conventions.sh`.
+The sections are enforced by `tests/test-doc-conventions.sh`.
 
 Frontmatter writes the description as `description: >-`, so a colon in the text stays valid YAML.
 
@@ -25,6 +25,26 @@ Sections, in this order:
 Sections only one skill needs go between Workflow and Inputs, or between Acceptance Criteria and
 Related Skills.
 
+Size limits. The description sits in the listing of every session, the body is paid for by every run:
+
+| Limit | Characters | Test |
+|-------|-----------:|------|
+| One description | 300 | `tests/test-frontmatter-yaml.sh` |
+| All skill descriptions together | 10,000 | `tests/test-frontmatter-yaml.sh` |
+| One SKILL.md body | 16,000, warning above 15,000 | `tests/test-skill-body-budget.sh` |
+
+Over the limit: move explanation to a file in `references/`. A gate, a safety rule or a "never" stays in the body.
+
+Write for a model that reads only what it is told to read:
+
+- **Shared rules.** A rule that many skills share lives in `skills/context/references/shared-rules.md`. A SKILL.md keeps
+  the short form in Core Rules and the pointer. Enforced by `tests/test-shared-rules.sh`.
+- **Scripts.** Show the exact command with its variables, say what it prints and what each exit code means. Otherwise the
+  model prints the whole script first. No inline program of more than a line or two: make it a script.
+- **References.** Name the one file a phase needs, at that phase, with the condition: "Read X before generating",
+  "only when the gate blocked a file". Never "see `references/`".
+- **Tool paths.** `{ctx.tools.<key>}` only with a key that the context has. Enforced by `tests/test-context-tool-keys.sh`.
+
 Two exceptions: `context` does not resolve the context, it is the resolver. `feature` starts
 with its resume check, because a resumed run already has a context.
 
@@ -41,7 +61,8 @@ Enforced by `tests/test-skill-consistency.sh`. The rules themselves are in
 | Report name | `artifact-layout.md` | Has a registry row and uses that name in Outputs |
 | Run report | `run-report.md` | Cites it, if the skill is a generator |
 | Severity | `severity.md` | Uses the five shared levels. Another grading, such as the Marketplace tier, is a tag |
-| Subagents | `execution-modes.md` | Names the dimension and the `model` of each dispatch |
+| Finding | `finding-shape.md` | Points there to write a finding, to `findings-schema.md` only for an emitter. A new category needs a row in `fix-routing.md` |
+| Subagents | `execution-modes.md` | Names the dimension and the `model` of each dispatch. The task brief step is only there |
 
 ## Shell scripts
 

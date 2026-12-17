@@ -30,6 +30,8 @@ expect() {
 
 # --- specialist owners the old prose tables never reached ---
 expect extension-point -- --skill=security   --category=preference-collision
+expect extension-point -- --skill=review     --category=preference-collision
+expect fix             -- --skill=security   --category=input-validation
 expect graphql         -- --skill=security   --category=graphql-auth
 expect upgrade         -- --skill=security   --category=cve
 expect extension-point -- --skill=perf-audit --category=plugin-hotpath

@@ -2,12 +2,9 @@
 name: context
 version: 1.16.1
 description: >-
-  Resolve Magento 2 project context — vendor prefix, edition, Magento version, PHP version,
-  shell runner (Docker vs bare PHP), Magento CLI, active theme, and available quality tools.
-  Use this skill from every other magento2-* skill to capture a single source of truth for
-  project context. Emits a JSON document; caches to .claude/.cache/context.json
-  keyed by composer.lock hash. Library skill — consumed by other skills, rarely invoked
-  directly by humans.
+  Resolve the Magento 2 project context once: vendor prefix, edition, Magento and PHP version,
+  runner (Docker or bare PHP), Magento CLI, theme, quality tools. Library skill: the other
+  magento2-tools skills call it. Use it directly only to ask what the project context is.
 ---
 
 # Magento 2 Context Resolver
@@ -46,32 +43,11 @@ JSON to `.claude/.cache/context.json`, and prints a short summary.
    file. If the run needs the value, ask the user, or stop and say what is missing.
 
 ```bash
-set -o pipefail
-bash "${CLAUDE_SKILL_DIR}/scripts/resolve-context.sh" | python3 -I -c '
-import json, os, sys
-try: c = json.load(sys.stdin)
-except ValueError: sys.exit("FAIL: the resolver printed no JSON: the context is not resolved")
-def get(k):
-    v = c
-    for p in k.split("."): v = (v or {}).get(p)
-    return v
-show = lambda k: k + "=" + json.dumps(get(k), ensure_ascii=False)
-tools, why = c["tools"], c["resolution_source"]
-print("Context resolved", c["resolvedAt"], "for", os.getcwd(), "- full JSON: .claude/.cache/context.json")
-for line in ("vendor vendor_lower magento_root module_dir docs_root execution_mode",
-             "edition magento_version distribution_version b2b_version",
-             "php_version php_constraint framework_constraint", "runner runner_kind magento_cli composer"):
-    print(*map(show, line.split()))
-print(show("theme.frontend"), "(%s)" % (get("theme.frontend_source") or "no source"), show("theme.adminhtml"))
-print("theme.breeze:", json.dumps({k: v for k, v in (get("theme.breeze") or {}).items() if k in ("installed", "active", "parent")}))
-print("tools:", *(k + "=" + v for k, v in tools.items() if v))
-print("tools null:", ", ".join(k for k, v in tools.items() if not v) or "none")
-for k, v in why.items():
-    if v and get(k) is None: print(k, "is null:", v)
-'
+bash "${CLAUDE_SKILL_DIR}/scripts/context-summary.sh"
 ```
 
-Without `python3`, run `resolve-context.sh` alone: it prints the whole document.
+Exit 0: resolved, also when some values are `null`. Exit 1: nothing was resolved, so do not go on with guesses.
+Without `python3` it prints the whole document.
 
 | Field | Reference |
 |-------|-----------|
@@ -127,7 +103,8 @@ A lifetime (default 24h; `M2_CACHE_TTL` seconds, `0` disables) bounds how long a
 
 ## Outputs
 
-- The summary, printed. The full JSON, saved to `.claude/.cache/context.json`. No other file.
+- The summary, printed. The full JSON, saved to `.claude/.cache/context.json`.
+- `.claude/.cache/wiring.json`, the index of the project's wiring XML, only from the wiring scripts below.
 
 ## Reference Files
 
@@ -140,12 +117,19 @@ The rest is shared. The skill or phase that needs one names it; do not read them
 | Names, PHP style, module hygiene, tokens | `naming.md`, `php-coding-style.md`, `module-hygiene.md`, `placeholder-schema.md` |
 | Findings | `finding-shape.md` to write one, `findings-schema.md` for emitters, `severity.md`, `fix-routing.md` |
 | Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `changelog-format.md`, `skill-versioning.md` |
-| Running a skill | `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `output-budget.md`, `source-of-truth.md` |
+| Running a skill | `shared-rules.md`, `source-of-truth.md`, `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `output-budget.md` |
 | Tests | `tdd-discipline.md`, `runtime-test-tooling.md` |
 
 ## Scripts
 
+- `${CLAUDE_SKILL_DIR}/scripts/context-summary.sh [--no-cache]` — resolves the context and prints the summary.
 - `${CLAUDE_SKILL_DIR}/scripts/resolve-context.sh` — prints the whole JSON to stdout, for scripts.
+- `${CLAUDE_SKILL_DIR}/scripts/wiring-query.sh --class='<class>'` — who touches a class, with `file:line`: plugins,
+  preferences, arguments, observers. Also `--event=`, `--table=`, `--route=`, `--handle=`, `--topic=`, `--module=`.
+- `${CLAUDE_SKILL_DIR}/scripts/task-brief.sh <Vendor_Module> [<class>…]` — one page about a module for a subagent's brief
+  (`references/execution-modes.md`, "Subagent dispatch").
+- `${CLAUDE_SKILL_DIR}/scripts/build-wiring.sh` — builds the index those two use. They update it themselves: run it only
+  for the full list of files that could not be read.
 - `${CLAUDE_SKILL_DIR}/scripts/probe-tools.sh` — reusable tool-probe helper.
 - `${CLAUDE_SKILL_DIR}/scripts/skill-version.sh <skill>…` — fills `{skill_versions}` in report templates.
 - `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — creates and appends to a run manifest.

@@ -78,7 +78,17 @@ Dispatch the selected dimensions concurrently, in two ways:
 
   Each saves JSON and SARIF and prints the path on stderr: `INFO: emit-json: wrote {path}`. Keep the paths for Phase 3.
 
-Save the findings of the judgement dimensions as JSON documents too, per `context/references/findings-schema.md`.
+Save the findings of the judgement dimensions too: write them into one JSON array, each shaped as in
+`context/references/finding-shape.md` with the categories of `review`, then
+
+```bash
+SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review FINDINGS_FILE=<findings.json> \
+SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
+TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> OUTPUT_DIR=<output_root>/reviews \
+bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh" > /dev/null
+```
+
+It prints the saved path like the scanners. Write the array also when it is empty: `[]`.
 
 ### Phase 3 — Consolidate
 
@@ -194,7 +204,7 @@ Per-dimension artifacts remain under their own category dirs (`reviews/`, `audit
 - `references/dimensions.md` — Phase 1: what each dimension needs, its output kind and model tier.
 - `references/parallel-dispatch.md` — Phase 2, `agents` mode: models, failure isolation.
 - `references/consolidation.md` — Phase 3, to explain a merge, verdict or score.
-- `context/references/findings-schema.md` — Phase 2, when you save findings of your own.
+- `context/references/finding-shape.md` — Phase 2, to save the findings of the judgement dimensions.
 
 ## Scripts
 

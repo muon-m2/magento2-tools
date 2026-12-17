@@ -45,7 +45,7 @@ Do NOT use parallel create when:
 - When agents need DI entries (preferences, plugins, proxies), they return XML `<type>` or `<preference>`
   fragments. The main skill merges these into `etc/di.xml` after all agents complete.
 - `etc/acl.xml` is owned by **The Sentinel**. Other agents reference ACL IDs but do not create or edit
-  `acl.xml`.
+  `acl.xml`. Without an admin surface no Sentinel runs: then the main skill writes it for the REST routes.
 - No agent reads or writes a file owned by another agent.
 
 ---

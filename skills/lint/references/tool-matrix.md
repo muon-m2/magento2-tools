@@ -133,16 +133,18 @@ Only `phpcbf` and `php-cs-fixer` are auto-applied. Rector is detection/proposal 
 ### phpcbf — Fix
 
 ```bash
-{ctx.runner} {ctx.tools.phpcbf} --standard=Magento2 {scope}
+{ctx.runner} vendor/bin/phpcbf --standard=Magento2 {scope}
 ```
 
+The context has no key for `phpcbf`: it is installed with phpcs, in the same directory as `{ctx.tools.phpcs}`.
 Exit code: 0 = nothing to fix, 1 = fixes applied, 2 = runtime error.
-Always exclude `vendor/` via `--ignore=*/vendor/*,*/generated/*,*/var/*`.
+Always exclude `vendor/`, with the pattern anchored at the target as for phpcs:
+`--ignore=<target>/vendor/*,<target>/generated/*,<target>/var/*`.
 
 ### php-cs-fixer — Fix
 
 ```bash
-{ctx.runner} {ctx.tools.php_cs_fixer} fix --diff --using-cache=no \
+{ctx.runner} {ctx.tools.php-cs-fixer} fix --diff --using-cache=no \
     --rules=@PSR12,no_unused_imports,ordered_imports {scope}
 ```
 
@@ -157,11 +159,10 @@ tool was not found; skip gracefully and record in `skipped[]`.
 ```json
 {
   "phpcs":        "vendor/bin/phpcs",
-  "phpcbf":       "vendor/bin/phpcbf",
   "phpstan":      "vendor/bin/phpstan",
   "phpmd":        "vendor/bin/phpmd",
   "rector":       "vendor/bin/rector",
-  "php_cs_fixer": "vendor/bin/php-cs-fixer"
+  "php-cs-fixer": "vendor/bin/php-cs-fixer"
 }
 ```
 
