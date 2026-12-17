@@ -156,7 +156,7 @@ snapshot() { # snapshot <magerun2 as JSON>
         > "$WORK/snap/context.json"
     (cd "$WORK/snap" && PATH="$WORK/host:$PATH" CONTEXT_FILE=context.json bash "$ROOT/skills/debug/scripts/snapshot.sh" 2>&1)
 }
-snapshot '"bin/magerun2"' > "$WORK/with"; snapshot null > "$WORK/without"
+STUB_MODE=ok; snapshot '"bin/magerun2"' > "$WORK/with"; snapshot null > "$WORK/without"
 grep -q 'Environment check (magerun2)' "$WORK/with" && grep -q 'Last cron runs (magerun2)' "$WORK/with" \
     && grep -q 'Cache fallback folder' "$WORK/with" || { fail "the snapshot does not show what magerun2 adds"; cat "$WORK/with"; }
 grep -q magerun2 "$WORK/without" && fail "the snapshot names magerun2 although the context has none"
