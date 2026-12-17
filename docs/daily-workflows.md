@@ -250,17 +250,17 @@ triggers the step's rollback recipe**.
 
 Key safety facts:
 
-- **Production needs `--env=production` + interactive confirm.** `--auto` is rejected
+- **Production needs `--env=production` + interactive confirm.** `--yes` is rejected
   on production unless you also pass `--i-know-what-im-doing`.
 - **`setup:upgrade` rollback is lossy without a DB backup.** Take the offered snapshot
   with `--include-db` before production deploys; applied data patches and declarative
   schema drops cannot be undone by reverting code.
-- **`--validate-only`** runs context + pre-flight + plan and exits — safe for CI gating
+- **`--dry-run`** runs context + pre-flight + plan and exits — safe for CI gating
   (exit 0/1).
 - Smoke failures after a completed deploy are reported as "needs investigation", not
   auto-rolled-back.
 
-**Artifacts:** `.docs/deployments/{timestamp}-{env}.md` + `.json` (machine-readable for
+**Artifacts:** `.docs/deployments/deploy-{env}-{timestamp}.md` + `.json` (machine-readable for
 CI) + optional `.snapshot.tar.gz`.
 
 ---
@@ -282,7 +282,7 @@ CI) + optional `.snapshot.tar.gz`.
 Output is de-duplicated and grouped (log entries by error signature, slow queries by
 query pattern) rather than dumped raw. `trace` and `di` work purely from the source
 tree — no running instance needed. Add `--save` to write the report to
-`.docs/debug/{mode}-{date}.md`.
+`.docs/debug/debug-{mode}-{date}.md`.
 
 When findings need action, the skill points you onward: defects →
 `fix`, slow-query patterns → `perf-audit`.
@@ -308,7 +308,7 @@ correct setup factory per entity. Never legacy `InstallData.php`. When no Magent
 is available it falls back to a test-first unit test and records the integration gap.
 
 **Artifacts:** the patch + companions in your module;
-`.docs/eav-attributes/{Vendor}_{Module}-{code}-{date}.md` with the
+`.docs/eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md` with the
 `setup:upgrade`/reindex/cache-flush commands to run.
 
 ---
@@ -357,7 +357,7 @@ watches it fail, then writes the minimal patch to turn it green. Every patch imp
 patches refuse to run without `--allow-destructive`. Without a Magento test DB it falls
 back to a test-first unit test of the idempotency guard and records the gap.
 
-**Artifacts:** `Test/Integration/…` test + `.docs/migrations/{name}-{date}.md` (with the
+**Artifacts:** `Test/Integration/…` test + `.docs/migrations/{Vendor}_{Module}-migration-{name}-{date}.md` (with the
 red → green evidence).
 
 ---
@@ -375,7 +375,7 @@ translations**, moves phrases no longer in code to a sidecar
 match per locale) and CSV well-formedness. Optional machine translation
 (`--machine-translate`, requires a provider API key in the environment).
 
-**Artifacts:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Vendor}_{Module}-{date}.md`.
+**Artifacts:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Vendor}_{Module}-i18n-{date}.md`.
 
 ---
 
@@ -391,14 +391,14 @@ major) — path-filtered to the module, so sibling modules in the same repo don'
 the bump. Override with `--version=X.Y.Z` (downgrades and equal versions are refused).
 
 Before anything is tagged, the release runs
-`deploy --validate-only --strict --env=local` — pre-flight only, never a
+`deploy --dry-run --strict --env=local` — pre-flight only, never a
 state-changing deploy. Then: `composer.json` bump + `CHANGELOG.md` update + commit, a
 module-prefixed annotated tag (`Acme_OrderExport-1.4.0`), and the **push gate — you
 must type `release` to confirm**; anything else cancels. Optional GitHub Release via
 `gh`, and registry notes for Packagist/Satis/VCS/Marketplace.
 
 **Artifacts:** updated `composer.json`/`CHANGELOG.md`, the tag,
-`.docs/releases/{Module}-{Version}.md`.
+`.docs/releases/{Vendor}_{Module}-release-{version}-{date}.md`.
 
 ---
 
@@ -453,10 +453,10 @@ severity-calibrated to PCI/GDPR impact. Output: Markdown + JSON + SARIF under
 **Compatibility scan** — before platform upgrades:
 
 ```
-/magento2-tools:upgrade --scan-only --to-magento=2.4.7 Acme_Checkout
+/magento2-tools:upgrade --dry-run --to-magento=2.4.7 Acme_Checkout
 ```
 
 Phases 0–2 only: Adobe UCT, Rector, PHPCS-Magento2, deprecation-map AST scan, composer
 constraints, PHPStan — each finding classified `auto-fixable` / `manual-fixable` /
-`bc-break`, with no edits. Drop `--scan-only` when you're ready to apply (you approve
+`bc-break`, with no edits. Drop `--dry-run` when you're ready to apply (you approve
 the plan first; BC breaks are documented in `UPGRADE.md`, not silently "fixed").

@@ -74,7 +74,7 @@ Two ways, both equivalent:
    ```
 
 Plain language is the normal mode. Explicit invocation is useful when you want a
-specific skill, mode, or flag (e.g. `--validate-only`, `--diff`, `--scan-only`).
+specific skill, mode, or flag (e.g. `--dry-run`, `--diff`, `--quick`).
 
 ## The safety model — what to expect
 

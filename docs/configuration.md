@@ -52,7 +52,7 @@ Env vars win over `.claude/m2.json`:
 | `MAGENTO2_FI_PER_TASK_COMMITS` | unset | `1` enables per-task git commits in `feature`. |
 | `MAGENTO2_FI_TDD` | unset | `1` turns on **test-first (TDD) mode** in `feature`: behaviour-bearing `M*`/`X*` tasks are implemented test-first (write the failing test, watch it fail, then the minimal code). Off by default; `spike` mode always exempt. |
 | `MAGENTO2_SMOKE_NO_BROWSER` | unset | `1` forces **curl-only** smoke testing: REST and error-signal suites run in full, admin/storefront suites run a degraded curl reachability tier and emit a Medium coverage finding. Use in CI where no headless browser is installed. Lowest-priority of the explicit switches — outranked by a prompt directive, the `--no-browser` flag, and `CLAUDE.md`'s `Smoke browser: off`. |
-| `MAGENTO2_DEPLOY_NON_INTERACTIVE` | unset | `1` puts `deploy` in CI mode: approval prompts are skipped (pair it with `--auto`), production is still refused without `--i-know-what-im-doing`, JSON reports are emitted, and the run exits non-zero on any failure. |
+| `MAGENTO2_DEPLOY_NON_INTERACTIVE` | unset | `1` puts `deploy` in CI mode: approval prompts are skipped (pair it with `--yes`), production is still refused without `--i-know-what-im-doing`, JSON reports are emitted, and the run exits non-zero on any failure. |
 | `M2_SMOKE_ADMIN_USER` | unset | Admin username for the `feature` smoke battery's authenticated admin suite. Consulted after the `CLAUDE.md` `Smoke admin user:` line and before prompting. |
 | `M2_SMOKE_ADMIN_PASS` | unset | Admin password for the same suite. **Env or interactive prompt only** — the skills deliberately refuse to read a password from `CLAUDE.md`, which is a committed file. |
 | `MAGENTO2_TOOLS_CTX_WARN` | `200000` | Context budget, in tokens, for the [context-budget hook](#context-budget-hook). Above it, starting a `/magento2-tools:…` command shows a `/clear` recommendation, and `auto` execution mode resolves to `agents`. `0` disables the hook. Set it in your shell or in `settings.json` `env` — the hook reads the environment Claude Code runs it in. |
@@ -85,6 +85,18 @@ rather than being guessed at.
 > This is **not** Claude Code's `.claude/settings.json`. The plugin never parses that
 > file, and Claude Code accepts unknown keys in it silently — a plugin setting placed
 > there would do nothing, with no error to tell you.
+
+## `.claude/m2/` house rules
+
+Optional files for what `m2.json` cannot express. Commit them.
+
+| Path | Effect |
+|------|--------|
+| `.claude/m2/rules.md` | House rules in prose. Generators follow them and `review` checks them |
+| `.claude/m2/templates/{skill}/{file}` | Used in place of the plugin template with the same file name |
+| `.claude/m2/waivers.yml` | Waivers, see [Waivers](#waivers--docsfindingswaiversyml) |
+
+They change what is generated or checked. They never skip an approval or a security check.
 
 ## `CLAUDE.md` hints
 
@@ -219,7 +231,8 @@ Behaviour you can rely on:
 
 **Commit this file.** `.docs/` is gitignored in most projects, so `triage` runs
 `git check-ignore` on it and warns when suppressions would silently reset. Either commit it
-or move it somewhere tracked with `--waivers=<path>`.
+or move it to `.claude/m2/waivers.yml`, which is read when the one under `.docs/` does not exist.
+`--waivers=<path>` names any other place.
 
 ---
 
@@ -229,10 +242,10 @@ or move it somewhere tracked with `--waivers=<path>`.
 
 ```bash
 # In CI: validate without deploying. Exit 0 = all required pre-flight checks pass.
-/magento2-tools:deploy --validate-only --strict --env=local Acme_ModuleA
+/magento2-tools:deploy --dry-run --strict --env=local Acme_ModuleA
 ```
 
-Produces `.docs/deployments/{ts}-local.json` with `"mode": "validate-only"` — parse it
+Produces `.docs/deployments/deploy-local-{timestamp}.json` with `"mode": "validate-only"` — parse it
 or just use the exit code. `release` runs exactly this as its Phase 2 gate.
 
 ### Findings to GitHub Code Scanning
@@ -302,7 +315,7 @@ Collected in one place, since they span skills:
 | Switch | Where | Effect |
 |--------|-------|--------|
 | `--env=production` + interactive confirm | deploy | Both required for any production deploy |
-| `--auto --env=production` rejected | deploy | Unless `--i-know-what-im-doing` is also passed |
+| `--yes --env=production` rejected | deploy | Unless `--i-know-what-im-doing` is also passed |
 | Snapshot prompt (`--snapshot`, `--include-db`) | deploy | Offered on every production deploy; DB dump is the only non-lossy `setup:upgrade` rollback |
 | `Allow smoke on production: true` | `feature` | Smoke battery refuses production URLs without it |
 | Typing `release` | release | Only confirmation that pushes tags |

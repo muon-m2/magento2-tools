@@ -207,7 +207,9 @@ gate. They are always namespaced:
 <!-- BEGIN GENERATED: commands (gen-routing.sh) -->
 | Command | Routes to | Use |
 |---------|-----------|-----|
+| `/magento2-tools:a11y` | `a11y-audit` | Accessibility audit of storefront templates against WCAG |
 | `/magento2-tools:audit` | `audit` | Full release-readiness audit — every findings dimension consolidated into one ranked report + merged SARIF |
+| `/magento2-tools:breeze` | `breeze-compat` | Check, adapt or theme for Swissup Breeze |
 | `/magento2-tools:bugfix` | `fix` | Reproduce → root-cause → minimal TDD fix → regression test → review |
 | `/magento2-tools:context` | `context` | Resolve the Magento 2 project context — vendor, runner, versions, theme, tools |
 | `/magento2-tools:deploy` | `deploy` | Deploy Magento 2 module(s) — pre-flight, ordered deploy, rollback |
@@ -215,6 +217,7 @@ gate. They are always namespaced:
 | `/magento2-tools:feature` | `feature` | End-to-end Magento 2 feature implementation orchestrator |
 | `/magento2-tools:i18n` | `i18n` | Extract translatable strings and manage locale CSV files for a Magento 2 module |
 | `/magento2-tools:lint` | `lint` | Run the static-analysis gate (phpcs, phpstan, phpmd, php-cs-fixer, rector) and apply safe auto-fixes for a Magento 2 module |
+| `/magento2-tools:migrate` | `data-migration` | Seed, import or transform data with idempotent patches |
 | `/magento2-tools:perf` | `perf-audit` | Performance audit — N+1, caching, indexer/queue review |
 | `/magento2-tools:release` | `release` | Release a Magento 2 module — version bump, changelog, tag, publish |
 | `/magento2-tools:remediate` | `remediate` | Execute an approved remediation plan batch by batch through the owning skills — one approval per batch, one commit per finding |
@@ -279,7 +282,7 @@ detection. Changing any override busts the resolver cache automatically.
   plugin.json        # plugin manifest
   marketplace.json   # this repo doubles as its own marketplace ("muon-m2")
 skills/              # 36 skills (auto-discovered by Claude Code)
-commands/            # 18 /magento2-tools:<verb> shortcut commands (auto-discovered)
+commands/            # 21 /magento2-tools:<verb> shortcut commands (auto-discovered)
 agents/              # first-party read-only subagents: reviewer (per-dimension review) + explorer (code comprehension/tracing)
 hooks/               # .docs/ path guard (PreToolUse) + warn-only context-budget hook (UserPromptSubmit / Skill)
 tests/               # contract test harness

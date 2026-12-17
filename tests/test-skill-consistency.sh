@@ -78,9 +78,9 @@ for name, text in skills.items():
 for page in glob.glob('skills/*/SKILL.md') + glob.glob('skills/*/references/*.md') + glob.glob('skills/*/templates/*.md'):
     if page == REFS + 'approval-gate.md': continue
     for n, line in enumerate(read(page).splitlines(), 1):
-        words = [w.lower() for w in REPLY.findall(line)]
+        words = {w.lower() for w in REPLY.findall(line)}
         # "yes" alone is also an attribute or config value.
-        if len(words) > 1 and {'approved', 'go'} & set(words): bad.append(f'{page}:{n}: lists its own reply words')
+        if len(words) > 1 and {'approved', 'go'} & words: bad.append(f'{page}:{n}: lists its own reply words')
 
 # Report names
 rows = re.findall(r'^\| ([a-z0-9-]+)(?: \(`--compare`\))? \| `([^`]+)` \| ([^|]+) \|', read(REFS + 'artifact-layout.md'), re.M)

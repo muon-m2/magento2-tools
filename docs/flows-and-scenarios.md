@@ -251,7 +251,7 @@ flowchart TD
     G -->|proceed| P3[Phase 3 — Execute<br/>per-step capture; report updated after every step]
     P3 -->|step fails| P4[Phase 4 — Rollback recipe<br/>for the failed step]
     P3 -->|all steps pass| P5[Phase 5 — Smoke tests<br/>per deployed surface]
-    P5 --> P6[Phase 6 — Report<br/>.docs/deployments/ts-env.md + .json]
+    P5 --> P6[Phase 6 — Report<br/>.docs/deployments/deploy-env-ts.md + .json]
     P4 --> P6
 ```
 
@@ -265,7 +265,7 @@ applied data patches stay applied and declarative-schema drops destroy data. The
 snapshot script supports `--include-db` (mysqldump) precisely for this. Smoke failures
 after a completed deploy do *not* auto-rollback; they are reported for investigation.
 
-`--validate-only` stops after Phase 2 with an exit code — the building block
+`--dry-run` stops after Phase 2 with an exit code — the building block
 `release` and CI pipelines use.
 
 ---
@@ -286,7 +286,7 @@ flowchart LR
 
 Findings are classified `auto-fixable` / `manual-fixable` / `bc-break`. BC breaks are
 **documented, not silently fixed** (callers must be warned via the module's
-`UPGRADE.md`) unless you opt in with `--include-bc-breaks`. `--scan-only` gives you the
+`UPGRADE.md`) unless you opt in with `--include-bc-breaks`. `--dry-run` gives you the
 report with zero edits.
 
 ---
@@ -297,7 +297,7 @@ report with zero edits.
 
 ```mermaid
 flowchart LR
-    P1[Version from<br/>conventional commits<br/>path-filtered to module] --> P2[Validate via<br/>deploy --validate-only --strict]
+    P1[Version from<br/>conventional commits<br/>path-filtered to module] --> P2[Validate via<br/>deploy --dry-run --strict]
     P2 --> P3[Bump composer.json<br/>+ CHANGELOG.md + commit]
     P3 --> P4[Tag<br/>Vendor_Module-X.Y.Z]
     P4 --> G{Gate: user types<br/>'release'}
@@ -441,10 +441,10 @@ Where each skill stops and waits for you:
 | `test-generate` | Test plan before generation | "proceed" |
 | `eav-attribute` | File plan before generation | "proceed" |
 | `graphql` | Schema + resolver plan | approval |
-| `upgrade` | Scan report before applying (skipped by `--auto-fix`) | "proceed" |
-| `deploy` | Plan before execution (skipped by `--auto`, never on production); production interactive confirm; prod snapshot prompt | "proceed"; `--i-know-what-im-doing` for auto+prod |
+| `upgrade` | Scan report before applying (`--yes` covers the safe Rector rules) | "proceed" |
+| `deploy` | Plan before execution (skipped by `--yes`, never on production); production interactive confirm; prod snapshot prompt | "proceed"; `--i-know-what-im-doing` for `--yes` on production |
 | `release` | Push/tag | literally typing `release` |
-| `remediate` | One approval per **batch** of findings (never per finding); `gate: manual` items are never executable | "proceed" / "approved"; `--yes-auto` pre-approves `auto` batches only; `--dry-run` executes nothing |
+| `remediate` | One approval per **batch** of findings (never per finding); `gate: manual` items are never executable | "proceed" / "approved"; `--yes` pre-approves `auto` batches only; `--dry-run` executes nothing |
 | `audit` | none for the analysis itself; fanning the dimensions out to subagents is opt-in authorization, exactly as `review`'s parallel mode is | `--agents`, or `execution_mode` in `.claude/m2.json` |
 | `review`, `triage`, `debug`, the specialist audits, `i18n` | none — read-only or additive-report skills | — |
 
@@ -466,7 +466,7 @@ Everything durable lands under `.docs/` in your project:
 │   └── ...                             #   (sub-skill output nests under this root too)
 ├── spikes/{slug}/                      # feature --mode=spike
 ├── bug-fixes/{slug}/                   # fix: collect.md, reproduction.md, rca.md, report.md
-├── deployments/{ts}-{env}.md|.json     # deploy reports (+ .snapshot.tar.gz, -preflight.json)
+├── deployments/deploy-{env}-{timestamp}.md|.json  # deploy reports (+ .snapshot.tar.gz, -preflight.json)
 ├── reviews/{Vendor}_{Module}-review-{date}.*      # review .md/.json/.sarif
 ├── audits/{Vendor}_{Module}-audit-{date}.*        # audit: consolidated + merged SARIF
 ├── audits/security-{scope}-{date}.*               # security .md/.json/.sarif
@@ -479,18 +479,20 @@ Everything durable lands under `.docs/` in your project:
 ├── remediation/{Vendor}_{Module}-report-{date}.md   # remediate run report
 ├── audits/{Vendor}_{Module}-closure-{date}.*        # audit --compare closure diff
 ├── findings/waivers.yml                            # INPUT: per-fingerprint suppressions
-├── upgrades/{Vendor}_{Module}-upgrade-{date}.md|.json
+├── upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.*
 ├── tests/{Vendor}_{Module}-coverage-{date}.md     # test-generate coverage report
-├── docs-generated/{Vendor}_{Module}-{date}.md     # docs run report
-├── eav-attributes/{Module}-{code}-{date}.md
-├── migrations/{name}-{date}.md
-├── i18n/{Module}-{date}.md
-├── debug/snapshot-{date}.md            # only with --save
-├── releases/{Module}-{Version}.md      # release notes
+├── docs-generated/{Vendor}_{Module}-docs-{date}.md # docs run report
+├── eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md
+├── migrations/{Vendor}_{Module}-migration-{name}-{date}.md
+├── i18n/{Vendor}_{Module}-i18n-{date}.md
+├── debug/debug-snapshot-{date}.md      # only with --save
+├── releases/{Vendor}_{Module}-release-{version}-{date}.md  # release notes
 └── …                                   # one run-report dir per generator skill:
                                         #   adminhtml-forms/, adminhtml-listings/,
                                         #   cli-commands/, extension-points/, indexers/,
-                                        #   message-queues/, system-config/
+                                        #   message-queues/, system-config/, widgets/,
+                                        #   modules/, graphql/, webapi/, frontend/,
+                                        #   breeze-adapt/, breeze-themes/
 ```
 
 Every path above is a *category* directory appended to the run's **output root** —
@@ -562,9 +564,9 @@ tests under each module's `Test/` tree, translations under each module's `i18n/`
 
 ### Scenario 4 — Platform upgrade to Magento 2.4.7
 
-1. Per module: `/magento2-tools:upgrade --scan-only --to-magento=2.4.7
+1. Per module: `/magento2-tools:upgrade --dry-run --to-magento=2.4.7
    Acme_Checkout` — classified findings, zero edits.
-2. After reading the reports: re-run without `--scan-only`. **Approve the plan.**
+2. After reading the reports: re-run without `--dry-run`. **Approve the plan.**
    Rector auto-fixes commit per rule set; manual fixes commit per change; BC breaks are
    written to each module's `UPGRADE.md` for consumers.
 3. Tests run (generated first for uncovered modules), `--diff` review passes,
@@ -575,7 +577,7 @@ tests under each module's `Test/` tree, translations under each module's `i18n/`
 
 1. `/magento2-tools:release Acme_OrderExport` — commits since
    `Acme_OrderExport-1.3.0` contain two `fix:` and one `feat:` → proposes `1.4.0`.
-2. Pre-flight validation passes (`deploy --validate-only --strict`).
+2. Pre-flight validation passes (`deploy --dry-run --strict`).
 3. CHANGELOG and composer.json bumped; tag `Acme_OrderExport-1.4.0` created.
 4. You type `release` → branch + tag pushed → GitHub Release created from the generated
    notes in `.docs/releases/OrderExport-1.4.0.md`.
