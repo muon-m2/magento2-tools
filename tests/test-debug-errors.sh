@@ -220,5 +220,31 @@ count() { bash "$TRIAGE" "$@" | python3 -I -c 'import json,sys; print(json.load(
 [ "$(count var/log/system.log --since=2026-06-02)" = 1 ] || fail "log-triage --since"
 grep -qF '${CLAUDE_SKILL_DIR}/scripts/errors.sh' "$ROOT/skills/debug/SKILL.md" || fail "SKILL.md does not name errors.sh"
 
+# --- masking, case by case
+python3 -I -B - "$ROOT/skills/context/scripts/lib" <<'PY' || FAIL=1
+import sys
+sys.path.insert(0, sys.argv[1])
+from magento_logs import normalise, clean
+bad = 0
+for text, secret in (
+    ('Login failed for "zz-jane.doe"', 'jane'), ("No account for 'janedoe' in 'Springfield'", 'janedoe'),
+    ("No account for 'janedoe' in 'Springfield'", 'Springfield'), ("Invalid option 'janedoe'", 'janedoe'),
+    ("Value of field 'Janedoe' is wrong", 'Janedoe'), ('customer name: Doe, Jane', 'Jane'),
+    ('Shipping address: 12 Main Street; Springfield, Acmeland', 'Springfield'),
+    ('lastname=Doe; Jane wants a refund', 'Jane'),
+    ('Order failed \U000e0049\U000e0047\u180e\ufe0f\u3164 now', '\U000e0049'), ('x\u180ey', '\u180e'), ('x\ufe0fy', '\ufe0f'),
+    ('x\U000f0000y', '\U000f0000'), ('x\u3164y', '\u3164'),
+):
+    for shown in (normalise(text),) + ((clean(text),) if not secret.isascii() else ()):
+        if secret in shown:
+            bad = 1; print('FAIL: private or hidden text is printed: %r -> %r' % (text, shown))
+for text, part in (("Class 'Acme\\Shop\\Model\\Thing' does not exist", 'Acme\\Shop\\Model\\Thing'),
+                   ("Column not found: Unknown column 'is_paid'", "'is_paid'"), ("Module 'Acme_Shop' is missing", 'Acme_Shop'),
+                   ('Prüfung fehlgeschlagen für 東京', 'Prüfung'), ('Undefined array key "sku"', 'sku')):
+    if part not in normalise(text):
+        bad = 1; print('FAIL: a name of the program is lost: %r -> %r' % (text, normalise(text)))
+sys.exit(bad)
+PY
+
 [ "$FAIL" -eq 0 ] && echo "PASS: debug errors"
 exit "$FAIL"

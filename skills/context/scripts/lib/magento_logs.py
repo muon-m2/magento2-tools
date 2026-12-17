@@ -15,6 +15,7 @@ import json
 import os
 import re
 import stat
+import unicodedata
 from datetime import datetime, timezone
 
 LEVEL_RANK = {
@@ -215,12 +216,21 @@ def serialized_strings(raw):
 
 # --- safe text -----------------------------------------------------------------------------------------
 
-UNSAFE = re.compile('[\x00-\x1f\x7f-\x9f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ue000-\uf8ff]+')
+# Not printable as such, but of a visible category: fillers, variation selectors, the combining joiner.
+INVISIBLE = set('\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0')
+
+
+def hidden(char):
+    """Control, format, private and unassigned characters, line separators, and others that show nothing."""
+    return (unicodedata.category(char) in ('Cc', 'Cf', 'Co', 'Cs', 'Cn', 'Zl', 'Zp') or char in INVISIBLE
+            or '\ufe00' <= char <= '\ufe0f' or '\u180b' <= char <= '\u180f' or '\U000e0100' <= char <= '\U000e01ef')
 
 
 def clean(value, limit=200):
     """Text on one line, without characters that could forge or hide output."""
-    text = UNSAFE.sub(' ', str(value).encode('utf-8', 'replace').decode('utf-8'))
+    text = str(value).encode('utf-8', 'replace').decode('utf-8')
+    if not (text.isascii() and text.isprintable()):
+        text = re.sub(' {2,}', ' ', ''.join(' ' if hidden(char) else char for char in text))
     return text if len(text) <= limit else text[:limit] + '…'
 
 
@@ -237,7 +247,7 @@ SECRET_RE = re.compile(
 PERSONAL_RE = re.compile(
     r'\b((?:first|last|middle|full|user|customer|company|shipping|billing)?[_ -]?(?:name|street|city|region|post ?code'
     r'|zip|address|telephone|phone|fax|company|vat(?:[_ -]?id)?|dob|e?mail|user|customer|login|coupon(?:[_ -]?code)?))'
-    r'["\']?\s*[:=]\s*[^,;]*', re.I)
+    r'["\']?\s*[:=].*', re.I)      # to the end: a name or an address has commas of its own
 AFTER_NOUN_RE = re.compile(
     r'\b((?i:token|session|password|secret|coupon|code|sid|key))\s+(?=\S*[a-z][A-Z]|\S*[A-Z]{2}|\S*\d)[^\s,;]+')
 CLASS_RE = re.compile(r'\\?\b[A-Z]\w*(?:\\[A-Z]\w*)+(?:::\$?\w+(?:\(\))?)?|\b[A-Z][A-Za-z]+::\$?[A-Za-z_]+(?:\(\))?'
@@ -256,10 +266,11 @@ PAIR_RE = re.compile(r'(?<![\w.-])([\w.\[\]-]{1,60})=(?:"[^"]*"|\'[^\']*\'|[^\s,
 QUOTED_RE = re.compile(
     r'(?P<before>\b\w+\s+|\bmodule: ?)?(?:(?<!\w)\'(?P<a>.*?)\'(?!\w)|"(?P<b>[^"]*)"|`(?P<c>[^`]*)`|[“„](?P<d>[^”“]*)[”“]|«(?P<e>[^»]*)»)')
 OPEN_QUOTE_RE = re.compile(r'(?:(?<!\w)\'|["`“„«])[^\'"`”»]*$')
-# The quoted word after one of these names a part of the program, not a value.
+# The quoted word after one of these names a part of the program, not a value. Words that also stand before a
+# value of a customer, such as "for", "in", "field" or "option", do not belong here.
 NOUNS = {'class', 'interface', 'trait', 'enum', 'function', 'method', 'column', 'table', 'property', 'constant',
          'module', 'block', 'template', 'constraint', 'area', 'argument', 'attribute', 'parameter', 'extension',
-         'variable', 'index', 'in', 'field', 'type', 'for', 'option', 'element', 'theme', 'indexer', 'consumer'}
+         'index', 'type', 'theme', 'indexer', 'consumer'}
 NAME_RE = re.compile(r'[A-Za-z_$][A-Za-z_.:$-]{0,79}$')
 ID_RE = re.compile(r'[A-Za-z0-9_\-+=~.%]{5,}|[A-Za-z+/=]{32,}')
 NUMBER_RE = re.compile(r'\d(?:[\d.,:/ -]*\d)?')
