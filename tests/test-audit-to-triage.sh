@@ -18,7 +18,7 @@ def doc(skill, kind, findings):
                             for n, (category, sub, title, file) in enumerate(findings)]}, open(skill + '.json', 'w'))
 doc('review', 'review', [('security', 'xss', 'Unescaped note', 'view/frontend/templates/note.phtml'),
                          ('architecture', 'layering', 'Logic in a block', 'Block/Note.php')])
-doc('perf-audit', 'performance', [('n-plus-one', 'n_plus_one_repo', 'Load in a loop', 'Model/Loop.php')])
+doc('perf-audit', 'performance', [('n_plus_one', 'n_plus_one_repo', 'Load in a loop', 'Model/Loop.php')])
 PY
 INPUT_JSONS="review.json perf-audit.json" TARGET_MODULE=Acme_Shop TARGET_PATH=app/code/Acme/Shop RUN_DATE=2026-01-02 \
     bash "$ROOT/skills/audit/scripts/consolidate.sh" > out 2>&1 || { echo "FAIL: consolidate"; cat out; exit 1; }
