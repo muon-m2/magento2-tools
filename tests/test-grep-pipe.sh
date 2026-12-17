@@ -11,8 +11,21 @@ trap 'rm -rf "$WORK"' EXIT
 FAIL=0
 fail() { echo "FAIL: $*"; FAIL=1; }
 
-bad="$(grep -nE '\|[[:space:]]*grep +(-[a-zA-Z]+ +)*-[a-zA-Z]*q' skills/*/scripts/*.sh skills/*/scripts/lib/*.sh hooks/*.sh scripts/*.sh \
-    | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' | grep -vE '\|\|[[:space:]]*grep')"
+# In a test the same pipe fails now and then, or passes when it should not.
+piped() {
+    grep -nE '(^|[^|])\|[[:space:]]*([A-Z_]+=[^ ]* +)*grep +(-[a-zA-Z]+ +)*(-[a-zA-Z]*q|--quiet|--silent)' "$@" \
+        | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#'
+}
+for line in 'x | grep -q y' 'x |grep -i -Eq y' 'x | LC_ALL=C grep -q y' 'a || b | grep -qF y' '| grep --quiet y'; do
+    printf '%s\n' "$line" > "$WORK/line"
+    [ -n "$(piped "$WORK/line" /dev/null)" ] || fail "the check does not see: $line"
+done
+for line in 'x || grep -q y f' 'grep -q y <<< "$x"' 'x | grep y' '# x | grep -q y'; do
+    printf '%s\n' "$line" > "$WORK/line"
+    [ -z "$(piped "$WORK/line" /dev/null)" ] || fail "the check wrongly reports: $line"
+done
+bad="$(piped skills/*/scripts/*.sh skills/*/scripts/lib/*.sh hooks/*.sh scripts/*.sh tests/*.sh tests/lib/*.sh \
+    | grep -v '^tests/test-grep-pipe.sh:')"
 [ -z "$bad" ] || fail "a pipe into grep -q:
 $bad"
 

@@ -17,7 +17,7 @@ checked=0
 for skill_dir in skills/*/; do
     skill="$(basename "$skill_dir")"
     # Only skills that actually emit PHP into a target module/theme.
-    if ! find "${skill_dir}templates" -name '*.php' -type f 2>/dev/null | grep -q .; then
+    if [ -z "$(find "${skill_dir}templates" -name '*.php' -type f 2>/dev/null)" ]; then
         continue
     fi
     checked=$((checked + 1))

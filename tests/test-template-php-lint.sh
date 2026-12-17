@@ -119,7 +119,7 @@ while IFS= read -r tpl; do
         -e 's/{template_name}/promo_banner/g' \
         "$tpl" > "$tmp"
     result="$(php -l "$tmp" 2>&1)"
-    if ! echo "$result" | grep -q 'No syntax errors detected'; then
+    if ! grep -q 'No syntax errors detected' <<< "$result"; then
         echo "FAIL: $tpl"
         echo "$result" | sed 's/^/    /'
         FAIL=1

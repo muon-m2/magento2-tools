@@ -33,7 +33,7 @@ for f in skills/*/scripts/*.sh skills/*/scripts/lib/*.sh scripts/*.sh; do
     (cd "$WORK/cwd" && env -i PATH="$PATH" HOME="$WORK/cwd" bash "$ROOT/$f" --help) \
         >"$WORK/help" 2>"$WORK/err" </dev/null; rc=$?
     [ "$rc" -eq 0 ] || fail "$f: --help exits $rc: $(head -2 "$WORK/err")"
-    head -1 "$WORK/help" | grep -qF "$name — " || fail "$f: --help does not start with '$name — …'"
+    grep -qF "$name — " <<< "$(head -1 "$WORK/help")" || fail "$f: --help does not start with '$name — …'"
     grep -qE '^ *(Usage|Inputs)' "$WORK/help" || fail "$f: --help shows neither Usage nor Inputs"
     [ ! -s "$WORK/err" ] || fail "$f: --help writes to stderr: $(head -1 "$WORK/err")"
     [ -z "$(ls -A "$WORK/cwd")" ] || fail "$f: --help created files"
@@ -42,7 +42,7 @@ for f in skills/*/scripts/*.sh skills/*/scripts/lib/*.sh scripts/*.sh; do
     for code in $(grep -vE '^[[:space:]]*#' "$f" | grep -oE '\b(exit |sys\.exit\()[0-9]+' \
             | grep -oE '[0-9]+$' | sort -un); do
         [ "$code" -gt 2 ] || continue
-        grep -iE '(^|[^a-z])exit' -A6 "$WORK/help" | grep -qE "(^|[^0-9])${code}([^0-9]|$)" \
+        grep -qE "(^|[^0-9])${code}([^0-9]|$)" <<< "$(grep -iE '(^|[^a-z])exit' -A6 "$WORK/help")" \
             || fail "$f: exit code $code is not documented in the header"
     done
 

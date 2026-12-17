@@ -48,7 +48,7 @@ if [ "$A" = "$C" ]; then echo "FAIL: a different file must change the fingerprin
 if [ "$A" = "$D" ]; then echo "FAIL: a different title must change the fingerprint"; FAIL=1; fi
 if [ "$A" = "$E" ]; then echo "FAIL: a different producer must change the fingerprint"; FAIL=1; fi
 
-if ! printf '%s' "$A" | grep -Eq '^[0-9a-f]{64}$'; then
+if ! grep -Eq '^[0-9a-f]{64}$' <<< "$A"; then
     echo "FAIL: fingerprint is not 64 lowercase hex chars: '$A'"
     FAIL=1
 fi

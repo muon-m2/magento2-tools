@@ -59,7 +59,7 @@ archive="$(cd "$STORE" && bash "$SNAPSHOT" "$WORK/out-vendor" --include-vendor 2
 rm -rf "$STORE/vendor"
 (cd "$STORE" && tar -xzf "$archive") || fail "the archive with vendor/ cannot be extracted"
 diff -r "$WORK/vendor.before" "$STORE/vendor" || fail "vendor/ is not complete after the restore"
-tar -tzf "$archive" | grep -qE '^var/cache/.' && fail "the archive holds the store's var/cache"
+grep -qE '^var/cache/.' <<< "$(tar -tzf "$archive")" && fail "the archive holds the store's var/cache"
 
 # Without a vendor/ the archive would lack what the user asked for, and nobody would know before the rollback.
 rm -rf "$STORE/vendor"
@@ -83,7 +83,7 @@ PHP
     printf '#!/usr/bin/env bash\necho "CREATE TABLE t (id INT);"\n' > "$WORK/stub/mysqldump"
     out="$(cd "$STORE" && TMPDIR="$WORK/tmp" PATH="$WORK/stub:$PATH" bash "$SNAPSHOT" "$WORK/db2" --include-db 2>/dev/null)"
     [ -f "$out" ] || fail "--include-db: printed '$out', which does not exist"
-    gunzip < "$(ls "$WORK/db2"/db-*.sql.gz)" | grep -q 'CREATE TABLE' || fail "the dump is not readable"
+    { gunzip < "$(ls "$WORK/db2"/db-*.sql.gz)" > "$WORK/dump.sql" && grep -q 'CREATE TABLE' "$WORK/dump.sql"; } || fail "the dump is not readable"
     [ -z "$(ls -A "$WORK/tmp")" ] || fail "snapshot.sh left temporary files: $(ls "$WORK/tmp")"
 fi
 

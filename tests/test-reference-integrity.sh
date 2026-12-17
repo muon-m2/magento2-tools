@@ -83,7 +83,7 @@ while IFS= read -r doc; do
         fi
         # Fall back to any skill dir under skills/ — registry/cross-cutting docs
         # legitimately reference templates and references from other skills.
-        if find skills -mindepth 2 -maxdepth 6 -path "*/${rel}" -print -quit | grep -q .; then
+        if [ -n "$(find skills -mindepth 2 -maxdepth 6 -path "*/${rel}" -print -quit)" ]; then
             continue
         fi
         echo "missing reference: ${ref} (in ${doc})"

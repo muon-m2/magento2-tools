@@ -31,7 +31,7 @@ JSON
 cp -R skills/context/scripts/lib skills/context/scripts/context-summary.sh "$WORK/stub/scripts/"
 printf '#!/usr/bin/env bash\necho "$@" > "%s/args"\ncat "%s"\n' "$WORK" "$WORK/doc.json" > "$WORK/stub/scripts/resolve-context.sh"
 OUT="$(cd "$WORK/shop" && CLAUDE_SKILL_DIR="$WORK/stub" bash "$WORK/cmd.sh")" || fail "the summary command failed"
-has() { printf '%s\n' "$OUT" | grep -qF -- "$1" || fail "summary lacks: $1"; }
+has() { grep -qF -- "$1" <<< "$OUT" || fail "summary lacks: $1"; }
 has "$WORK/shop"
 has '.claude/.cache/context.json'
 for field in 'vendor="Acme"' 'magento_root="src"' 'module_dir="src/app/code"' 'docs_root=".docs"' 'execution_mode=null' \
@@ -40,7 +40,7 @@ for field in 'vendor="Acme"' 'magento_root="src"' 'module_dir="src/app/code"' 'd
     'magento_cli=null' 'composer="composer"' 'theme.frontend="hyva"' 'active-theme unverified' 'theme.adminhtml=null' \
     '"installed": true' '"active": false' 'phpcs=vendor/bin/phpcs' 'curl=curl'; do has "$field"; done
 # Honest gaps: what is missing is named, with the reason when there is one.
-printf '%s\n' "$OUT" | grep -E '^tools null:' | grep -F phpstan | grep -qF headless_browser || fail "missing tools are not listed"
+grep -qF headless_browser <<< "$(grep -E '^tools null:' <<< "$OUT" | grep -F phpstan)" || fail "missing tools are not listed"
 has "unsupported value 'fast'"
 
 # --no-cache reaches the resolver; a word it does not know is refused, not ignored.
@@ -56,7 +56,7 @@ grep -q 'WARN: context-summary: .*python3' "$WORK/err" || fail "no warning witho
 while IFS= read -r ref; do
     key="${ref#ctx.}"
     case "$key" in tools*|resolution_source*|theme|theme.breeze*) continue ;; esac
-    printf '%s\n' "$OUT" | grep -qE "(^| )${key//./\\.}=" || fail "skills use {$ref}, the summary does not show it"
+    grep -qE "(^| )${key//./\\.}=" <<< "$OUT" || fail "skills use {$ref}, the summary does not show it"
 done < <(grep -rohE '\{ctx\.[a-z0-9_.]+\}' skills commands agents | tr -d '{}' | sort -u)
 
 # A resolver that fails or prints no JSON must not look like a resolved context.

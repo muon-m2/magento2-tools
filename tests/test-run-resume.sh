@@ -12,8 +12,8 @@ trap 'rm -rf "$WORK"' EXIT
 unset DOCS_ROOT GIT_DIR GIT_WORK_TREE
 FAIL=0
 fail() { echo "FAIL: $1"; FAIL=1; }
-has() { printf '%s\n' "$2" | grep -qF -- "$3" || fail "$1: no '$3' in: $2"; }
-hasnt() { if printf '%s\n' "$2" | grep -qF -- "$3"; then fail "$1: unexpected '$3' in: $2"; fi; }
+has() { grep -qF -- "$3" <<< "$2" || fail "$1: no '$3' in: $2"; }
+hasnt() { if grep -qF -- "$3" <<< "$2"; then fail "$1: unexpected '$3' in: $2"; fi; }
 rm_() { bash "$RM" "$@"; }
 resume() { OUT="$(rm_ resume "$1" 2>&1)"; RC=$?; }
 field() { python3 -I -c 'import json,sys; print(eval(sys.argv[2], {"d": json.load(open(sys.argv[1]))}))' ".docs/runs/$1.json" "$2"; }
@@ -93,7 +93,7 @@ rm_ state "$id" --next=x; git checkout -q -b other; resume "$id"; has "another b
 git mv New.php Moved.php; rm_ state "$id" --next=x; resume "$id"; [ "$RC" -eq 0 ] || fail "a renamed file: exit $RC: $OUT"
 has "target list" "$(rm_ open upgrade --target=Acme_B)" "$id"
 (mkdir "$WORK/nogit" && cd "$WORK/nogit" && i="$(GIT_CEILING_DIRECTORIES="$WORK" rm_ start fix)" &&
-    { out="$(GIT_CEILING_DIRECTORIES="$WORK" rm_ resume "$i")"; [ $? -eq 3 ]; } && printf '%s' "$out" | grep -q 'not compared: not a git repository') ||
+    { out="$(GIT_CEILING_DIRECTORIES="$WORK" rm_ resume "$i")"; [ $? -eq 3 ]; } && grep -q 'not compared: not a git repository' <<< "$out") ||
     fail "without git the code must be reported as not compared"
 
 # --- what cannot be hashed is never "unchanged"
@@ -104,10 +104,10 @@ ln -s dir dirlink; mkdir "$WORK/outside"; echo secret > "$WORK/outside/file"; ln
 mkfifo pipe; git rm -q Total.php
 id2="$(rm_ start upgrade --target=Acme_U)"
 resume "$id2"; [ "$RC" -eq 3 ] || fail "unhashable paths: exit $RC: $OUT"
-for p in nested dirlink outlink; do printf '%s\n' "$OUT" | grep 'code:     not compared' | grep -qF "$p" || fail "$p is not reported as not compared: $OUT"; done
+for p in nested dirlink outlink; do grep -qF "$p" <<< "$(grep 'code:     not compared' <<< "$OUT")" || fail "$p is not reported as not compared: $OUT"; done
 hasnt "a deleted file is known to be gone" "$(printf '%s\n' "$OUT" | grep 'not compared')" "Total.php"
 [ "$(field "$id2" 'd["code"]["uncommitted"]["Total.php"]')" = absent ] || fail "a deleted file has no marker of its own"
-echo back > Total.php; resume "$id2"; printf '%s\n' "$OUT" | grep 'CHANGED since' | grep -q Total.php || fail "a deleted file that came back: $OUT"
+echo back > Total.php; resume "$id2"; grep -q Total.php <<< "$(grep 'CHANGED since' <<< "$OUT")" || fail "a deleted file that came back: $OUT"
 rm_ finish "$id2" aborted --reason=test
 rm -rf nested dir dirlink outlink pipe; git checkout -q HEAD -- Total.php
 id2="$(rm_ start fix --target=links)"
@@ -186,7 +186,7 @@ OUT="$(rm_ open fix 2>"$WORK/err")"; RC=$?
 [ "$RC" -eq 0 ] || fail "open with a broken file: exit $RC"
 has "a 1.0 manifest" "$OUT" "$old"; has "a 1.0 manifest" "$OUT" "next:     not recorded"
 [ "$(grep -c '^WARN: .*cannot read' "$WORK/err")" -eq 2 ] || fail "broken manifests are not named: $(cat "$WORK/err")"
-printf '%s' "$OUT" | LC_ALL=C grep -q $'\x1b' && fail "control characters reach the terminal"
+LC_ALL=C grep -q $'\x1b' <<< "$OUT" && fail "control characters reach the terminal"
 resume "$old"; [ "$RC" -eq 3 ] || fail "resume of a 1.0 manifest: exit $RC: $OUT"
 has "1.0 manifest" "$OUT" "approval: rca: ASK AGAIN"; has "1.0 manifest" "$OUT" "2.4.2 ->"
 has "1.0 manifest" "$OUT" "not compared: the run recorded no git state"

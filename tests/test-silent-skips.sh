@@ -50,10 +50,10 @@ for p in "${PLACES[@]}" "$WORK/app/code/Acme/Test" "$WORK/Test/it's here/Acme/No
     out 'Missing declare(strict_types=1): Model/A.php' "verify-created $p"
     out 'Missing declare(strict_types=1): Controller/Adminhtml/Test/Send.php' "verify-created $p"
     noout 'strict_types=1): Test/' "verify-created $p"
-    grep -E 'Helper\* or|Forbidden|raw SQL' "$WORK/out" | grep -q 'ATest.php' && fail "verify-created $p: test code"
-    grep 'Helper\* or' "$WORK/out" | grep -q 'Model/OrderHelper.php' || fail "verify-created $p: class names"
-    grep 'Forbidden constructs' "$WORK/out" | grep -q 'Model/A.php' || fail "verify-created $p: forbidden constructs"
-    grep 'raw SQL' "$WORK/out" | grep -q 'Model/OrderHelper.php' || fail "verify-created $p: raw SQL"
+    grep -q 'ATest.php' <<< "$(grep -E 'Helper\* or|Forbidden|raw SQL' "$WORK/out")" && fail "verify-created $p: test code"
+    grep -q 'Model/OrderHelper.php' <<< "$(grep 'Helper\* or' "$WORK/out")" || fail "verify-created $p: class names"
+    grep -q 'Model/A.php' <<< "$(grep 'Forbidden constructs' "$WORK/out")" || fail "verify-created $p: forbidden constructs"
+    grep -q 'Model/OrderHelper.php' <<< "$(grep 'raw SQL' "$WORK/out")" || fail "verify-created $p: raw SQL"
 
     run bash "$S/a11y-audit/scripts/scan-templates.sh" "$p"
     out 'templates/a.phtml' "a11y $p"; out 'templates/test/b.phtml' "a11y $p"
@@ -110,7 +110,7 @@ for p in shop shop/src "$WORK/shop/src"; do
     for f in pub/index.php Note/pub/static/b.php Note/var/b.php Note/Model/b.php; do out "$f" "secret-scan $p"; done
     for d in pub/static var generated vendor; do
         noout "src/$d/" "secret-scan $p"
-        grep 'INFO: secret-scan: ' "$WORK/err" | grep -qF "src/$d" || { fail "secret-scan $p: $d is not named"; cat "$WORK/err"; }
+        grep -qF "src/$d" <<< "$(grep 'INFO: secret-scan: ' "$WORK/err")" || { fail "secret-scan $p: $d is not named"; cat "$WORK/err"; }
     done
     err 'WARN: secret-scan: ' "secret-scan $p"; err 'Acme/Linked' "secret-scan $p"
 done

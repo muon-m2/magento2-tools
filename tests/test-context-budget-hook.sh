@@ -108,7 +108,7 @@ run "non-numeric threshold falls back to 200k"     warn   "$(prompt_payload "$tm
 # Linux caps one argv/env string at 128 KiB; a command with a long pasted log must still warn.
 big() { # desc expected-key payload-json, where @BIG@ becomes 300 KB of text
     python3 -c 'import sys; print(sys.argv[1].replace("@BIG@", "x" * 300000))' "$3" > "$tmp/big.json"
-    if bash "$HOOK" < "$tmp/big.json" 2>/dev/null | grep -q "$2"; then
+    if grep -q "$2" <<< "$(bash "$HOOK" < "$tmp/big.json" 2>/dev/null)"; then
         printf '  ok   %s\n' "$1"
     else
         printf '  FAIL %s: no output (payload never reached python3)\n' "$1"; FAIL=1

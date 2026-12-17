@@ -42,7 +42,7 @@ echo more >> mod/etc/c.xml
 g commit -qam second
 out="$(bash "$SCRIPT" mod v1 2>/dev/null)"; rc=$?
 [ "$rc" = "0" ] || fail "clean tree: exit $rc, expected 0"
-printf '%s\n' "$out" | grep -qx 'mod/etc/c.xml' || fail "clean tree: committed change not listed: [$out]"
+grep -qx 'mod/etc/c.xml' <<< "$out" || fail "clean tree: committed change not listed: [$out]"
 
 # 2. Uncommitted edit, untracked new file, staged new file — the state feature's R* reviews run in.
 echo b >> mod/a.php
@@ -53,10 +53,10 @@ echo gen > mod/gen.php          # untracked AND gitignored
 out="$(bash "$SCRIPT" mod v1 2>/dev/null)"; rc=$?
 [ "$rc" = "0" ] || fail "dirty tree: exit $rc, expected 0 (reported: $(bash "$SCRIPT" mod v1 2>&1 >/dev/null))"
 for f in mod/a.php mod/b.php mod/s.php mod/etc/c.xml; do
-    printf '%s\n' "$out" | grep -qx "$f" || fail "dirty tree: $f not listed: [$out]"
+    grep -qx "$f" <<< "$out" || fail "dirty tree: $f not listed: [$out]"
 done
-printf '%s\n' "$out" | grep -q 'notes.txt' && fail "dirty tree: the extension filter no longer applies: [$out]"
-printf '%s\n' "$out" | grep -q 'gen.php' && fail "dirty tree: a gitignored file was listed: [$out]"
+grep -q 'notes.txt' <<< "$out" && fail "dirty tree: the extension filter no longer applies: [$out]"
+grep -q 'gen.php' <<< "$out" && fail "dirty tree: a gitignored file was listed: [$out]"
 [ "$(printf '%s\n' "$out" | sort | uniq -d)" = "" ] || fail "dirty tree: a path was listed twice: [$out]"
 
 # 3. From inside the module: paths stay relative to the repo root, as the header promises.
@@ -64,7 +64,7 @@ printf '%s\n' "$out" | grep -q 'gen.php' && fail "dirty tree: a gitignored file 
 out="$(cd mod && bash "$SCRIPT" . v1 2>/dev/null)"; rc=$?
 [ "$rc" = "0" ] || fail "subdirectory: exit $rc, expected 0"
 for f in mod/a.php mod/b.php; do
-    printf '%s\n' "$out" | grep -qx "$f" || fail "subdirectory: $f not listed root-relative: [$out]"
+    grep -qx "$f" <<< "$out" || fail "subdirectory: $f not listed root-relative: [$out]"
 done
 
 # 4. The short-circuit contract survives: a module with no changes at all still exits 1.
