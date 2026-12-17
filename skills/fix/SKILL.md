@@ -49,6 +49,8 @@ root-cause analysis, the minimal fix, a regression test, and review.
   `superpowers:test-driven-development`), also not when it is installed. The reasons: `context/references/process-skills.md`.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
 - **After a context compaction,** re-read the reference for the phase in progress before continuing.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -59,6 +61,9 @@ root-cause analysis, the minimal fix, a regression test, and review.
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `{ctx.vendor}`, `{ctx.runner}`, `{ctx.magento_cli}`,
 `{ctx.magento_root}`, `{ctx.tools}`. If `magento_cli` is null, reproduction Phase 2 will
 be limited to static log analysis — note this up-front.
+
+**Unfinished run.** Before anything else, look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. An approval from another run, or of content that has changed, never counts.
 
 Then ensure work happens on a dedicated branch. If the current branch is the default
 (`main`) or a detached HEAD, create `bugfix/{slug}` before any commit. All per-phase
@@ -181,20 +186,9 @@ Save report per `templates/report.md` to `{output_root}/bug-fixes/{slug}/report.
 - Regression test path
 - Review findings remediated
 - Deploy result (if Phase 6 ran)
-- Severity classification
+- Severity: the class in `references/rca-format.md` §"Bug Classification". It never gates Phase 6
 
 Optional: open a PR. Same shape as `feature` PR step.
-
-## Bug Classification
-
-Classify at the start of Phase 7. The class never gates Phase 6:
-
-| Class    | Definition                                  | Default deploy timing            |
-|----------|---------------------------------------------|----------------------------------|
-| Critical | Production down, data loss, security breach | Immediate                        |
-| High     | Major functional break on common path       | Next deploy window               |
-| Medium   | Edge case with workaround                   | Bundled with next feature deploy |
-| Low      | Cosmetic / minor inconvenience              | Discretionary                    |
 
 ## Edge Cases
 
@@ -205,7 +199,7 @@ reproduced, or needs a schema, data or config change.
 ## Inputs
 
 ```
-/fix "<bug description>" [--module=<Vendor>_<Module>] [--dry-run] [flags below]
+/fix "<bug description>" [--module=<Vendor>_<Module>] [--dry-run] [--parent=<run id>] [flags below]
 ```
 
 Shared flags and old spellings: `context/references/cli-contract.md`. This skill takes no `--yes`.
@@ -240,7 +234,7 @@ Plus per-task git commits per `references/commit-format.md`.
 - `references/log-targets.md` — Phase 1, for `var/report` files and module logs.
 - `references/reproduction-patterns.md` — Phase 2: HTTP, CLI, cron, queue, GraphQL recipes.
 - `references/stack-trace-reading.md` — Phase 3, for a trace through plugins, observers or preferences.
-- `references/rca-format.md` — Phase 3.
+- `references/rca-format.md` — Phase 3, and Phase 7 for the bug class.
 - `references/deferred-bugs.md` — Phase 3, when there is more than one defect.
 - `references/regression-test-patterns.md` — Phase 4: patterns by bug class.
 - `references/commit-format.md` — Phase 4, before the first commit.

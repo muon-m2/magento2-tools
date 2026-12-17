@@ -20,6 +20,7 @@ is not listed, say so, do not guess.
 | `--verbose` | Print detail that otherwise goes only to the log file | — |
 | `--agents`, `--inline` | Execution mode, see `execution-modes.md` | — |
 | `--docs-root=<path>` | Output root, see `artifact-layout.md` | — |
+| `--parent=<run id>` | Passed by a calling skill, not by a user: the run that this one belongs to, see `run-manifest.md`. It carries no approval | — |
 
 A flag that only one skill takes stays in that skill's Inputs section. `--mode=` picks a skill's
 variant, so its values differ by skill and each skill lists them.

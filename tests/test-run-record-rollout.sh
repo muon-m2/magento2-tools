@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The skills that write a run manifest say so in one line and take --parent; the three that can be
+# continued look for an unfinished run and never carry an approval over.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not found"; exit 77; }
+
+python3 -I - <<'PY'
+import re, sys
+RECORDS = ['feature', 'fix', 'remediate', 'upgrade', 'release', 'triage', 'module-create', 'review']
+RESUMES = ['fix', 'remediate', 'upgrade']
+REF = 'skills/context/references/'
+bad = []
+read = lambda p: open(p, encoding='utf-8').read()
+def section(text, name):
+    m = re.search(rf'^## {re.escape(name)}.*?\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+    return m.group(1) if m else ''
+
+manifest, resume = read(REF + 'run-manifest.md'), read(REF + 'run-resume.md')
+use = section(manifest, 'Use in a skill')
+for name in RECORDS:
+    text = read(f'skills/{name}/SKILL.md')
+    if '`context/references/run-manifest.md` §"Use in a skill"' not in section(text, 'Core Rules'):
+        bad.append(f'{name}: Core Rules do not send the reader to run-manifest.md')
+    if '--parent=<run id>' not in section(text, 'Inputs'): bad.append(f'{name}: Inputs do not take --parent')
+    if not re.search(rf'^\| [^|]*`{name}`[^|]*\|', use, re.M): bad.append(f'run-manifest.md: no target and gates for {name}')
+if '`--parent=<run id>`' not in read(REF + 'cli-contract.md'): bad.append('cli-contract.md: no --parent')
+if not re.search(r'failed write never stops the work', use): bad.append('run-manifest.md: a failed write must not stop the work')
+
+for name in RESUMES:
+    phase0 = re.search(r'^### Phase 0.*?(?=^### )', read(f'skills/{name}/SKILL.md'), re.M | re.S).group(0)
+    if '§"Find an unfinished run"' not in phase0: bad.append(f'{name}: Phase 0 does not look for an unfinished run')
+    for word in ('continue', 'start fresh', 'stop'):
+        if word not in phase0: bad.append(f'{name}: Phase 0 does not offer "{word}"')
+    if not re.search(r'approval.{0,80}(another run|changed)', phase0, re.S): bad.append(f'{name}: Phase 0 does not say which approvals count')
+    if f'| `{name}` |' not in resume: bad.append(f'run-resume.md: no row for {name}')
+if 'Nothing that was approved in the old run' not in resume: bad.append('run-resume.md: a fresh start must not inherit approvals')
+if 'ASK AGAIN' not in resume: bad.append('run-resume.md: does not say what ASK AGAIN means')
+
+for b in bad: print('FAIL:', b)
+if bad: sys.exit(1)
+print(f'PASS: {len(RECORDS)} skills write a run record, {len(RESUMES)} can be continued')
+PY

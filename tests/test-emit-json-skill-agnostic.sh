@@ -62,7 +62,7 @@ if [ -e "$WORK/nover" ]; then echo "FAIL: output written without SKILL_VERSION";
 # with the placeholders filled: it must save the JSON and the SARIF under one name.
 CMD="$(awk '/SKILL_NAME=review/{p=1} p&&/```/{exit} p' skills/review/SKILL.md \
     | sed -e 's/<full|quick|diff>/diff/' -e "s#<findings.json>#$WORK/findings.json#" \
-          -e 's/<Vendor_Module>/Acme_Test/' -e 's#<ref>#origin/main#' -e 's#<path>#src/app/code/Acme/Test#')"
+          -e 's/<Vendor_Module>/Acme_Test/' -e 's/<run id>/20261216T181500Z-review-a1b2c3/' -e 's#<ref>#origin/main#' -e 's#<path>#src/app/code/Acme/Test#')"
 CLAUDE_PLUGIN_ROOT="$PWD" DOCS_ROOT_ARG="$WORK/review-docs" bash -c "$CMD" 2>"$WORK/review.err" || {
     echo "FAIL: the emitter command in review/SKILL.md failed: $(cat "$WORK/review.err")"; exit 1; }
 python3 -I - "$WORK/review-docs/reviews" <<'PY' || exit 1

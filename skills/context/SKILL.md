@@ -116,7 +116,7 @@ The rest is shared. The skill or phase that needs one names it; do not read them
 |-------|------|
 | Names, PHP style, module hygiene, tokens | `naming.md`, `php-coding-style.md`, `module-hygiene.md`, `placeholder-schema.md` |
 | Findings | `finding-shape.md` to write one, `findings-schema.md` for emitters, `severity.md`, `fix-routing.md` |
-| Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `changelog-format.md`, `skill-versioning.md` |
+| Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `run-resume.md`, `changelog-format.md`, `skill-versioning.md` |
 | Running a skill | `shared-rules.md`, `source-of-truth.md`, `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `output-budget.md` |
 | Tests | `tdd-discipline.md`, `runtime-test-tooling.md` |
 
@@ -136,7 +136,7 @@ The rest is shared. The skill or phase that needs one names it; do not read them
   for the full list of files that could not be read.
 - `${CLAUDE_SKILL_DIR}/scripts/probe-tools.sh` — reusable tool-probe helper.
 - `${CLAUDE_SKILL_DIR}/scripts/skill-version.sh <skill>…` — fills `{skill_versions}` in report templates.
-- `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — creates and appends to a run manifest.
+- `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — writes a run manifest, lists unfinished runs and checks what changed.
 - `${CLAUDE_SKILL_DIR}/scripts/lib/common.sh` — logging, `--help` and version lookup for all scripts.
 
 ## Acceptance Criteria

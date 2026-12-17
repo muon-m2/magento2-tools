@@ -70,6 +70,8 @@ Skill versions:
   - {ContributingSkillA}@{Version}
   - {ContributingSkillB}@{Version}
   - context@{Version}
+  - magento2-tools@{Version}
+  - run {run id}                  # only inside a recorded run
 ```
 
 Fill the list with `context/scripts/skill-version.sh <lead skill> <skill>… context`. Templates

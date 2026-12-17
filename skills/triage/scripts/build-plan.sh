@@ -166,7 +166,7 @@ import os
 import subprocess
 import sys
 
-SUPPORTED_MAJOR, SUPPORTED_MINOR = 1, 1
+SUPPORTED_MAJOR, SUPPORTED_MINOR = 1, 2
 
 SEV_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 
@@ -366,7 +366,7 @@ for path in paths:
         major, minor = SUPPORTED_MAJOR, SUPPORTED_MINOR
         scanner_errors.append({"scanner": "triage-ingest",
                                "stderr": f"{path}: unparseable schemaVersion {raw_ver!r}, "
-                                         "assuming 1.1"})
+                                         f"assuming {SUPPORTED_MAJOR}.{SUPPORTED_MINOR}"})
     if major != SUPPORTED_MAJOR:
         sys.stderr.write(
             f"FAIL: build-plan: {path} is findings schema {raw_ver}; this builder speaks "

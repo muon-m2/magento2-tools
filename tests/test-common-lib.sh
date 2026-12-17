@@ -83,7 +83,8 @@ unset CONTEXT_FILE
 SV=skills/context/scripts/skill-version.sh
 r="$(awk '/^version:/{print $2; exit}' skills/review/SKILL.md)"; c="$(awk '/^version:/{print $2; exit}' skills/context/SKILL.md)"
 [ "$(bash $SV review context)" = "- review@$r
-- context@$c" ] || fail "skill-version list: $(bash $SV review context)"
+- context@$c
+- magento2-tools@$(python3 -I -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')" ] || fail "skill-version list: $(bash $SV review context)"
 [ "$(bash $SV --json review context)" = "[\"review@$r\",\"context@$c\"]" ] || fail "skill-version --json"
 [ "$(bash $SV --bare review)" = "$r" ] || fail "skill-version --bare"
 out="$(bash $SV review nope 2>/dev/null)"; rc=$?

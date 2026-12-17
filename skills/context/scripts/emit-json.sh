@@ -32,6 +32,7 @@
 #                   redirect output into the Magento tree. See the "Artifact location"
 #                   rule in context/SKILL.md.
 #   OUTPUT_DIR      default: {DOCS_ROOT}/reviews
+#   M2_RUN_ID       The run this report belongs to (run-manifest.sh). Written as runId, null without it.
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json to stdout AND saves to file. The path is printed on
@@ -80,6 +81,7 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 CONTEXT_SKILL_VERSION="$(m2_skill_version context)" || exit 2
+PLUGIN_VERSION="$(m2_plugin_version)" || PLUGIN_VERSION=""
 
 if [ "${M2_BASENAME_CLAIMED:-0}" != "1" ]; then
     OUTPUT_BASENAME="$(m2_claim_basename "$OUTPUT_DIR" "$OUTPUT_BASENAME" json)" || exit 2
@@ -89,6 +91,8 @@ OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
 trap 'rc=$?; [ "$rc" -eq 0 ] || rm -f "$OUTPUT_FILE"' EXIT
 
 CONTEXT_SKILL_VERSION="$CONTEXT_SKILL_VERSION" \
+PLUGIN_VERSION="$PLUGIN_VERSION" \
+M2_RUN_ID="${M2_RUN_ID:-}" \
 FINDINGS_FILE="$FINDINGS_FILE" \
 TARGET_MODULE="$TARGET_MODULE" \
 TARGET_PATH="$TARGET_PATH" \
@@ -259,8 +263,15 @@ for f in findings:
     # the fingerprint the originating dimension assigned.
     f.setdefault("fingerprint", _fingerprint(skill_name, f))
 
+run_id = os.environ['M2_RUN_ID'] or None
+if run_id and not re.fullmatch(r'\d{8}T\d{6}Z-[a-z0-9-]+-[0-9a-f]{6}', run_id):
+    print("WARN: emit-json: M2_RUN_ID is not a run id, so the report names no run", file=sys.stderr)
+    run_id = None
+
 document = {
-    'schemaVersion': '1.1',
+    'schemaVersion': '1.2',
+    'pluginVersion': os.environ['PLUGIN_VERSION'] or None,
+    'runId': run_id,
     'skill': skill_name,
     'skillVersion': skill_version,
     'skillVersions': skill_versions,

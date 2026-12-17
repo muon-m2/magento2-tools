@@ -4,6 +4,10 @@ Bug ID: {slug}
 Date: {YYYY-MM-DD}
 Status: Resolved
 Approval: {approved | approved with the batch by `remediate`}
+Run: {started in one go | continued on {YYYY-MM-DD}, with what had changed}
+Skill versions:
+
+{skill_versions}
 
 ## Symptom
 

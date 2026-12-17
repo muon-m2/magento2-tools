@@ -3,7 +3,8 @@
 # version is written. Use it to fill {skill_versions} in a report template.
 #
 # Usage:
-#   skill-version.sh <skill>…            one "- skill@version" line per skill, in the given order
+#   skill-version.sh <skill>…            one "- skill@version" line per skill, in the given order, then
+#                                        the plugin's, and "- run <run id>" when M2_RUN_ID is set
 #   skill-version.sh --bare <skill>      the version alone
 #   skill-version.sh --json <skill>…     a JSON array, the shape of skillVersions[]
 #   skill-version.sh --plugin            the plugin version
@@ -39,4 +40,11 @@ for skill in "$@"; do
     esac
 done
 [ "$MODE" != json ] || OUT="[${OUT}]"
+if [ "$MODE" = list ]; then
+    version="$(m2_plugin_version)" || exit 1
+    OUT="${OUT}
+- magento2-tools@${version}"
+    [ -z "${M2_RUN_ID:-}" ] || OUT="${OUT}
+- run ${M2_RUN_ID}"
+fi
 printf '%s\n' "$OUT"

@@ -3,8 +3,8 @@
 # (emit-json.sh + emit-sarif.sh). Pins the full emitted shape against checked-in golden
 # files so any regression in the document structure fails loudly.
 #
-# The only non-deterministic field is emit-json's `runAt` (a UTC timestamp); it is
-# normalized to a fixed placeholder before comparison. emit-sarif derives its only
+# Two fields change without an emitter change: `runAt` (a UTC timestamp) and `pluginVersion` (every
+# release). Both are normalized to a fixed placeholder before comparison. emit-sarif derives its only
 # timestamp (endTimeUtc) from that runAt, so feeding it the normalized JSON makes the
 # SARIF deterministic too.
 #
@@ -41,11 +41,13 @@ SKILL_VERSION="2.3.0" \
 SKILL_VERSIONS_JSON='["review@2.3.0","context@1.6.0"]' \
 OUTPUT_DIR="$WORK" \
 OUTPUT_BASENAME="golden" \
+M2_RUN_ID="20261216T181500Z-review-a1b2c3" \
 bash "$EMIT_JSON" > "$WORK/emit-json.raw.json" 2>"$WORK/emit-json.err" || {
     echo "FAIL: emit-json.sh exited non-zero:"; sed 's/^/    /' "$WORK/emit-json.err" >&2; exit 1; }
 
-# 2. Normalize the runAt timestamp value.
-sed 's#"runAt": "[^"]*"#"runAt": "'"$PLACEHOLDER"'"#g' \
+# 2. Normalize the two values.
+sed -e 's#"runAt": "[^"]*"#"runAt": "'"$PLACEHOLDER"'"#g' \
+    -e 's#"pluginVersion": "[^"]*"#"pluginVersion": "0.0.0"#' \
     "$WORK/emit-json.raw.json" > "$WORK/emit-json.norm.json"
 
 # 3. Feed the normalized JSON into emit-sarif.sh; capture stdout (the SARIF).

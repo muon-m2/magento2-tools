@@ -26,6 +26,8 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
   own commit. Reverting one shouldn't lose others.
 - **Test before declare-done.** A passing test suite is the gate to Phase 7.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -35,6 +37,9 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture current Magento + PHP versions, framework constraint,
 runner, tools (rector, phpstan, semgrep).
+
+**Unfinished run.** Before anything else, look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. An approval from another run, or of content that has changed, never counts.
 
 ### Phase 1 — Target Resolution
 
@@ -71,8 +76,9 @@ Emit a **scan report**: each finding categorized as:
 
 ### Phase 3 — Plan (APPROVAL GATE)
 
-Present the scan report grouped by category and wait for approval, per
-`context/references/approval-gate.md`.
+Save the plan, which is the scan report grouped by category with one id per change, to
+`{output_root}/runs/{run id}/plan.md`, so that an interrupted run can be continued. A dry run saves only its report.
+Present it and wait for approval, per `context/references/approval-gate.md`.
 
 `--yes` pre-approves the known-safe Rector rules only. Every other change in the plan still asks
 here; with nothing else in the plan, the run goes on to Phase 4.
@@ -118,7 +124,7 @@ The JSON + SARIF siblings: write the findings array to a temp file, per `context
 `deprecation` / `bc_break` / `magento_compat` / `php_compat`, severity per `context/references/severity.md`), then run:
 
 ```bash
-FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> DOCS_ROOT=<output_root> \
+M2_RUN_ID=<run id> FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> DOCS_ROOT=<output_root> \
 OUTPUT_BASENAME=<Vendor>_<Module>-upgrade-<from>-to-<to>-<date> \
 bash ${CLAUDE_SKILL_DIR}/scripts/emit-report.sh > /dev/null
 ```
@@ -131,7 +137,7 @@ Under `--dry-run` the three files hold the scan report, and the Markdown is titl
 
 ```
 /upgrade --module=<Vendor>_<Module>[,<Vendor>_<Module>…] --to-magento=2.4.7 --to-php=8.3 [--yes] [--dry-run]
-         [--include-bc-breaks] [--no-cache] [--docs-root=<path>]
+         [--include-bc-breaks] [--no-cache] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 A bare `<Vendor>_<Module>[,<Module>]` argument works too. Shared flags, old spellings and the limits
