@@ -1,6 +1,6 @@
 ---
 name: docs
-version: 1.4.2
+version: 1.5.0
 description: >-
   Generate or refresh a Magento 2 module's documentation from its code: README, developer and user
   guides, REST/GraphQL reference, CHANGELOG scaffold, OpenAPI, `.http` file, Postman collection.

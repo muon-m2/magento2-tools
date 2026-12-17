@@ -1,6 +1,6 @@
 ---
 name: perf-audit
-version: 1.3.0
+version: 1.4.0
 description: >-
   Performance audit of a Magento 2 module or site: N+1 queries, caching, indexers, queues,
   expensive plugins. Use for slowness or a pre-launch performance check. Static, optional runtime

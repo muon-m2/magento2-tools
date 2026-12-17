@@ -1,6 +1,6 @@
 ---
 name: admin-listing
-version: 1.1.3
+version: 1.2.0
 description: >-
   Generate a Magento 2 admin grid (adminhtml UI-component listing): listing XML, DataProvider,
   columns, filters, actions column, mass actions. Use to add an admin grid, data grid or listing

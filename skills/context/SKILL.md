@@ -1,6 +1,6 @@
 ---
 name: context
-version: 1.16.1
+version: 1.17.0
 description: >-
   Resolve the Magento 2 project context once: vendor prefix, edition, Magento and PHP version,
   runner (Docker or bare PHP), Magento CLI, theme, quality tools. Library skill: the other

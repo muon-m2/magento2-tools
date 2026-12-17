@@ -1,6 +1,6 @@
 ---
 name: breeze-adapt
-version: 1.0.2
+version: 1.1.0
 description: >-
   Make an existing Magento 2 module work with Swissup Breeze: generates a companion module
   {Vendor}_{Module}Breeze that ports RequireJS/Knockout/jQuery widgets to Cash `$.widget`. Never

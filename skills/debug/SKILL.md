@@ -1,6 +1,6 @@
 ---
 name: debug
-version: 1.3.1
+version: 2.0.0
 description: >-
   Inspect a Magento 2 store without changing code: rank its errors by module, read logs, trace plugins
   or observers, walk the DI graph, find slow queries, snapshot indexer/queue/cron state, set up Xdebug.

@@ -1,6 +1,6 @@
 ---
 name: i18n
-version: 1.3.0
+version: 1.4.0
 description: >-
   Manage translations of Magento 2 modules: extract translatable phrases, add a locale, sync the
   i18n CSV files with the code, check placeholders, optionally machine-translate. For

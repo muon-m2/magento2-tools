@@ -1,6 +1,6 @@
 ---
 name: triage
-version: 1.0.0
+version: 1.1.0
 description: >-
   Turn a Magento 2 audit, review, security or performance report into an ordered fix plan that
   names the skill for each finding. Use to plan fixes, triage a report, or ask who should fix

@@ -1,6 +1,6 @@
 ---
 name: extension-point
-version: 1.1.2
+version: 1.2.0
 description: >-
   Change an *existing* Magento 2 class without editing it: a plugin (before/after/around
   interceptor), an observer, or a preference. Use to intercept a core or third-party method, react

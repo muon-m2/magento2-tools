@@ -1,6 +1,6 @@
 ---
 name: lint
-version: 1.4.2
+version: 1.5.0
 description: >-
   Run phpcs (Magento2), phpstan, phpmd, php-cs-fixer and rector over a Magento 2 module or diff,
   apply the safe fixes, list the rest. Use for 'fix coding-standard violations', 'make this pass

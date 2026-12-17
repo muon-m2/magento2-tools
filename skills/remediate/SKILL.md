@@ -1,6 +1,6 @@
 ---
 name: remediate
-version: 1.0.0
+version: 1.1.0
 description: >-
   Work through a Magento 2 report and fix its findings: executes a triage plan (or an audit
   report) batch by batch, one approval per batch. Use to fix or remediate the findings of a

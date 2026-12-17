@@ -1,6 +1,6 @@
 ---
 name: security
-version: 2.1.1
+version: 2.2.0
 description: >-
   Security audit of a Magento 2 site or module: dependency CVEs (composer audit), Adobe patch
   state, leaked secrets, Marketplace EQP rules, cross-module patterns. Use for a security review

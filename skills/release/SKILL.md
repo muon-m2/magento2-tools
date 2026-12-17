@@ -1,6 +1,6 @@
 ---
 name: release
-version: 1.2.1
+version: 1.3.0
 description: >-
   Release a Magento 2 module: next version from the commits, CHANGELOG, tag, push, publish,
   optional GitHub release. Use to cut a release or bump the version. To install it on an

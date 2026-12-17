@@ -1,6 +1,6 @@
 ---
 name: data-migration
-version: 1.3.2
+version: 1.4.0
 description: >-
   Generate idempotent Magento 2 data patches, CSV/JSON importers and data transformations. Use to
   seed reference data, migrate from Magento 1, import bulk data from external systems, or

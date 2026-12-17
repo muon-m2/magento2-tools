@@ -1,6 +1,6 @@
 ---
 name: eav-attribute
-version: 1.3.2
+version: 1.4.0
 description: >-
   Add a product, customer, customer address or category attribute (EAV) to Magento 2 through an
   idempotent data patch, with scope, input type, source/backend/frontend models and form or grid
