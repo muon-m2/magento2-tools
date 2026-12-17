@@ -41,6 +41,9 @@ is done: they may be deprecated, unfinished or third-party. You may read only:
   satisfy: an `Api/` interface, an event name, a method signature;
 - the directory names directly under `app/code`, to find the vendor prefix.
 
+A target or contract in `vendor/` may be only in the PHP container, with no copy or an old one on the host. When
+`{ctx.stack}` is not null, read it through the runner: `stack-profile.md`, "Shared and not shared".
+
 The report names the sources and each override used. Unclear whether you may read a module or fetch a page:
 `source-of-truth.md`.
 

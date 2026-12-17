@@ -11,7 +11,8 @@
 #                                             gets the host path back. Call it from the project root
 #   m2_verify_files <label> [<entity>]        for verify-form.sh and verify-listing.sh: reads a
 #                                             NUL-separated file list on stdin, checks .xml with
-#                                             xmllint and .php with php, prints what is invalid or one
+#                                             xmllint and .php with php (the runner of the context,
+#                                             else the host's), prints what is invalid or one
 #                                             OK line. Returns 1 if a file is invalid or the list is empty
 
 if [ -n "${_M2_LINT_LOADED:-}" ]; then return 0; fi
@@ -95,10 +96,13 @@ m2_verify_files() {
         done
         good="XML well-formed"
     fi
-    if ! command -v php >/dev/null 2>&1; then
+    # The runner of the context, as in the lint skill: a container may hold the only PHP.
+    local RUNNER="${RUNNER:-}"
+    m2_context_default RUNNER
+    if [ -z "$RUNNER" ] && ! command -v php >/dev/null 2>&1; then
         echo "skip: php not on PATH"
     elif [ "$n_php" -gt 0 ]; then
-        m2_lint_php _m2_php_invalid "" "${php[@]}" || bad=1
+        m2_lint_php _m2_php_invalid "$RUNNER" "${php[@]}" || bad=1
         good="${good:+$good and }PHP lints clean"
     fi
     if [ "$bad" -eq 0 ] && [ -z "$good" ]; then m2_fail "no tool for the ${label} files, nothing was checked"; return 2; fi

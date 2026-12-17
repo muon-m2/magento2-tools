@@ -6,6 +6,21 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.1.1] — 2026-12-17 — PHP checks in the container, also for admin forms and grids
+
+Small corrections to 3.1.0 for projects whose PHP runs in a container.
+
+### Fixed
+- **admin-form, admin-listing, review:** the PHP syntax checks of `verify-form.sh`, `verify-listing.sh` and
+  `collect-evidence.sh` use the PHP of the project's runner. Before, they used the PHP of the host, or skipped the
+  check where the host has none.
+- **module-create:** the gate accepts `mage-os/framework` in `composer.json` in place of `magento/framework`.
+- **review, audit, fix, feature:** a subagent is told the runner and that `vendor/` may be only in the container.
+- **test-generate:** `running-tests.md` says how to read a PHPUnit run that ends with 1 over its own warnings, and
+  that "No tests executed" is never a pass.
+- **docs:** the `CLAUDE.md` lines `Runner:`, `Docker prefix:` and `Docker user:` are in the hints table of
+  `docs/configuration.md`.
+
 ## [3.1.0] — 2026-12-17 — docker-magento works with nothing to configure
 
 Projects built with [markshust/docker-magento](https://github.com/markshust/docker-magento) are recognised by the

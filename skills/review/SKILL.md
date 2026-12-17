@@ -1,6 +1,6 @@
 ---
 name: review
-version: 2.6.1
+version: 2.6.2
 description: >-
   Review a Magento 2 module or diff for architecture, framework rules, security, code quality,
   PHPDoc and test coverage. Use to review, validate or assess code. Needs no running Magento. Full

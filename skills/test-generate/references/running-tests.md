@@ -18,6 +18,15 @@ A command behind `{ctx.runner}` works in the Magento root, so its paths have no 
 - `{ctx.runner_kind}` is null: there is no PHP. Run nothing, give the reason from the context, and list the commands.
   Never call a test passed that did not run.
 
+## Reading the result
+
+- Add `--colors=never` when you read the output yourself: a runner without a terminal may still get colour codes.
+- Exit 0: all tests passed. Exit 1 with `FAILURES!` or `ERRORS!`: tests failed.
+- Exit 1 with `OK, but there were issues!` or only warnings: the tests passed, and PHPUnit ended with 1 over its own
+  warnings or deprecations, for example an extension of the project's PHPUnit config that cannot load. Report the
+  tests as passed and name the warning.
+- `No tests executed!`: nothing ran. The path or the suite is wrong, or the folder holds no test. Never a pass.
+
 ## Suites
 
 | Suite | Config for `-c` | Needs |

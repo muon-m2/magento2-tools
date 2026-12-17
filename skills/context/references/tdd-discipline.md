@@ -66,6 +66,8 @@ written before the implementing code. This reuses planning you already did — n
   (`#[DataFixture]`, `#[DbIsolation]`, `#[AppArea]`); legacy `@magento` annotations below that.
   Reach for integration (over unit) when the behaviour *is* the DB/EAV/DI round-trip —
   idempotency of a data patch, attribute scope after a patch runs, repository persistence.
+- **Running a test:** behind `{ctx.runner}` the paths have no Magento-root prefix, and a container may hold the only
+  `vendor/` and `dev/tests/`. Commands, configs and coverage: `test-generate/references/running-tests.md`.
 - **No empty tests.** Every test has at least one real assertion. `markTestIncomplete()` and
   assertion-free stubs are forbidden — they are not a RED test.
 

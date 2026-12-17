@@ -83,6 +83,11 @@ The threshold is `MAGENTO2_TOOLS_CTX_WARN` (default `200000` tokens; `0` disable
   on the command line and get their methods, tests and wiring listed.
   Exit 1: an `INCOMPLETE` line in the page names files that could not be read. Exit 2: no such module or no Magento
   root, so dispatch without it. `explorer` runs the script itself: give it only the module and the classes.
+- **Runner in the prompt.** When `{ctx.runner_kind}` is `docker-compose`, `docker-exec` or `custom`, give the
+  subagent the runner in one line: "Commands run behind `{ctx.runner}` from the project root, with paths relative to
+  `{ctx.magento_root}`." When `{ctx.stack}` is not null, add: "`vendor/` may be only in the container: read it
+  through the runner (`context/references/stack-profile.md`)." `{ctx.runner_kind}` is null: say that there is no PHP,
+  so the subagent runs no tool. Never paste the context file.
 - **Turn caps.** `reviewer` stops at 80 turns and `explorer` at 50 (`maxTurns`). A capped agent
   returns partial output marked as such — report the coverage gap instead of silently
   re-dispatching the same scope.

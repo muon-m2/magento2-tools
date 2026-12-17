@@ -24,7 +24,7 @@ the rules for bumping.
 | breeze-compat   | 1.2.1   |
 | breeze-theme    | 1.1.0   |
 | cli-command     | 1.2.0   |
-| context         | 1.18.0  |
+| context         | 1.18.1  |
 | data-migration  | 1.4.1   |
 | debug           | 2.0.1   |
 | deploy          | 1.6.1   |
@@ -40,14 +40,14 @@ the rules for bumping.
 | lint            | 1.5.1   |
 | marketplace     | 2.0.0   |
 | message-queue   | 1.2.0   |
-| module-create   | 1.12.1  |
+| module-create   | 1.12.2  |
 | perf-audit      | 1.4.1   |
 | release         | 1.3.0   |
 | remediate       | 1.1.0   |
-| review          | 2.6.1   |
+| review          | 2.6.2   |
 | security        | 2.2.1   |
 | system-config   | 1.2.0   |
-| test-generate   | 1.3.2   |
+| test-generate   | 1.3.3   |
 | triage          | 1.1.0   |
 | upgrade         | 1.3.2   |
 | webapi          | 1.1.1   |

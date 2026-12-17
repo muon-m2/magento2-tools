@@ -1,6 +1,6 @@
 ---
 name: module-create
-version: 1.12.1
+version: 1.12.2
 description: >-
   Create a new Magento 2 module, extension or package under the project's vendor namespace, empty
   or with tables, repository, admin grid, API. Use to create, scaffold or build a module. One surface

@@ -177,10 +177,11 @@ if [[ -f "${module_path}/composer.json" ]]; then
         fail "composer.json missing php constraint (derive from src/composer.json)"
     fi
 
-    if grep -q '"magento/framework"' "${module_path}/composer.json"; then
-        ok "composer.json magento/framework constraint present"
+    # Mage-OS ships the framework as mage-os/framework, which replaces magento/framework.
+    if grep -Eq '"(magento|mage-os)/framework"' "${module_path}/composer.json"; then
+        ok "composer.json framework constraint present"
     else
-        fail "composer.json missing magento/framework constraint (derive from src/composer.json)"
+        fail "composer.json missing magento/framework (or mage-os/framework) constraint (derive from src/composer.json)"
     fi
 
     if grep -q '"version"' "${module_path}/composer.json"; then
