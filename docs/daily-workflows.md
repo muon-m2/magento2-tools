@@ -18,7 +18,7 @@ changes"*, *"deploy these modules to staging"*.
 | Review code (full or diff) | `review` | `/magento2-tools:review --diff Acme_Checkout` |
 | Generate missing tests | `test-generate` | `/magento2-tools:test-generate --types=unit Acme_Checkout` |
 | Deploy modules | `deploy` | `/magento2-tools:deploy --env=staging Acme_Checkout` |
-| Investigate without changing code | `debug` | `/magento2-tools:debug logs --since=1h` |
+| Investigate without changing code | `debug` | `/magento2-tools:debug errors --since=1h` |
 | Add an EAV attribute | `eav-attribute` | `--entity=product --code=acme_color --type=select …` |
 | Add a GraphQL query/mutation | `graphql` | `--module=Acme_Reviews --operation=query` |
 | Frontend scaffold (theme/JS/email) | `frontend` | `/magento2-tools:frontend email-template` |
@@ -269,10 +269,11 @@ CI) + optional `-snapshot.tar.gz`.
 
 ## Investigating (read-only)
 
-`debug` is the "look, don't touch" skill — six modes:
+`debug` is the "look, don't touch" skill — seven modes:
 
 ```
-/magento2-tools:debug logs --since=1h --pattern="checkout"   # grouped log triage
+/magento2-tools:debug errors --since=24h                     # errors by module, with file and line
+/magento2-tools:debug logs --since=1h --pattern="checkout"   # search one log file
 /magento2-tools:debug trace --event=checkout_submit_all_after # observers for an event
 /magento2-tools:debug trace --method='Magento\Catalog\Model\Product::save' # plugins
 /magento2-tools:debug di --for='Magento\Catalog\Api\ProductRepositoryInterface'
@@ -283,7 +284,10 @@ CI) + optional `-snapshot.tar.gz`.
 
 Output is de-duplicated and grouped (log entries by error signature, slow queries by
 query pattern) rather than dumped raw. `trace` and `di` work purely from the source
-tree — no running instance needed. Add `--save` to write the report to
+tree — no running instance needed. `errors` reads all of `var/log` and
+`var/report`, replaces emails, tokens, ids and addresses in what it prints, and lists what it
+could not read. A person's name inside a sentence cannot be recognised, so check the text before
+you share it. Add `--save` to write the report to
 `.docs/debug/debug-{mode}-{date}.md`.
 
 When findings need action, the skill points you onward: defects →

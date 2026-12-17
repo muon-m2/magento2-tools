@@ -157,7 +157,8 @@ command -v python3 >/dev/null 2>&1 || degrade "python3 not available."
 grep -q '^\[logs\]' "${BASELINE}" || degrade "baseline has no [logs] section (captured by an older smoke-baseline.sh)."
 
 set +e
-python3 -I - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" <<'PY'
+python3 -I -B - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" \
+  "${SCRIPT_DIR}/../../context/scripts/lib" <<'PY'
 import json
 import os
 import re
@@ -170,18 +171,11 @@ exception_missing = sys.argv[7] == '1'
 
 out_dir = os.path.dirname(os.path.abspath(exc_diff_path))
 
-LEVEL_RANK = {
-    'DEBUG': 1, 'INFO': 2, 'NOTICE': 3, 'WARNING': 4,
-    'ERROR': 5, 'CRITICAL': 6, 'ALERT': 7, 'EMERGENCY': 8,
-}
+sys.path.insert(0, sys.argv[8])
+from magento_logs import HEADER_RE, LEVEL_RANK  # noqa: E402
+
 ERROR_RANK = LEVEL_RANK['ERROR']
 CRITICAL_RANK = LEVEL_RANK['CRITICAL']
-
-# Magento's default Monolog line: "[ts] channel.LEVEL: message context extra".
-HEADER_RE = re.compile(
-    r'^\[(?P<ts>[^\]]+)\]\s+(?P<channel>[\w.\-]+)\.(?P<level>%s):\s?(?P<msg>.*)$'
-    % '|'.join(LEVEL_RANK)
-)
 
 FINDINGS_CAP = 200
 REPORT_LIST_CAP = 200
@@ -316,7 +310,7 @@ _by_signature = {}
 
 def signature(line):
     """Collapse volatile parts so N repeats of one fault become one finding with a count.
-    Same normalisation idiom as debug/scripts/log-triage.sh."""
+    The saved file is for the run's own use, so this is weaker than magento_logs.normalise()."""
     s = re.sub(r'^\[[^\]]+\]\s*', '', line)
     s = re.sub(r'[0-9a-f]{8,}', 'HEX', s)
     s = re.sub(r'\d{2,}', 'N', s)
