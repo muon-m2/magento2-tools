@@ -7,9 +7,11 @@ standard, security patterns), see
 `security/references/eqp-rules.md` — those rules are delegated
 to `security` rather than duplicated here.
 
-## Tier Definitions
+## EQP Tier Definitions
 
-| Tier | Meaning | Action |
+The tier is a tag on the finding. Its severity is on the shared scale, see `readiness-scoring.md`.
+
+| EQP tier | Meaning | Action |
 |------|---------|--------|
 | **blocker** | Must-fix to pass EQP; submission will be rejected without it | Fix before submitting |
 | **warning** | Strongly recommended; may cause rejection or low score | Fix before submitting |

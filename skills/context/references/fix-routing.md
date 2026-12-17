@@ -32,7 +32,7 @@ batch approval:
 |------|---------|
 | `batch` | Default. Executes once its batch is approved. |
 | `auto` | Mechanical and idempotent (phpcbf style, safe rector transforms). Same as `batch`, but an
-  all-`auto` batch may be pre-approved with `remediate --yes-auto` for unattended CI runs. |
+  all-`auto` batch may be pre-approved with `remediate --yes` for unattended CI runs. |
 | `manual` | **Never executed by `remediate`.** Emitted in the plan as a human action item with its
   rationale — credential rotation after a `security/secret`, PCI/GDPR sign-off, a `contrast`
   heuristic needing visual confirmation. Counted as neither closed nor attempted. |

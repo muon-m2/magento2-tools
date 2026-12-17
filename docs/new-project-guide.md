@@ -93,7 +93,7 @@ surface-by-surface from templates. What you get, and can rely on:
 - Nothing touches the database: `setup:upgrade` / whitelist generation are offered as
   explicit next steps, typically via `deploy`.
 
-For a throwaway experiment, say `quick` or `skeleton` to get core files only.
+For a throwaway experiment, use `--quick` to get core files only.
 
 ## Step 5 — First deploy (local)
 
@@ -162,10 +162,10 @@ Three integrations pay off immediately:
 1. **Deploy gate** — run pre-flight validation without deploying:
 
    ```
-   /magento2-tools:deploy --validate-only --strict --env=local Acme_OrderExport
+   /magento2-tools:deploy --dry-run --strict --env=local Acme_OrderExport
    ```
 
-   Exit 0/1 plus a machine-readable `.docs/deployments/{ts}-local.json` with
+   Exit 0/1 plus a machine-readable `.docs/deployments/deploy-local-{timestamp}.json` with
    `"mode": "validate-only"`.
 
 2. **Findings as SARIF** — reviews and audits emit SARIF 2.1.0 alongside JSON; upload
@@ -198,7 +198,7 @@ one module per release invocation.
 - [ ] `.claude/.cache/` in `.gitignore`
 - [ ] First module scaffolded and deployed locally
 - [ ] Quality tools installed as the project matures (`phpcs` + `magento/magento-coding-standard`, `phpstan`, `phpunit`) — skills use them automatically once present
-- [ ] CI: `--validate-only` deploy gate + SARIF upload
+- [ ] CI: `--dry-run` deploy gate + SARIF upload
 - [ ] Conventional commits adopted
 - [ ] Decide on test-first: set `Feature implement: tdd = on` in `CLAUDE.md` to make feature behaviour test-first by default (`fix` / `eav-attribute` / data patches already are)
 - [ ] Decide whether `.docs/` (skill reports) is committed or ignored — committing it

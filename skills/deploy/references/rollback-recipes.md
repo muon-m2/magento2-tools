@@ -29,7 +29,7 @@ Likely cause: failing data/schema patch or schema declaration conflict.
 1. Read the exact failure from stdout/stderr.
 2. Identify the failing patch class (usually visible in the trace).
 3. If `--snapshot` was set, revert the code, then restore the files and, when there is a
-   `db-{ts}.sql.gz`, the database. Both are in [Snapshot Restore](#snapshot-restore). Then upgrade:
+   `deploy-{env}-{timestamp}-db.sql.gz`, the database. Both are in [Snapshot Restore](#snapshot-restore). Then upgrade:
    ```
    git revert <deploy commit hash>
    # restore the files and the database here
@@ -128,7 +128,7 @@ tar -xzf {snapshot.tar.gz}
 The database, from the dump `--include-db` wrote (`snapshot.sh` prints this command filled in):
 
 ```
-gunzip < db-{ts}.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
+gunzip < deploy-{env}-{timestamp}-db.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
 ```
 
 Tables that the failed upgrade created are not in the dump and stay. Verify with the smoke tests.

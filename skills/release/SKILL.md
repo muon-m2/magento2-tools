@@ -15,9 +15,11 @@ Cut a release for a Magento 2 module that lives in this repo.
 
 ## Core Rules
 
-- **Validate first.** No release happens if pre-flight validation fails (
-  `deploy --validate-only --strict --env=local`). The release MUST use `--validate-only` — never a
+- **Validate first.** No release happens if pre-flight validation fails
+  (`deploy --dry-run --strict --env=local`). The release MUST use `--dry-run` — never a
   state-changing deploy invocation.
+- **Dry run.** `--dry-run` runs Phases 1–2, then prints the version, the CHANGELOG entry, the release
+  notes and every git and `gh` command. It asks nothing and makes no change, commit or tag.
 - **Semver from commits.** Detect the next version from conventional commits, then let
   the user override.
 - **Module-prefixed tags.** Multi-module repos need disambiguating tags:
@@ -53,8 +55,8 @@ Invoke `context`. Capture `gh` CLI availability.
 
 ### Phase 2 — Validate
 
-Run `deploy --validate-only --strict --env=local` against the local environment.
-This is preflight-only — the deploy MUST NOT execute any state-changing step. All required
+Run `deploy --dry-run --strict --env=local --module={Vendor}_{Module} --docs-root={output_root}` against
+the local environment. This is preflight-only — the deploy MUST NOT execute any state-changing step. All required
 checks must pass before the release proceeds.
 
 ### Phase 3 — Update Files
@@ -73,19 +75,20 @@ Module-prefixed to disambiguate multi-module repos.
 
 ### Phase 5 — Push (APPROVAL GATE)
 
-Confirm with user before pushing:
+Confirm with user before pushing, per `context/references/approval-gate.md`:
 
 ```
 git push origin {current_branch}
 git push origin {tag}
 ```
 
-The user types **`release`** to confirm. Anything else cancels.
+The user types **`release`** to confirm. Anything else cancels. On a cancel, say that the Phase 3
+commit and the Phase 4 tag still exist locally and how to remove them. This skill takes no `--yes`.
 
 ### Phase 5.5 — Render Release Notes
 
 Render `templates/release-notes.md` from the Phase 1 classified commits to
-`{output_root}/releases/{Module}-{Version}.md` (under the project-root, never under
+`{output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md` (under the project-root, never under
 `{magento_root}`; `{output_root}` is the `--docs-root` value or `{ctx.docs_root}`). This
 file is the `--notes-file` source for Phase 6 **and** the durable release-notes artefact
 listed in Outputs, so render it even when Phase 6 is skipped — otherwise Phase 6's
@@ -99,7 +102,7 @@ If `gh` is available and the user authorizes:
 ```
 gh release create {tag} \
     --title "{Vendor}_{Module} {Version}" \
-    --notes-file {output_root}/releases/{Module}-{Version}.md
+    --notes-file {output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md
 ```
 
 ### Phase 7 — Publish (Optional)
@@ -119,14 +122,19 @@ See `references/publish-targets.md`. Mostly a no-op for project-internal modules
 ## Inputs
 
 ```
-/release [--version=X.Y.Z] [--no-publish] [--no-github-release] [--dry-run] [--docs-root=<path>] <Vendor>_<Module>
+/release --module=<Vendor>_<Module> [--version=X.Y.Z] [--no-publish] [--no-github-release] [--simple-tag]
+         [--dry-run] [--docs-root=<path>]
 ```
+
+A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and the limits of `--yes`:
+`context/references/cli-contract.md`.
 
 | Flag                  | Default       | Meaning                           |
 |-----------------------|---------------|-----------------------------------|
 | `--version`           | auto-detected | Override the proposed version     |
 | `--no-publish`        | off           | Skip Phase 7                      |
 | `--no-github-release` | off           | Skip Phase 6                      |
+| `--simple-tag`        | off           | `v{Version}` tag instead of the module prefix, see `references/tag-format.md` |
 | `--dry-run`           | off           | Print everything; make no changes |
 | `--docs-root`         | unset         | Output-root override; see "Output root" below |
 
@@ -138,7 +146,7 @@ CHANGELOG.md (updated)
 git tag {Vendor}_{Module}-{Version}
 GitHub Release page (if Phase 6 ran)
 
-{output_root}/releases/{Module}-{Version}.md       # Generated release notes
+{output_root}/releases/{Vendor}_{Module}-release-{version}-{date}.md   # Generated release notes
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
@@ -170,6 +178,7 @@ reports collect under its folder.
 - Version bump matches semver convention.
 - CHANGELOG entries reflect actual commits since last tag.
 - No release happens if Phase 2 validate fails.
+- Nothing was pushed before the user typed `release`.
 - Tag is signed if `git config tag.gpgsign` is true (tag signing reads `tag.gpgsign`, not `commit.gpgsign`).
 - Release notes paste cleanly into GitHub Release.
 
@@ -187,5 +196,5 @@ If multiple modules live in the same repo:
 | Phase | Skill                                                  |
 |-------|--------------------------------------------------------|
 | 0     | `context`                                     |
-| 2     | `deploy --validate-only --strict --env=local` |
+| 2     | `deploy --dry-run --strict --env=local` |
 | 6     | external: `gh` CLI                                     |

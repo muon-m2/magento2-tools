@@ -58,8 +58,23 @@ grep -q 'SKILL_VERSION is required' "$WORK/nover.err" || {
     echo "FAIL: missing SKILL_VERSION is not named in the error: $(cat "$WORK/nover.err")"; exit 1; }
 if [ -e "$WORK/nover" ]; then echo "FAIL: output written without SKILL_VERSION"; exit 1; fi
 
-# review is the one skill that calls the emitter straight from SKILL.md, so it must pass both.
-grep -E 'bash .*emit-json\.sh' -B3 skills/review/SKILL.md | grep -q 'SKILL_VERSION=' || {
-    echo "FAIL: review/SKILL.md invokes emit-json.sh without SKILL_VERSION"; exit 1; }
+# review is the one skill that calls the emitter straight from SKILL.md. Run that command as written,
+# with the placeholders filled: it must save the JSON and the SARIF under one name.
+CMD="$(awk '/SKILL_NAME=review/{p=1} p&&/```/{exit} p' skills/review/SKILL.md \
+    | sed -e 's/<full|quick|diff>/diff/' -e "s#<findings.json>#$WORK/findings.json#" \
+          -e 's/<Vendor_Module>/Acme_Test/' -e 's#<path>#src/app/code/Acme/Test#')"
+CLAUDE_PLUGIN_ROOT="$PWD" DOCS_ROOT_ARG="$WORK/review-docs" bash -c "$CMD" 2>"$WORK/review.err" || {
+    echo "FAIL: the emitter command in review/SKILL.md failed: $(cat "$WORK/review.err")"; exit 1; }
+python3 -I - "$WORK/review-docs/reviews" <<'PY' || exit 1
+import glob, json, os, sys
+files = sorted(os.path.basename(p) for p in glob.glob(sys.argv[1] + '/*'))
+stems = {f.rsplit('.', 1)[0] for f in files}
+if len(files) != 2 or len(stems) != 1 or not files[0].startswith('Acme_Test-review-'):
+    sys.exit(f'FAIL: review/SKILL.md emitter command saved {files}, expected one .json and one .sarif')
+doc = json.load(open(os.path.join(sys.argv[1], files[0])))
+got = (doc['skill'], doc['outputKind'], doc['mode'], doc['skillVersions'][0])
+if got != ('review', 'review', 'diff', 'review@' + doc['skillVersion']) or doc['scanner_errors']:
+    sys.exit(f'FAIL: review document is labelled {got}, scanner_errors {doc["scanner_errors"]}')
+PY
 
 exit 0

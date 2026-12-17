@@ -3,12 +3,13 @@
 How `marketplace` converts findings into a readiness score and a
 PASS/FAIL/CONDITIONAL verdict.
 
-## Tiering
+## Severity and EQP tier
 
-Each finding has a **tier** that maps directly to the shared severity scale
-(`context/references/severity.md`):
+Findings are graded on the shared severity scale (`context/references/severity.md`). The **EQP tier**
+is a tag: `check-readiness.sh` adds `blocker`, `warning` or `info` to each finding's `tags`. A finding
+merged from `security` has no tier tag; list it under the tier its severity goes with.
 
-| EQP Tier | Shared Severity | Meaning |
+| EQP tier (tag) | Shared severity | Meaning |
 |----------|-----------------|---------|
 | blocker | `critical` / `high` | Blocks EQP approval; must-fix |
 | warning | `medium` | Strongly recommended; may cause rejection or low score |
@@ -16,12 +17,12 @@ Each finding has a **tier** that maps directly to the shared severity scale
 
 ### Blocker vs. Critical vs. High
 
-Within the `blocker` tier, use the shared severity to distinguish impact:
+Both severities carry the `blocker` tag. The severity tells the impact apart:
 
 - `critical` — blocks submission outright (e.g. no LICENSE file, no `registration.php`,
   `*` wildcard version constraint).
 - `high` — very likely to block approval but may survive initial submission with an
-  explanation (e.g. no MFTF tests when the extension type normally requires them).
+  explanation (e.g. no PHP version constraint in `composer.json`).
 
 For the verdict calculation, **any** `critical` or `high` finding counts as a blocker.
 

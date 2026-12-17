@@ -17,9 +17,9 @@ skipped or any verification failed, say so here — not only in the table below.
 
 ## Batches
 
-| # | Owner | Gate | Attempted | Closed | Still open | Deferred | Outcome |
-|---|-------|------|-----------|--------|------------|----------|---------|
-| 1 | {owning skill} | {auto \| batch \| manual} | {N} | {N} | {N} | {N} | {executed \| skipped: reason} |
+| # | Owner | Gate | Approval | Attempted | Closed | Still open | Deferred | Outcome |
+|---|-------|------|----------|-----------|--------|------------|----------|---------|
+| 1 | {owning skill} | {auto \| batch \| manual} | {approved \| rejected \| auto} | {N} | {N} | {N} | {N} | {executed \| skipped: reason} |
 
 A `skipped` batch is not a pass. Name the reason its owner was unavailable and what stays open
 because of it.

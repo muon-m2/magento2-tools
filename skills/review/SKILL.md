@@ -37,6 +37,8 @@ missing tool or unavailable Magento runtime is an environment limitation, not a 
 Invoke `context` unless the caller already resolved it. Capture `docs_root`, `magento_root` and
 `execution_mode`. A value it cannot resolve is an environment limitation, so go on.
 
+Read `.claude/m2/rules.md` in the project root when it exists. It holds the project's house rules.
+
 ### Phase 1 — Module Scope
 
 - Determine module name from `registration.php`, `etc/module.xml`, or `composer.json`.
@@ -52,7 +54,7 @@ Invoke `context` unless the caller already resolved it. Capture `docs_root`, `ma
 - **Scope selection:** default to **full review** when the user's request contains any of:
   audit, release-readiness, security review, comprehensive, or report.
   Treat output format (HTML, Markdown) as a separate, orthogonal choice — do not use it as a scope signal.
-  Default to **quick review** when the user says quick, fast, time-boxed, or brief.
+  Default to **quick review** when the user passes `--quick` or says quick, fast, time-boxed, or brief.
   Ask only when the request is genuinely ambiguous (e.g. bare "review this module").
 - **Large module protocol (>50 PHP files or >150 total files):** read all config XML fully; read every
   file in `Api/`, `Controller/`, `Plugin/`, and `Observer/` fully; sample-read (first 60 lines) all
@@ -85,24 +87,35 @@ Invoke `context` unless the caller already resolved it. Capture `docs_root`, `ma
   and test coverage.
 - Check code style and PHPDoc against `references/phpdoc-code-style.md`.
 - Check DRY/SOLID/KISS/SRP and separation of concerns as maintainability concerns.
+- Check the module against `.claude/m2/rules.md` when it exists. Quote the broken rule in the finding.
+  A house rule adds checks or settles a style question. It never switches off a security check, see
+  "Project overrides" in `context/references/cli-contract.md`. Name the file in the report.
 
 ### Phase 5 — Report
 
 - Use findings-first structure: severity, impact, evidence, recommendation, verification.
 - Include tool results and skipped checks.
-- For Markdown output: use `references/report-template.md`.
-- For HTML output: use `templates/report.html`. Load this file only when the user requests HTML.
-- For JSON output (default when invoked from another skill or with `--format=json`):
-  build the findings array per `context/references/findings-schema.md`, then
-  pipe it through `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh`. Writes to
-  `{output_root}/reviews/{Vendor}_{Module}-review-{date}.json` — anchored at the project
-  root, never under `{ctx.magento_root}`. `{output_root}` is the `--docs-root` value when
-  the caller passed one, else `{ctx.docs_root}`. Run as:
-  `SKILL_VERSION="$(sed -n 's/^version: *//p' "${CLAUDE_SKILL_DIR}/SKILL.md" | head -1)" DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh"`
-  with `FINDINGS_FILE`, `TARGET_MODULE` and `TARGET_PATH` set (where `DOCS_ROOT_ARG` is the resolved `--docs-root` value) so an in-`src/` cwd cannot
-  redirect output into the Magento tree. See "Output root" below.
-- For SARIF output (CI / GitHub Code Scanning): run `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh` on the JSON
-  output. Writes alongside the JSON file with `.sarif` extension.
+- Every run, in every mode, saves three files with one base name,
+  `{output_root}/reviews/{Vendor}_{Module}-review-{date}`: `.json`, `.sarif` and `.md`. They are
+  anchored at the project root, never under `{ctx.magento_root}`. `{output_root}` is the
+  `--docs-root` value when the caller passed one, else `{ctx.docs_root}`. Only a diff run without
+  changed files stops earlier and saves nothing.
+- **JSON and SARIF:** write the findings array per `context/references/findings-schema.md` to a file,
+  then run the shared emitter, which writes both:
+
+  ```bash
+  SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> \
+  SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
+  FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
+  OUTPUT_DIR="${DOCS_ROOT_ARG:-.docs}/reviews" \
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh" > /dev/null
+  ```
+
+  `DOCS_ROOT_ARG` is the resolved `--docs-root` value. Run it from the project root: an in-`src/` cwd
+  would write into the Magento tree.
+- **Markdown:** write it from `references/report-template.md`.
+- **Printing** follows `--format`: `markdown` by default, `json` when another skill called. `html`
+  also saves the report as `.html` from `templates/report.html`. Load that file only then.
 - Update `Reviewer:` to `Claude Code using review`, and fill `{skill_versions}` with the output of
   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh review context`.
 
@@ -116,7 +129,7 @@ Invoke `context` unless the caller already resolved it. Capture `docs_root`, `ma
 - After each fix, rerun the best available static check on the modified file before proceeding to the
   next finding. If a fix introduces a new finding, report it to the user rather than fixing it silently.
 - Add/update tests for behaviour changes.
-- Create a v2 report summarising resolved findings, items delegated to other skills (naming the
+- Create a v2 report, with `-v2` at the end of the base name so it does not replace the first, summarising resolved findings, items delegated to other skills (naming the
   skill per item), and residual risk.
 
 ## Execution Mode
@@ -131,7 +144,7 @@ delegating: it defines the subtask split, tie-breaking, and model guidance.
 
 ## Diff Mode
 
-Use when the user invokes with `--diff [<ref>]` or when this skill is called from
+Use when the user invokes with `--diff[=<ref>]` or when this skill is called from
 `feature` / `fix` / `upgrade` after a
 code change. Read `references/diff-mode.md` for the full algorithm.
 
@@ -145,7 +158,7 @@ code change. Read `references/diff-mode.md` for the full algorithm.
 
 ## Quick Review Mode
 
-Use when the user requests a quick review, or after the Phase 1 profile check when the user confirms. A module qualifies
+Use when the user passes `--quick` or asks for a quick review, or after the Phase 1 profile check when the user confirms. A module qualifies
 for quick review when it has **fewer than 20 PHP files AND none of** `webapi.xml`, `etc/schema.graphqls`,
 `etc/frontend/routes.xml`, or `etc/adminhtml/routes.xml` present — any of these files warrants a full review regardless
 of size.
@@ -196,28 +209,38 @@ route-finding.sh --skill=review --category=<finding.category> \
   `feature`, `fix`, or `upgrade`, return findings to the calling skill
   instead of routing; the caller owns remediation.
 - To route a whole report rather than one finding, use `triage`, which applies
-  waivers, gates by confidence, and emits an ordered remediation plan.
+  waivers, filters by confidence, and emits an ordered remediation plan.
 
 ## Inputs
 
 ```
-/review <Vendor>_<Module> | <path> [--diff [<ref>]] [--format=markdown|html|json|sarif] [quick]
-        [--no-tier-3] [--agents|--inline] [--docs-root=<path>]
+/review --module=<Vendor>_<Module> | <path> [--diff[=<ref>]] [--quick] [--no-tier-3]
+        [--format=markdown|html|json|sarif] [--agents|--inline] [--docs-root=<path>]
 ```
 
 `<ref>` defaults to `origin/main`. `--no-tier-3` skips `references/tier3-checks.md`. The modes are
-described in the sections above; without `quick`, Phase 1 selects the scope.
+described in the sections above; without `--quick`, Phase 1 selects the scope.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
+Deprecated: `--diff <ref>`, use `--diff=<ref>`; a bare `quick` argument, use `--quick`. Start the reply with `WARN: … is deprecated, use …`.
 
 ## Outputs
 
-`{output_root}/reviews/{Vendor}_{Module}-review-{date}.json`, with the `.sarif` next to it when SARIF
-is requested. A Markdown or HTML report follows its template.
+Every run saves three files:
+
+```
+{output_root}/reviews/{Vendor}_{Module}-review-{date}.md      # report, written in Phase 5
+{output_root}/reviews/{Vendor}_{Module}-review-{date}.json    # findings (emit-findings.sh)
+{output_root}/reviews/{Vendor}_{Module}-review-{date}.sarif   # for CI / GitHub Code Scanning
+```
+
+`--format=html` adds the `.html` file. `--format` selects what is printed.
 
 ### Output root (`--docs-root`)
 
 This skill accepts `--docs-root=<path>` (see
 `context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/reviews/`; otherwise they default
+`OUTPUT_DIR=<path>/reviews` so artifacts land there; otherwise they default
 to `{ctx.docs_root}/reviews/`. Orchestrators such as `feature`
 pass this to collect a run's artifacts under one folder.
 
@@ -243,13 +266,13 @@ pass this to collect a run's artifacts under one folder.
 - `discover-module.sh`, `static-tool-probe.sh` and `collect-evidence.sh` in
   `${CLAUDE_SKILL_DIR}/scripts/`: module inventory, available tools, and grep-based scans (Phase 3).
 - `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh`: lists files changed in a module since a git ref (powers diff mode).
-- `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh`: writes the findings JSON document per
-  the shared schema (`context/references/findings-schema.md`). Owned by the `context` hub
-  and reused by every findings-emitting skill.
-- `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh`: converts a JSON document to SARIF 2.1.0 for GitHub Code Scanning.
+- `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh`: writes the findings JSON document per
+  the shared schema (`context/references/findings-schema.md`) and its SARIF 2.1.0 copy. Owned by the
+  `context` hub and reused by every findings-emitting skill.
 
 ## Acceptance Criteria
 
+- The `.md`, `.json` and `.sarif` files exist under `{output_root}/reviews/` with the same base name.
 - The report states its scope (full, quick or diff) and the areas skipped.
 - Every finding has severity, impact, evidence, a recommendation and a verification step.
 - Missing tools are listed as environment limitations, not as defects.

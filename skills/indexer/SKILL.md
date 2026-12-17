@@ -58,12 +58,17 @@ logic.
   Magento 2 coding standard taking precedence; `--standard=Magento2` is the gate.
   `declare(strict_types=1)` on every file; no `final` on any class.
   See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -96,7 +101,7 @@ Ask for any missing values in one batch.
 See `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md` and
 `${CLAUDE_SKILL_DIR}/references/mview-subscriptions.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present every file to create or modify. Typical file set:
 
@@ -106,7 +111,8 @@ Present every file to create or modify. Typical file set:
 - `Model/Indexer/{IndexerName}Action.php`
 - `Test/Unit/Model/Indexer/{IndexerName}Test.php`
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -163,13 +169,12 @@ See `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md`,
 
 ### Phase 5 — Report
 
-Write a brief Markdown report to
-`{output_root}/indexers/{Vendor}_{Module}-{indexer_id}-{date}.md` listing:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/indexers/{Vendor}_{Module}-indexer-{indexer_id}-{date}.md`. Add to it:
 
 - Indexer id and title
-- Files generated
 - Test path + red→green evidence
-- `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
+- Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
 - How to trigger a full reindex: `bin/magento indexer:reindex {indexer_id}`
 - How to check status: `bin/magento indexer:status`
 - How to switch mode: `bin/magento indexer:set-mode [realtime|schedule] {indexer_id}`
@@ -185,10 +190,14 @@ Write a brief Markdown report to
 /indexer --module=Acme_Catalog --class=ProductStock \
   --id=acme_catalog_productstock --title="Acme Product Stock" \
   --source-table=cataloginventory_stock_item --id-column=product_id \
-  --target-table=acme_catalog_productstock_index [--docs-root=<path>]
+  --target-table=acme_catalog_productstock_index [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -199,7 +208,7 @@ Write a brief Markdown report to
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Model/Indexer/{IndexerName}Action.php
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Model/Indexer/{IndexerName}Test.php
 
-{output_root}/indexers/{Vendor}_{Module}-{indexer_id}-{date}.md
+{output_root}/indexers/{Vendor}_{Module}-indexer-{indexer_id}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -230,6 +239,7 @@ reports collect under its folder.
 - `context/references/placeholder-schema.md` — token registry.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

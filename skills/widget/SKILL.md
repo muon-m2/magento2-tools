@@ -75,12 +75,17 @@ template, and the tests that prove the parameter contract.
   Magento 2 coding standard taking precedence; `--standard=Magento2` is the gate.
   `declare(strict_types=1)` on every file; no `final` on any class.
   See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 - **After a context compaction,** re-read the reference for the phase in progress before continuing.
 
 ## Workflow
@@ -123,7 +128,7 @@ parameters, containers and the data source are collected conversationally.
 See `${CLAUDE_SKILL_DIR}/references/widget-anatomy.md` and
 `${CLAUDE_SKILL_DIR}/references/parameter-types.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present every file to create or modify. Typical file set:
 
@@ -135,7 +140,8 @@ Present every file to create or modify. Typical file set:
 - `Test/Unit/Block/Widget/{WidgetName}Test.php`
 - `Test/Integration/Widget/{WidgetName}DeclarationTest.php`
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -166,11 +172,10 @@ Wait for "proceed."
 
 ### Phase 5 — Report
 
-Write a brief Markdown report to
-`{output_root}/widgets/{Vendor}_{Module}-{widget_id}-{date}.md` listing:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/widgets/{Vendor}_{Module}-widget-{widget_id}-{date}.md`. Add to it:
 
 - Widget id, label, block FQCN, and the parameter table (name / type / default)
-- Files generated
 - Test path + red→green evidence (and any honestly skipped integration test)
 - Activation: `{ctx.magento_cli} setup:upgrade` (sequence change) then
   `{ctx.magento_cli} cache:clean config block_html full_page layout` — when
@@ -182,7 +187,6 @@ Write a brief Markdown report to
 - Theme notes: Hyvä → register the module for Tailwind scanning if the template uses
   utility classes; Breeze active → any JS behaviour goes through `breeze-adapt`;
   `theme.frontend` null → "active theme unknown"
-- Sources affirmed (templates / references / official docs fetched, if any)
 
 > **Docs may now be stale.** This change modified module code. Run
 > `docs --module={Vendor}_{Module}` to refresh the module's README,
@@ -196,11 +200,15 @@ Write a brief Markdown report to
   --label="Promo Banner" --description="Configurable promotional banner" \
   [--id=acme_promo_banner] [--containers=content,sidebar.main] \
   [--email-compatible] [--placeholder-image=Acme_Promo::images/widget/banner.png] \
-  [--docs-root=<path>]
+  [--dry-run] [--docs-root=<path>]
 ```
+
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
 
 `--docs-root=<path>` — output-root override; see "Output root" below. Parameters beyond
 the template set are collected conversationally in Phase 1.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -213,20 +221,15 @@ the template set are collected conversationally in Phase 1.
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Block/Widget/{WidgetName}Test.php
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration/Widget/{WidgetName}DeclarationTest.php
 
-{output_root}/widgets/{Vendor}_{Module}-{widget_id}-{date}.md
+{output_root}/widgets/{Vendor}_{Module}-widget-{widget_id}-{date}.md
 ```
-
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
 
 ### Output root (`--docs-root`)
 
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/widgets/`; otherwise default to
-`{ctx.docs_root}/widgets/`. `feature` passes this so a feature run's
-reports collect under its folder.
+This skill accepts `--docs-root=<path>` (see `context/references/artifact-layout.md`). When set,
+write the run report under `<path>/widgets/`; otherwise default to `{ctx.docs_root}/widgets/`,
+anchored at the project root, never under `{ctx.magento_root}`, `app/code`, or a module dir.
+`feature` passes this so a feature run's reports collect under its folder.
 
 ## Reference Files
 
@@ -243,6 +246,7 @@ reports collect under its folder.
 | `context/references/theme-detection.md` | `theme.frontend` / `theme.breeze` resolution (`null` is not Luma) |
 
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the no-unrelated-module-scanning rule.
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

@@ -3,6 +3,7 @@
 Bug ID: {slug}
 Date: {YYYY-MM-DD}
 Status: Resolved
+Approval: {approved | approved with the batch by `remediate`}
 
 ## Symptom
 

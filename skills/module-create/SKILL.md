@@ -43,12 +43,17 @@ checklist with zero post-creation fixes required.
   this skill separately writes request/response payload examples, plus other helpful artifacts as the
   surfaces warrant. Reduced in Quick Create Mode; refresh-only in `--mode=augment`. The delegation,
   per-mode scope, and completeness gate live in `references/documentation-guide.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 - **After a context compaction,** re-read the reference for the phase in progress before continuing.
 
 ## Workflow
@@ -59,14 +64,16 @@ checklist with zero post-creation fixes required.
 `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`). Capture the JSON as `{ctx}`.
 Use `{ctx.vendor}` for `{Vendor}`, `{ctx.php_constraint}` for the composer.json `php` value,
 `{ctx.framework_constraint}` for `magento/framework`, and `{ctx.runner}`/`{ctx.magento_cli}`
-for any tool invocations. If `{ctx.vendor}` is null, ask the user for the vendor prefix.
+for any tool invocations. A vendor in `--module=` wins over `{ctx.vendor}`. With neither, ask the
+user for the vendor prefix.
 If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, ask the user.
 
 ### Step 1 — Resolve module identity
 
 - Read `$ARGUMENTS`. If empty: ask *"What is the module name (PascalCase, e.g. `OrderExport`) and
   which surfaces does it need?"* and wait.
-- Validate module name: PascalCase, letters only, 2–50 characters. Reject anything else.
+- Split `{Vendor}_{ModuleName}`; without a vendor part use the one from Phase 0.
+- Validate `{ModuleName}`: PascalCase, letters only, 2–50 characters. Reject anything else.
 - Set `{module_lower}` = ModuleName converted to snake_case (see
   `context/references/naming.md`).
 - Resolve the target path: `{ctx.module_dir}/{Vendor}/{ModuleName}`
@@ -100,9 +107,8 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 
 - Run `${CLAUDE_SKILL_DIR}/scripts/create-dirs.sh {Vendor} {ModuleName} {surface...}` from the workspace root (prints a one-line summary;
   `VERBOSE=1` adds the per-surface lines and directory tree).
-  Resolve `{Vendor}` from `context.vendor` and export `MODULE_DIR` from
-  `context.module_dir` so the script writes to the correct path (it auto-detects
-  `src/app/code` vs `app/code` if `MODULE_DIR` is not set).
+  Use the `{Vendor}` from Step 1 and export `MODULE_DIR` from `context.module_dir` so the script
+  writes to the correct path (it auto-detects `src/app/code` vs `app/code` if `MODULE_DIR` is not set).
 - Verify exit code 0 before proceeding.
 - If the script is unavailable: use the `Bash` tool with `mkdir -p` for each surface's directory
   list from `references/surfaces.md`. Report unavailability; do not abort.
@@ -150,13 +156,8 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
   Skill: docs
   Args: --module={Vendor}_{ModuleName}
   ```
-  This single call (re)generates `README.md` (overwriting the Step 2 stub), `CHANGELOG.md`,
-  the technical reference, and each guide under `docs/` that the declared surfaces need. This skill
-  does not hand-write them; `docs` owns their structure and content.
-- When `rest_api` or `graphql` is declared, write contract-derived request/response payload
-  examples under `docs/api-examples/` and reference them from the developer guide.
-- Add other helpful artifacts (Postman collection, ER/sequence diagram) under `docs/artifacts/`
-  as the surfaces warrant. Omit those that do not apply — no empty placeholder files.
+  This single call (re)generates every document in the set and overwrites the Step 2 stub.
+- Write the API payload examples and other artifacts the guide asks for.
 - **`--mode=augment`:** re-run the delegation so every doc reflects the augmented surfaces —
   never leave a doc describing the pre-augment module.
 - Run the completeness checklist in `references/documentation-guide.md`. Do not proceed to Step 7
@@ -164,10 +165,10 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 
 ### Step 7 — Report and offer next steps
 
-- Show the created file tree (all files, relative to module root).
-- Show the creation checklist status from `references/creation-checklist.md`
+- Save the run report (shape: `context/references/run-report.md`) to
+  `{output_root}/modules/{Vendor}_{ModuleName}-module-{date}.md` and print it.
+- Add the creation checklist status from `references/creation-checklist.md`
   (all 12 categories, each marked ✓ compliant / ⚠ partial / ✗ gap).
-- Show verification results.
 - Offer next steps in priority order:
     1. Fill in implementation TODOs (list specific files and what to add).
     2. When persistence surface declared — generate schema whitelist:
@@ -184,7 +185,7 @@ If `{ctx.php_constraint}` is null and the project has no `src/composer.json`, as
 
 ## Quick Create Mode
 
-Triggered when the user includes: `quick`, `minimal`, `skeleton`, `bare`, or `scaffold only`.
+Runs with `--quick`, or with one of the deprecated words listed in Inputs.
 
 Creates only the **core** surface files:
 `registration.php`, `etc/module.xml`, `composer.json`, `etc/di.xml`, `README.md`, `CHANGELOG.md`,
@@ -197,8 +198,9 @@ Documentation (Step 6) is reduced to `README.md` + `CHANGELOG.md` + `docs/techni
 (what `docs` always produces for a surface-less module) — the rest of the full
 doc set (developer/user guides, API examples) is generated when surfaces are added.
 
-After creation, list all skipped surfaces and state:
-*"Run `/module-create {ModuleName} {surface}` to add a surface when ready."*
+The report lists all skipped surfaces and states:
+*"Run `/module-create --module={Vendor}_{ModuleName} {surface} --mode=augment` to add a surface when
+ready."*
 
 ## Surface-to-File Mapping
 
@@ -229,18 +231,30 @@ parallel creation to the user and wait for a yes/no answer before proceeding. Re
 ## Inputs
 
 ```
-/module-create {ModuleName} [{surface}…] [quick] [--mode=augment]
+/module-create --module={Vendor}_{ModuleName} [{surface}…] [--quick] [--mode=augment] [--dry-run] [--docs-root=<path>]
 ```
 
-- `{ModuleName}` — PascalCase, letters only, 2–50 characters. Asked for when missing.
+- `--module=` — `Vendor_Module`, or `ModuleName` when the vendor comes from the context. A bare name
+  means the same. Asked for when missing.
 - `{surface}` — a name from the table above, or a description that maps to one.
-- `quick` (or `minimal`, `skeleton`, `bare`, `scaffold only`) — Quick Create Mode.
+- `--quick` — Quick Create Mode.
+- The bare words `quick`, `minimal`, `skeleton`, `bare`, `scaffold only` are deprecated: use `--quick`. Warn: `WARN: quick is deprecated`.
 - `--mode=augment` — add surfaces to an existing module.
+- `--dry-run` — plan and print only; see **Dry run** in Core Rules.
+- `--docs-root=<path>` — output-root override; see "Output root" below.
+- Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
-The module under `{ctx.module_dir}/{Vendor}/{ModuleName}/`, with its documentation set. The Step 7
-report is printed, not saved.
+The module under `{ctx.module_dir}/{Vendor}/{ModuleName}/`, with its documentation set, and the
+run report `{output_root}/modules/{Vendor}_{ModuleName}-module-{date}.md`.
+
+### Output root (`--docs-root`)
+
+This skill accepts `--docs-root=<path>` (see `context/references/artifact-layout.md`). When set,
+write the run report under `<path>/modules/`; otherwise default to `{ctx.docs_root}/modules/`,
+never under `{ctx.magento_root}`. `feature` passes this so a feature run's reports collect under its
+folder.
 
 ## Reference Files
 
@@ -262,10 +276,11 @@ report is printed, not saved.
 - `references/template-inventory.md`: per-surface list of the `templates/` files.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Step 7).
 
 ## Templates
 
-`templates/` has a template for every file type any surface can produce; look one up via `references/surfaces.md` and never invent file content from prose.
+`templates/` has a template for every file type any surface can produce. Never invent file content from prose.
 **Read `references/template-inventory.md` for the per-surface template list.**
 
 ## Scripts

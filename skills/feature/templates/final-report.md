@@ -4,6 +4,7 @@ Date: {YYYY-MM-DD}
 Status: Complete
 Implemented by: Claude Code using `feature`
 Blueprint: `.docs/{FeatureName}/blueprint.md`
+Approvals: blueprint {approved | not needed}, plan {approved | not needed}
 Skill versions:
 
 {skill_versions}

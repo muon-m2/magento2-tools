@@ -31,12 +31,17 @@ Generate data patches, importer services, and transformation scripts.
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
   standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
   `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -55,6 +60,7 @@ Determine migration class:
 | Transformation | Move/rename existing data inside Magento |
 
 Ask the user for:
+- Target module (`--module=`), when not given
 - Data source (file path, API endpoint, M1 DB connection details)
 - Target tables / entities
 - Idempotency strategy (hash, unique constraint, lookup-then-insert)
@@ -97,7 +103,7 @@ integration gap in the Phase 4 report.
 - `php -l` on each file.
 - Run the Phase 2A test with `{ctx.runner} vendor/bin/phpunit` and confirm it now **passes**
   (it failed before 2B). Run the affected module's suite to confirm nothing else broke.
-- Dry-run: optional `--dry-run` flag on generated CLI command outputs what would be
+- The generated import command has its own optional `--dry-run`, which outputs what would be
   imported without writing.
 - **Apply the shared module-hygiene baseline (required).** After generating or modifying
   PHP files, run
@@ -110,7 +116,9 @@ integration gap in the Phase 4 report.
 
 ### Phase 4 — Report
 
-Save to `{output_root}/migrations/{name}-{date}.md`:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/migrations/{Vendor}_{Module}-migration-{name}-{date}.md`. Add to it:
+
 - Source described
 - Target tables / entities
 - Idempotency strategy
@@ -127,10 +135,14 @@ Save to `{output_root}/migrations/{name}-{date}.md`:
 ## Inputs
 
 ```
-/data-migration --type=seed|import|transform [source flags] [--docs-root=<path>]
+/data-migration --module=<Vendor>_<Module> --type=seed|import|transform [source flags] [--allow-destructive] [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -140,7 +152,7 @@ Save to `{output_root}/migrations/{name}-{date}.md`:
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Console/Command/{Name}Command.php          # if CLI
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration/Setup/Patch/Data/{Name}Test.php  # test-first (Phase 2A)
 
-{output_root}/migrations/{name}-{date}.md
+{output_root}/migrations/{Vendor}_{Module}-migration-{name}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -166,6 +178,7 @@ reports collect under its folder.
   reuses `test-generate/templates/test-integration-data-patch.php` as its skeleton.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 4).
 
 ## Templates
 

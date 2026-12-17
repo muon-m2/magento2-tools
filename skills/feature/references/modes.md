@@ -105,6 +105,23 @@ checklist must include "run full Phase 6B in `feature` mode" as a prerequisite f
 **Documentation scope (Phase 7A):** entirely skipped. The promotion checklist must also include
 "generate full documentation in `feature` mode" as a prerequisite for merge.
 
+## Dry run
+
+`--dry-run` works in every mode. It writes only the feature folder, and shows what it wrote.
+
+| Mode | Last phase | Files saved |
+|------|------------|-------------|
+| `feature` | 4, after the plan is shown | `blueprint.md`, `plan.md`, task records |
+| `extend` | 4, after the task list is shown | `blueprint.md`, `plan.md` |
+| `hotfix`, `spike` | 2, after the blueprint is shown | `blueprint.md` |
+
+- At each gate, print the block without the question and go on. Blocking open questions are listed,
+  not asked.
+- Title the summary `Dry run` and keep `Status: Awaiting Approval` in each file. No approval was
+  given, so `resume .docs/{FeatureName}` asks for it. A `hotfix` or `spike` has no plan to resume:
+  run it again without the flag.
+- With `resume`, print the unfinished tasks and stop.
+
 ## Mode Selection Algorithm
 
 1. Look for explicit mode flag: `--mode=hotfix`, `--mode=extend`, `--mode=spike`.

@@ -23,12 +23,13 @@ modifies code, never packages or uploads anything. Submission remains the vendor
 - **REUSE EQP static rules.** Phase 2 delegates EQP coding-standard checks to
   `security`'s EQP scan rather than duplicating its rule list. See
   `references/eqp-checklist.md` for the cross-reference.
-- **Tiered findings.** Every finding is classified as one of:
-  - **blocker** — must-fix to pass EQP; maps to `critical` or `high` on the shared severity
-    scale.
-  - **warning** — Marketplace convention; strongly recommended; maps to `medium`.
-  - **info** — best-practice advice; maps to `low` or `info`.
-  See `references/readiness-scoring.md` and `context/references/severity.md`.
+- **Shared severity, EQP tier as a tag.** Findings are graded on the shared scale
+  (`context/references/severity.md`). Each marketplace check also puts its **EQP tier** in the
+  finding's `tags`:
+  - **blocker** — must-fix to pass EQP. Severity `critical` or `high`.
+  - **warning** — Marketplace convention; strongly recommended. Severity `medium`.
+  - **info** — best-practice advice. Severity `low` or `info`.
+  See `references/readiness-scoring.md`.
 - **Readiness score.** A 0–100 score is computed from weighted findings. A **PASS** verdict
   requires 0 blockers. See `references/readiness-scoring.md`.
 - **Honest gaps.** A missing tool or file is reported as a finding; it is never invented as
@@ -114,25 +115,28 @@ Default: **auto** — `agents` when the plugin's context-budget hook reports thi
 above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
 `.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
 `context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a marketplace-readiness
-dimension brief, and this skill owns synthesis. The scripted scanners
+passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
+**Marketplace readiness** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
 (`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
 ## Severity Calibration
 
-Use the shared five-point scale (`context/references/severity.md`).
-The EQP tier → severity mapping is:
-- **blocker** → `critical` (blocks EQP pass) or `high` (likely blocks)
-- **warning** → `medium`
-- **info** → `low` or `info`
+Findings are graded on the shared five-point scale (`context/references/severity.md`).
+The EQP tier is a tag, and it goes with these severities:
+- **blocker** — `critical` (blocks EQP pass) or `high` (likely blocks)
+- **warning** — `medium`
+- **info** — `low` or `info`
 
 See `references/readiness-scoring.md` for the per-check mapping.
 
 ## Inputs
 
 ```
-/marketplace [--module=<Vendor>_<Module>] [--format=markdown|json|sarif] [--docs-root=<path>]
+/marketplace [--module=<Vendor>_<Module>] [--format=markdown|json|sarif] [--agents|--inline]
+             [--docs-root=<path>]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -163,7 +167,7 @@ pass this to collect a run's artifacts under one folder.
 
 - `references/eqp-checklist.md` — full EQP submission checklist (cross-references
   `security/references/eqp-rules.md` for static code rules).
-- `references/readiness-scoring.md` — tiering, severity mapping, score formula, verdict.
+- `references/readiness-scoring.md` — severities, the EQP tier tag, score formula, verdict.
 - `references/packaging.md` — composer package structure, exclusions, validation.
 
 ## Scripts

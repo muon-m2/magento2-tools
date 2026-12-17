@@ -103,7 +103,7 @@ Validate before executing:
 Findings in `waived[]`, `verify_first[]` and `unrouted[]` are **not executed** — they are
 carried into the run report so the plan's decisions stay visible in its outcome.
 
-### Phase 2 — Present the batch (the gate)
+### Phase 2 — Present the batch (APPROVAL GATE)
 
 For each batch in plan order, present in one message:
 
@@ -113,19 +113,22 @@ For each batch in plan order, present in one message:
 - the verification that will decide whether it closed;
 - anything in the batch that is `gate: manual`, called out as a human action.
 
-Then take **one approval for the whole batch**. `--yes-auto` pre-approves batches whose gate is
+Then take **one approval for the whole batch**, per `context/references/approval-gate.md`. Each batch
+is a gate of its own. `--yes` pre-approves batches whose gate is
 `auto` (mechanical and reversible — `lint` style fixes and the like); a `batch` gate always
 asks, and a `manual` gate is never executable, so there is nothing to approve.
 
 `--dry-run` stops at this presentation for every batch: it creates no branch, invokes no skill,
 writes no commit, and prints the batches, owners, gates and the intended per-finding
-invocations. It is the cheap way to inspect routing before committing to a run.
+invocations. It is the cheap way to inspect routing before committing to a run. Its only file is the
+plan that `triage` saves when `--from` is not a plan yet.
 
 ### Phase 3 — Execute the batch
 
 Per finding, in the plan's order (severity descending within a batch), invoke the **owner**
 named in the plan. The invocation always carries the report path, the fingerprint and the
-evidence, so the owning skill does not re-derive the diagnosis:
+evidence, so the owning skill does not re-derive the diagnosis, and says that the batch is approved,
+so the owner does not ask again:
 
 ```
 fix --from-finding=<plan.json>#<finding-id> --docs-root=<root>
@@ -192,16 +195,20 @@ next. Never claim a clean run from an unverified batch.
 ## Inputs
 
 ```
-/remediate [--from=<plan.json|audit.json>] [--batch=<owner,…>] [--dry-run]
-           [--yes-auto] [--no-closure] [--docs-root=<path>] [<Vendor>_<Module>]
+/remediate [--module=<Vendor>_<Module>] [--from=<plan.json|audit.json>] [--batch=<owner,…>]
+           [--dry-run] [--yes] [--no-closure] [--docs-root=<path>]
 ```
+
+A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and the limits of `--yes`:
+`context/references/cli-contract.md`.
+Deprecated and still accepted: `--yes-auto` (use `--yes`). Start the reply with `WARN: … is deprecated, use …`.
 
 | Flag | Effect |
 |---|---|
 | `--from=` | The plan to execute. An audit/findings document is triaged inline first. Default: newest `{output_root}/remediation/*-plan-*.json`. |
 | `--batch=` | Run only these owners' batches, in the plan's order. |
 | `--dry-run` | Execute nothing. Print batches, owners, gates and intended invocations. |
-| `--yes-auto` | Pre-approve `gate: auto` batches only. `batch` gates still ask. |
+| `--yes` | Pre-approve `gate: auto` batches only. `batch` gates still ask. |
 | `--no-closure` | Skip Phase 5. The report then states that closure was **not** verified. |
 | `--docs-root=` | Output root, threaded into every sub-skill invocation. |
 
@@ -246,7 +253,7 @@ handed back for review.
   items.
 - Every finding in the plan appears in the run report with an outcome; a failed verification
   is `still-open` and an unavailable owner is a `skipped` batch — neither is counted closed.
-- `--dry-run` creates no branch, no commit and no file — it only prints.
+- `--dry-run` creates no branch, no commit and no project file — it only prints.
 
 ## Related Skills
 

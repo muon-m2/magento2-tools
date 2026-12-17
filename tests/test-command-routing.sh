@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test-command-routing.sh — every commands/*.md must be a well-formed thin pass-through to a
-# real skill, and the set must be exactly the 18 expected shortcuts. Every command except
+# real skill, and the set must be exactly the 21 expected shortcuts. Every command except
 # the scaffold dispatcher must be user-only (disable-model-invocation: true) so the Skill
 # tool reaches the skill, not the command stub.
 set -uo pipefail
@@ -27,7 +27,10 @@ scaffold:module-create
 audit:audit
 docs:docs
 triage:triage
-remediate:remediate"
+remediate:remediate
+a11y:a11y-audit
+migrate:data-migration
+breeze:breeze-compat"
 
 if [ ! -d "$CMD_DIR" ]; then echo "FAIL: $CMD_DIR/ directory not found"; exit 1; fi
 
@@ -76,5 +79,5 @@ for f in "$CMD_DIR"/*.md; do
 done
 
 [ "$FAIL" -eq 0 ] || { echo "RESULT: FAIL"; exit 1; }
-echo "command routing: 18 commands valid, well-formed, routed to real skills"
+echo "command routing: 21 commands valid, well-formed, routed to real skills"
 exit 0

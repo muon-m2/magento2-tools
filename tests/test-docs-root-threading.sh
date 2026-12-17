@@ -4,8 +4,7 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Task 3 covers the 9 script-backed emitters; Task 4 extends this array to the
-# remaining 15 LLM-report skills.
+# The script-backed emitters first, then the skills that write their own report.
 SKILLS=(
     review security perf-audit
     lint marketplace a11y-audit
@@ -14,6 +13,8 @@ SKILLS=(
     debug fix admin-form admin-listing
     cli-command eav-attribute extension-point
     indexer message-queue system-config data-migration
+    widget module-create graphql webapi frontend
+    breeze-adapt breeze-theme
 )
 
 FAIL=0

@@ -6,7 +6,7 @@
 #   1. module-registration and dependency-graph looked for the supplied modules only at
 #      ${MODULE_DIR}/<Vendor>/<Module>. A module installed with Composer (vendor/<vendor>/<package>),
 #      or worked on from a dev-packages/<package> clone, failed both as "missing …/registration.php",
-#      so it could never pass `deploy --validate-only` — and therefore never `release` validation.
+#      so it could never pass `deploy --dry-run` — and therefore never `release` validation.
 #   2. A <sequence> target outside app/code counted as present only when composer.lock carried
 #      extra.magento.module-name (almost no package does) or a package named exactly
 #      "vendor/modulename". Conventional names do not fit — Acme_FileAttachment ships as

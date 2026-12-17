@@ -61,10 +61,14 @@ The threshold is `MAGENTO2_TOOLS_CTX_WARN` (default `200000` tokens; `0` disable
   comprehension / RCA path-tracing / blueprint verification. The built-in `Explore`,
   `general-purpose` and `claude` agents are a fallback only when a plugin agent is unavailable.
 - **Pass `model` on every `Agent` call.** It overrides the agent's frontmatter default, and a
-  built-in agent dispatched without one inherits the session model. Tiers: `reviewer` → `opus`
-  for the Security and Architecture/API dimensions, `sonnet` (its default) otherwise; `explorer`
-  → the `CLAUDE.md` directive `Explorer model: {tier}` if set, else `haiku`; any helper agent
-  (docs drafting, smoke running) → `sonnet` unless the task needs more.
+  built-in agent dispatched without one inherits the session model. The tiers:
+
+  | Agent | Scope | `model` |
+  |-------|-------|---------|
+  | `reviewer` | Architecture/API, Security | `opus` |
+  | `reviewer` | Frontend/admin, Testing/tooling, Performance/operations, Accessibility, Marketplace readiness | `sonnet` |
+  | `explorer` | all | the `CLAUDE.md` directive `Explorer model: {tier}`, else `haiku` |
+  | a helper (docs drafting, smoke running) | all | `sonnet`, unless the task needs more |
 - **Turn caps.** `reviewer` stops at 80 turns and `explorer` at 50 (`maxTurns`). A capped agent
   returns partial output marked as such — report the coverage gap instead of silently
   re-dispatching the same scope.

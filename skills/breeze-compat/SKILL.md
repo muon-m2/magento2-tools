@@ -69,8 +69,10 @@ Point the user at `breeze-adapt` for the fix.
 ## Inputs
 
 ```
-/breeze-compat <Vendor_Module> [--scope=module|site] [--docs-root=<path>]
+/breeze-compat [--module=<Vendor>_<Module>[,…]] [--scope=module|site] [--docs-root=<path>]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 

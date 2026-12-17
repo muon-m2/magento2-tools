@@ -32,12 +32,17 @@ source and backend models, and a typed `Config` reader that wraps `ScopeConfigIn
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
   coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
   gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -67,7 +72,7 @@ See `${CLAUDE_SKILL_DIR}/references/field-types.md`,
 `${CLAUDE_SKILL_DIR}/references/scope-and-paths.md`,
 `${CLAUDE_SKILL_DIR}/references/system-xml-anatomy.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present every file to create or modify. Typical file set:
 
@@ -80,7 +85,8 @@ Present every file to create or modify. Typical file set:
 - `Test/Unit/Model/ConfigTest.php` — unit test for the typed reader
 - `Test/Unit/Model/Config/Source/{SourceName}Test.php` — unit test per source model
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -136,16 +142,15 @@ See `${CLAUDE_SKILL_DIR}/references/config-reader-pattern.md` and
 
 ### Phase 5 — Report
 
-Write a brief Markdown report to
-`{output_root}/system-config/{Vendor}_{Module}-{SectionId}-{date}.md` listing:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/system-config/{Vendor}_{Module}-config-{section}-{date}.md`. Add to it:
 
 - Admin path: `Stores → Configuration → {SectionLabel}`
 - Config paths (one per field: `{vendor_lower}_{module_lower}/{GroupId}/{FieldId}`)
 - ACL resource: `{Vendor}_{Module}::config`
 - Default values (from `config.xml`)
-- Files generated
 - Test path + red→green evidence
-- `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
+- Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
 
 > **Docs may now be stale.** This change modified module code. Run
 > `docs --module={Vendor}_{Module}` to refresh the module's README,
@@ -156,10 +161,14 @@ Write a brief Markdown report to
 
 ```
 /system-config --module=Acme_Checkout --section=acme_checkout --group=general --field=enable_feature --type=select
-/system-config --module=Acme_Catalog --section=acme_catalog --group=api --field=api_key --type=obscure [--docs-root=<path>]
+/system-config --module=Acme_Catalog --section=acme_catalog --group=api --field=api_key --type=obscure [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -173,7 +182,7 @@ Write a brief Markdown report to
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Model/ConfigTest.php
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Model/Config/Source/{SourceName}Test.php  # optional
 
-{output_root}/system-config/{Vendor}_{Module}-{SectionId}-{date}.md
+{output_root}/system-config/{Vendor}_{Module}-config-{section}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -205,6 +214,7 @@ run's reports collect under its folder.
 - `context/references/php-coding-style.md` — PER-CS + Magento coding style.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

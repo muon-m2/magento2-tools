@@ -179,8 +179,8 @@ Default: **auto** — `agents` when the plugin's context-budget hook reports thi
 above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
 `.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
 `context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a security
-dimension brief, and this skill owns synthesis. The scripted scanners
+passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
+**Security** and `model: "opus"`, and this skill owns synthesis. The scripted scanners
 (`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
 ## Severity Calibration
@@ -192,8 +192,13 @@ security-specific anchors **and the PCI / GDPR severity bumps** in
 ## Inputs
 
 ```
-/security [--scope=module|site|vendor] [--include-magento-core] [--format=markdown|json|sarif] [--docs-root=<path>] [<Vendor>_<Module>...]
+/security [--module=<Vendor>_<Module>[,…]] [--scope=module|site|vendor] [--include-magento-core]
+          [--format=markdown|json|sarif] [--agents|--inline] [--docs-root=<path>]
 ```
+
+Bare module names, separated by spaces, mean the same as `--module=`.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 

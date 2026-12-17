@@ -39,7 +39,7 @@ Do not ask per finding, and do not re-present the same batch after a partial fai
 approval covers the batch as presented; a finding that turns out to need more than its
 evidence describes is `deferred`, not re-negotiated mid-batch.
 
-An `auto` batch under `--yes-auto` is announced, not asked. A `manual` batch is never
+An `auto` batch under `--yes` is announced, not asked. A `manual` batch is never
 executable, so it is reported rather than gated.
 
 ## The per-finding invocation contract
@@ -51,6 +51,8 @@ owning skill starts from the diagnosis instead of re-deriving it:
 2. the `fingerprint`,
 3. the `file:line` evidence and snippet,
 4. the `--docs-root` of this run.
+
+It also says that the batch is approved, so the owner does not ask at a gate of its own.
 
 | Owner | Invocation |
 |---|---|

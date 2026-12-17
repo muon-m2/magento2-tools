@@ -32,46 +32,63 @@ passed explicitly per invocation — never assumed from a prior `export`.
 
 ## Filename scheme
 
-- **Module scope:** `{Vendor}_{Module}-{kind}-{YYYY-MM-DD}` (the underscore-joined module
-  name that scripts read as the `TARGET_MODULE` env var) — e.g.
-  `Acme_OrderExport-security-2026-07-03`.
-- **Site / vendor scope:** `{kind}-{scope}-{YYYY-MM-DD}`, e.g. `security-site-2026-07-03`.
+| Target | Name |
+|--------|------|
+| One module | `{Vendor}_{Module}-{kind}[-{subject}]-{date}` |
+| Site, vendor tree, environment | `{kind}-{scope}-{date}` |
 
-Markdown, JSON, and SARIF of one run share the basename apart from the extension.
+- `{Vendor}_{Module}` is the module name that scripts read as `TARGET_MODULE`.
+- `{kind}` and `{subject}` come from the registry below. The subject tells apart several runs for one
+  module. Write it in lower case and replace every character outside `a-z 0-9 . _` with `-`.
+- `{date}` is the UTC date, `YYYY-MM-DD`. `deploy` runs several times a day and uses `{timestamp}`,
+  `YYYY-MM-DD-HHMMSS`, also UTC.
+- Markdown, JSON and SARIF of one run share the name apart from the extension.
+
+Examples: `Acme_OrderExport-security-2026-07-03`, `Acme_Faq-form-faq-2026-07-03`,
+`security-site-2026-07-03`.
 
 ## Category registry
 
-| Skill | Category dir | Kind token | Emitter |
-|-------|-------------|-----------|---------|
-| review | `reviews` | `review` | script (emit-json) |
-| security | `audits` | `security` | script (build-findings) |
-| perf-audit | `audits` | `perf` | script (build-findings) |
-| lint | `quality` | `quality` | script (build-findings) |
-| marketplace | `marketplace` | `readiness` | script (build-findings) |
-| a11y-audit | `accessibility` | `a11y` | script (build-findings) |
-| breeze-compat | `breeze-compat` | `breeze-compat` | script (build-findings) |
-| audit | `audits` | `audit` | script (consolidate → emit-json) |
-| audit (`--compare`) | `audits` | `closure` | script (compare-findings → emit-json) |
-| triage | `remediation` | `plan` | script (emit-json) |
-| remediate | `remediation` | `report` | LLM report |
-| upgrade | `upgrades` | `upgrade` | inline (MD + JSON) |
-| test-generate | `tests` | `coverage` | LLM report |
-| docs | `docs-generated` | (run report) | LLM report |
-| deploy | `deployments` | (timestamped) | script (deploy) |
-| release | `releases` | (per version) | LLM report |
-| i18n | `i18n` | (run report) | LLM report |
-| debug | `debug` | (opt-in --save) | LLM report |
-| fix | `bug-fixes/{slug}` | (dossier) | LLM report |
-| admin-form | `adminhtml-forms` | (run report) | LLM report |
-| admin-listing | `adminhtml-listings` | (run report) | LLM report |
-| cli-command | `cli-commands` | (run report) | LLM report |
-| eav-attribute | `eav-attributes` | (run report) | LLM report |
-| extension-point | `extension-points` | (run report) | LLM report |
-| indexer | `indexers` | (run report) | LLM report |
-| widget | `widgets` | (run report) | LLM report |
-| message-queue | `message-queues` | (run report) | LLM report |
-| system-config | `system-config` | (run report) | LLM report |
-| data-migration | `migrations` | (run report) | LLM report |
+Each skill in this table writes a report for every run, and `fix` a folder per bug. The generators'
+reports follow `run-report.md`.
+
+| Skill | Category dir | Kind token | Subject | Emitter |
+|-------|-------------|-----------|---------|---------|
+| review | `reviews` | `review` | — | script (emit-findings) + LLM report |
+| security | `audits` | `security` | — | script (build-findings) |
+| perf-audit | `audits` | `perf` | — | script (build-findings) |
+| lint | `quality` | `quality` | — | script (build-findings) |
+| marketplace | `marketplace` | `readiness` | — | script (build-findings) |
+| a11y-audit | `accessibility` | `a11y` | — | script (build-findings) |
+| breeze-compat | `breeze-compat` | `breeze-compat` | — | script (build-findings) |
+| audit | `audits` | `audit` | — | script (consolidate → emit-json) |
+| audit (`--compare`) | `audits` | `closure` | — | script (compare-findings → emit-json) |
+| triage | `remediation` | `plan` | — | script (emit-json) |
+| remediate | `remediation` | `report` | — | LLM report |
+| upgrade | `upgrades` | `upgrade` | `{from}-to-{to}` | inline (MD + JSON) |
+| test-generate | `tests` | `coverage` | — | LLM report |
+| docs | `docs-generated` | `docs` | — | LLM report |
+| deploy | `deployments` | `deploy` | scope is `{env}`, with `{timestamp}` | LLM report (MD + JSON) |
+| release | `releases` | `release` | `{version}` | LLM report |
+| i18n | `i18n` | `i18n` | — | LLM report |
+| debug | `debug` | `debug` | `{mode}`, which without a module takes the place of the scope | LLM report, only with `--save` |
+| fix | `bug-fixes/{slug}` | (dossier) | — | LLM report |
+| module-create | `modules` | `module` | — | LLM report |
+| admin-form | `adminhtml-forms` | `form` | `{entity}` | LLM report |
+| admin-listing | `adminhtml-listings` | `listing` | `{entity}` | LLM report |
+| cli-command | `cli-commands` | `cli` | `{class}` | LLM report |
+| eav-attribute | `eav-attributes` | `eav` | `{code}` | LLM report |
+| extension-point | `extension-points` | `extension` | `{slug}` | LLM report |
+| graphql | `graphql` | `graphql` | `{slug}` | LLM report |
+| webapi | `webapi` | `webapi` | `{entity}` | LLM report |
+| frontend | `frontend` | `frontend` | `{slug}` (the `theme` operation uses `{Vendor}_{Theme}`) | LLM report |
+| indexer | `indexers` | `indexer` | `{indexer_id}` | LLM report |
+| widget | `widgets` | `widget` | `{widget_id}` | LLM report |
+| message-queue | `message-queues` | `queue` | `{topic}` | LLM report |
+| system-config | `system-config` | `config` | `{section}` | LLM report |
+| data-migration | `migrations` | `migration` | `{name}` | LLM report |
+| breeze-adapt | `breeze-adapt` | `breeze-adapt` | — | LLM report |
+| breeze-theme | `breeze-themes` | `breeze-theme` | — (`{Vendor}_{Theme}` in place of the module) | LLM report |
 
 Two categories are deliberately shared, and the reason is the same in both cases — one cycle,
 one folder:
@@ -94,7 +111,7 @@ One path under the output root is an **input**, not an artifact:
 
 It is hand-maintained and belongs in version control. When the output root is gitignored the
 suppressions are local only and reset on the next clone — `triage` warns and suggests
-relocating it with `--waivers=<path>`.
+moving it to `.claude/m2/waivers.yml`, which is read when this file does not exist.
 
 ## Orchestrated runs
 

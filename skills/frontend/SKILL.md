@@ -34,12 +34,17 @@ Frontend-specific scaffolding `module-create` doesn't cover.
 - **Coding style.** Any generated PHP (blocks, ViewModels) follows PER-CS 3.0 as the baseline,
   with the Magento 2 coding standard taking precedence on any conflict; `--standard=Magento2`
   PHPCS is the gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -53,6 +58,9 @@ Ask:
 - Operation: theme | requirejs-module | ko-component | alpine-component | email-template | static-asset
 - Parent theme (for theme operation)
 - Module to host (for non-theme operations)
+
+`--theme=` and `--module=` answer the target: `--theme=` for the `theme` operation, `--module=` for
+every other one. With the wrong one for the operation, stop and say which is needed.
 
 If the theme is Hyva and the user asks for `ko-component`, suggest `alpine-component`
 instead — Hyva doesn't run Knockout.
@@ -129,7 +137,15 @@ Per operation:
 
 ### Phase 4 — Report
 
-Brief: files created + activation commands.
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/frontend/{Vendor}_{Module}-frontend-{slug}-{date}.md`. Add to it:
+
+- Operation and detected theme stack
+- Layout handle or registration that activates the asset
+- Next steps: the activation commands
+
+`{slug}` is the operation and the asset name, e.g. `ko-component-mini-cart`. The `theme` operation uses
+`{Vendor}_{Theme}` in place of the module.
 
 Theme generation requires:
 ```
@@ -145,13 +161,33 @@ Theme generation requires:
 ## Inputs
 
 ```
-/frontend <operation> [operation-specific flags]
+/frontend <operation> --module=<Vendor>_<Module> [operation-specific flags] [--dry-run] [--docs-root=<path>]
+/frontend theme --theme=<Vendor>/<Theme> [operation-specific flags] [--dry-run] [--docs-root=<path>]
 ```
+
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
+`--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
 Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend/` or
-`src/app/design/frontend/{Vendor}/{Theme}/`.
+`src/app/design/frontend/{Vendor}/{Theme}/`, and the run report
+`{output_root}/frontend/{Vendor}_{Module}-frontend-{slug}-{date}.md`.
+
+`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
+under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
+`context/SKILL.md`.
+
+### Output root (`--docs-root`)
+
+This skill accepts `--docs-root=<path>` (see
+`context/references/artifact-layout.md`). When set, write the run report (and any
+report artifacts) under `<path>/frontend/`; otherwise default to
+`{ctx.docs_root}/frontend/`. `feature` passes this so a feature
+run's reports collect under its folder.
 
 ## Reference Files
 
@@ -164,6 +200,7 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 - `references/static-asset-rules.md` — publish path, fallback chain.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 4).
 
 ## Templates
 
@@ -186,6 +223,7 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 - RequireJS modules pass `node --check`.
 - KO components render in browser without errors when wired correctly.
 - Hyva-detected projects do NOT receive KO scaffolds — Alpine scaffolds instead.
+- The run report is saved.
 
 ## Theme Awareness
 

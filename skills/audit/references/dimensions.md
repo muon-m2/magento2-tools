@@ -7,8 +7,8 @@ the `outputKind` it emits, and the model tier its dispatch pins (see `parallel-d
 |-----------|--------|---------------|-----------|------|
 | Architecture / API review | `reviewer` agent (dimension: Architecture/API) | always | `review` | opus |
 | Security review | `reviewer` agent (dimension: Security) | always | `review` | opus |
-| Frontend/admin review | `reviewer` agent (dimension: Frontend/admin) | a `view/`, `ui_component/`, or controller surface exists | `review` | haiku |
-| Testing/tooling review | `reviewer` agent (dimension: Testing/tooling) | always | `review` | haiku |
+| Frontend/admin review | `reviewer` agent (dimension: Frontend/admin) | a `view/`, `ui_component/`, or controller surface exists | `review` | sonnet |
+| Testing/tooling review | `reviewer` agent (dimension: Testing/tooling) | always | `review` | sonnet |
 | Performance/ops review | `reviewer` agent (dimension: Performance/operations) | always | `review` | sonnet |
 | Security scan | `security` `scripts/build-findings.sh` | always | `security` | haiku (scripted) |
 | Performance scan | `perf-audit` `scripts/build-findings.sh` | always | `performance` | haiku (scripted) |

@@ -120,8 +120,8 @@ Default: **auto** — `agents` when the plugin's context-budget hook reports thi
 above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
 `.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
 `context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a frontend/accessibility
-dimension brief, and this skill owns synthesis. The scripted scanners
+passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
+**Accessibility** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
 (`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
 ## WCAG Checks (Summary)
@@ -161,8 +161,11 @@ See `references/wcag-rules.md` for the full static check catalog.
     [--runtime --url=<storefront-url>]
     [--format=markdown|json|sarif]
     [--scope=module|theme]
+    [--agents|--inline]
     [--docs-root=<path>]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 

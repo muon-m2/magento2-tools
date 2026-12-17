@@ -27,6 +27,9 @@ root-cause analysis, the minimal fix, a regression test, and review across eight
   `context/references/tdd-discipline.md` — this skill applies it to defect remediation.
 - **One approval gate.** Do not change any production code until the user approves the
   root cause + proposed fix in Phase 3.
+- **Dry run.** `--dry-run` ends the run once the RCA is saved and shown, without asking. It creates
+  no branch, test or commit, and runs a reproduction only if that changes no state
+  (`references/rca-format.md` §"Dry Run").
 - **Report-driven entry.** `--from-finding=<report.json>#<finding-id>` pre-fills Phases 1–2
   from a finding that is already diagnosed, and delegates the Phase 3 approval to the calling
   orchestrator when one is present. It skips the *interrogation*, never the *discipline* —
@@ -157,12 +160,11 @@ Goal: locate the exact code line(s) responsible.
     - **Proposed fix**: minimal change description (do not write code yet)
     - **Regression test plan**: which test class, what assertion
 6. Save RCA to `{output_root}/bug-fixes/{slug}/rca.md`.
-7. Present RCA. **Wait for explicit approval** ("proceed", "yes", "approved").
+7. Present RCA. **Wait for explicit approval**, per `context/references/approval-gate.md`.
    **Exception — invoked by `remediate`:** the RCA is still written, but the
-   approval is delegated upward: it is included in the batch presentation and the caller
-   takes ONE approval for the whole batch, then this skill proceeds without re-prompting
-   per finding. This mirrors the carve-out `review` already documents for
-   skill-to-skill invocation. Invoked standalone, `--from-finding` keeps this gate.
+   approval is delegated upward: the caller takes ONE approval for the whole batch, then this
+   skill proceeds without re-prompting per finding (`references/from-finding.md`). Invoked
+   standalone, `--from-finding` keeps this gate.
 
 ### Phase 4 — Patch + Regression Test (TDD)
 
@@ -251,11 +253,12 @@ Never edit `vendor/` or `vendor/magento/` — fix via a plugin/observer in a pro
 ## Inputs
 
 ```
-/fix "<bug description>"
+/fix "<bug description>" [--module=<Vendor>_<Module>] [--dry-run] [flags below]
 ```
 
-Optional flags:
+Shared flags and old spellings: `context/references/cli-contract.md`. This skill takes no `--yes`.
 
+- `--dry-run` — stop after the RCA; no code, test, branch or commit.
 - `--from-finding=<report.json>#<finding-id>` — take the defect from an existing findings
   document (`schemaVersion` ≥ 1.1) instead of a user description. See
   `references/from-finding.md`.
@@ -263,6 +266,7 @@ Optional flags:
 - `--log=<path>` — additional log file beyond the defaults.
 - `--no-deploy` — skip Phase 6.
 - `--severity=critical|high|medium|low` — pre-classify.
+- `--agents`, `--inline` — execution mode for the RCA path-tracing.
 - `--docs-root=<path>` — output-root override; see "Output root" below.
 
 ## Outputs
@@ -281,12 +285,9 @@ under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact loca
 
 ### Output root (`--docs-root`)
 
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/bug-fixes/`; otherwise default to
-`{ctx.docs_root}/bug-fixes/`. `feature` passes this so a feature run's
-reports collect under its folder. The dossier root for a given fix is
-`{output_root}/bug-fixes/{slug}/`.
+`--docs-root=<path>` (see `context/references/artifact-layout.md`) puts the dossier under
+`<path>/bug-fixes/`; otherwise it goes to `{ctx.docs_root}/bug-fixes/`. `feature` passes this so a
+feature run's reports collect under its folder.
 
 Plus per-task git commits per `references/commit-format.md`.
 

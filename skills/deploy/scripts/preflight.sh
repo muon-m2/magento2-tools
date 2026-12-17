@@ -92,7 +92,7 @@ declare -a RESULTS
 #
 # A required check (required=true) marked "skipped" is treated as a failure: the deploy
 # docs say PHPUnit and setup:db:status are required for all deploys, so a missing tool
-# must NOT silently green-light --validate-only. To intentionally allow skipping, the
+# must NOT silently green-light a --dry-run. To intentionally allow skipping, the
 # caller must pass required=false (i.e. the check is downgraded to optional).
 record() {
     local name="$1" required="$2" result="$3" note="$4"
@@ -145,7 +145,7 @@ esac
 # Where modules live beyond app/code. Two lookups only knew ${MODULE_DIR}/<Vendor>/<Module>:
 #   * the SUPPLIED modules — so a module installed with Composer (vendor/<vendor>/<package>), or
 #     worked on from a dev-packages/<package> clone, failed module-registration and dependency-graph
-#     as "missing" and could never pass `deploy --validate-only`, which is release's Phase 2;
+#     as "missing" and could never pass `deploy --dry-run`, which is release's Phase 2;
 #   * their <sequence> targets, which otherwise counted only if composer.lock carried
 #     extra.magento.module-name (almost no package does) or a package named exactly
 #     "vendor/modulename" — so a dependency on Acme_FileAttachment, shipped as
@@ -638,7 +638,7 @@ if [ -n "$MAGENTO_CLI" ]; then
     fi
 else
     # Required check: no Magento CLI means we cannot verify DB state. Fail rather than skip
-    # so --validate-only cannot green-light a release without a runnable Magento install.
+    # so a --dry-run cannot green-light a release without a runnable Magento install.
     record "db-status" "true" "fail" "magento CLI not available"
 fi
 

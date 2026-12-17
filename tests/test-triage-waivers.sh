@@ -7,7 +7,8 @@
 #   - report a waiver whose fingerprint matches nothing as stale;
 #   - warn when the waivers file is gitignored or untracked, because .docs suppressions
 #     that are not committed reset silently;
-#   - never treat a waived finding as closed.
+#   - never treat a waived finding as closed;
+#   - read .claude/m2/waivers.yml when the output root has no waivers file, in both consumers.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -87,5 +88,47 @@ if [ -z "$WARN" ]; then
     FAIL=1
 fi
 
-if [ "$FAIL" -eq 0 ]; then echo "PASS: waiver suppression, expiry, staleness and the ignore warning"; fi
+# The fallback file. Both scripts run from a project root that has only .claude/m2/waivers.yml,
+# then with a file under the output root as well, which wins, then with WAIVERS_FILE, which wins
+# over both.
+REPO="$PWD"
+proj="$work/proj"
+waiver() { # waiver <file> <fingerprint>
+    mkdir -p "$(dirname "$1")"
+    printf 'version: 1\nwaivers:\n  - fingerprint: "%s"\n    verdict: accepted-risk\n    reason: "r"\n    author: a\n' "$2" > "$1"
+}
+mkdir -p "$proj"
+python3 -I - "$proj/doc.json" <<'PY'
+import json, sys
+json.dump({"schemaVersion": "1.1", "skill": "security", "outputKind": "security",
+           "findings": [{"id": fp, "fingerprint": fp, "severity": "high", "category": "csrf", "title": fp,
+                         "evidence": [{"file": "A.php", "line": 1}], "recommendation": "r",
+                         "verification": "v"} for fp in ("f1", "f2", "f3")]}, open(sys.argv[1], "w"))
+PY
+waived_by() { # waived_by <want> <label> — the fingerprints each script reports as waived
+    local want="$1" label="$2" plan closure
+    rm -rf "$proj/.docs/remediation" "$proj/.docs/audits"
+    (cd "$proj" && TARGET_MODULE=Acme_Test TARGET_PATH=app/code/Acme/Test INPUT_JSON=doc.json \
+        RUN_DATE=2026-09-16 bash "$REPO/skills/triage/scripts/build-plan.sh") >/dev/null 2>&1
+    (cd "$proj" && TARGET_MODULE=Acme_Test TARGET_PATH=app/code/Acme/Test BASELINE_JSON=doc.json \
+        CURRENT_JSON=doc.json RUN_DATE=2026-09-16 \
+        bash "$REPO/skills/audit/scripts/compare-findings.sh") >/dev/null 2>&1
+    plan="$(python3 -I -c 'import json,sys; print(",".join(w["fingerprint"] for w in json.load(open(sys.argv[1]))["waived"]))' \
+        "$proj/.docs/remediation/Acme_Test-plan-2026-09-16.json" 2>&1)"
+    closure="$(python3 -I -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["closure"]["waived"]))' \
+        "$proj/.docs/audits/Acme_Test-closure-2026-09-16.json" 2>&1)"
+    [ "$plan" = "$want" ] || { echo "FAIL: $label: build-plan.sh waived '$plan', expected '$want'"; FAIL=1; }
+    [ "$closure" = "$want" ] || { echo "FAIL: $label: compare-findings.sh waived '$closure', expected '$want'"; FAIL=1; }
+}
+waived_by "" "no waivers file"
+waiver "$proj/.claude/m2/waivers.yml" f1
+waived_by f1 "only .claude/m2/waivers.yml"
+waiver "$proj/.docs/findings/waivers.yml" f2
+waived_by f2 "both files"
+waiver "$proj/own.yml" f3
+export WAIVERS_FILE=own.yml
+waived_by f3 "WAIVERS_FILE set"
+unset WAIVERS_FILE
+
+if [ "$FAIL" -eq 0 ]; then echo "PASS: waiver suppression, expiry, staleness, the ignore warning and the fallback file"; fi
 exit "$FAIL"

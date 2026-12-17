@@ -52,12 +52,17 @@ Never the legacy `Magento\Backend\Block\Widget\Form`.
 - **Coding style.** Generated PHP follows PER-CS 3.0 baseline, Magento 2 standard taking
   precedence; `--standard=Magento2` PHPCS is the gate. See
   `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -84,10 +89,11 @@ Ask for any missing values:
 Consult `references/field-types.md`, `references/validation-rules.md`,
 `references/edition-differences.md` while asking so offered options match `{ctx.edition}`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present the file plan (every path to create/modify, surfaces enabled, ACL/route/menu touches).
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -128,11 +134,12 @@ report. Run it and confirm it fails for the right reason. See
 
 ### Phase 5 — Report
 
-Brief Markdown saved to `{output_root}/adminhtml-forms/{Vendor}_{Module}-{entity}-form-{date}.md`:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md`. Add to it:
 
-- Files generated/modified + surfaces enabled
+- Surfaces enabled
 - Test path + red→green evidence (or recorded gap)
-- Post-gen commands: `bin/magento setup:upgrade` (if di/routes/menu/acl changed), cache flush,
+- Next steps: `bin/magento setup:upgrade` (if di/routes/menu/acl changed), cache flush,
   `setup:di:compile` note for production
 - The form's admin URL + ACL resource to grant
 - Links to `review` and `test-generate`
@@ -145,10 +152,14 @@ Brief Markdown saved to `{output_root}/adminhtml-forms/{Vendor}_{Module}-{entity
 ## Inputs
 
 ```
-/admin-form --module=Acme_Faq --entity=Faq --primary=faq_id --wysiwyg=content --listing=acme_faq_listing [--docs-root=<path>]
+/admin-form --module=Acme_Faq --entity=Faq --primary=faq_id --wysiwyg=content --listing=acme_faq_listing [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -162,7 +173,7 @@ Brief Markdown saved to `{output_root}/adminhtml-forms/{Vendor}_{Module}-{entity
 {ctx.magento_root}/app/code/{Vendor}/{Module}/etc/acl.xml
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration/.../{Entity}FormTest.php   # test-first (Phase 3A)
 
-{output_root}/adminhtml-forms/{Vendor}_{Module}-{entity}-form-{date}.md
+{output_root}/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -191,6 +202,7 @@ run's reports collect under its folder.
 - `context/references/tdd-discipline.md` — shared test-first loop (Phase 3A).
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

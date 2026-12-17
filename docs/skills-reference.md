@@ -25,6 +25,11 @@ its output from `.docs/` (see [Configuration](configuration.md#output-convention
 
 ---
 
+**Flags shared by the skills:** `--module=Vendor_Module` names the target, and the bare name works too.
+Every skill that changes files takes `--dry-run`, which shows the files and commands and changes
+nothing. `--yes` pre-approves where a skill lists it. Old spellings still work in 3.x.
+The full list is in [`cli-contract.md`](../skills/context/references/cli-contract.md).
+
 ## Foundation
 
 ### context
@@ -59,7 +64,7 @@ Scaffold a new module, surface-driven, with every generated file passing all 12 
 categories on creation. Works without a running Magento, Docker, or installed deps.
 
 - **Invocation:** *"create a module OrderExport with persistence and a REST API"*;
-  quick mode via `quick` / `minimal` / `skeleton`; `--mode=augment` to add to an
+  quick mode via `--quick`; `--mode=augment` to add to an
   existing module.
 - **Surfaces:** `core` (always), `persistence`, `service_contracts`, `admin_config`,
   `admin_ui`, `frontend_ui`, `rest_api`, `graphql`, `cron`, `queue`, `extensions`.
@@ -89,7 +94,7 @@ models only when the input type requires them. Refuses legacy `InstallData.php`.
   behavioural source/backend models get a unit test) → generate (3B, minimal patch to
   green) → verify (`php -l`, deps exist, runs the test) → report.
 - **Outputs:** `Setup/Patch/Data/Add{Code}Attribute.php` (+ companions,
-  `Test/Integration/…`); `.docs/eav-attributes/{Module}-{code}-{date}.md`.
+  `Test/Integration/…`); `.docs/eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md`.
 - **Related:** called by `feature` (E* tasks); owns the canonical
   EAV patch templates (module-create's are the simpler variant).
 
@@ -134,7 +139,8 @@ component (Hyva), transactional email template, or static asset — one operatio
 invocation, always with the activating layout XML. Append-safe for
 `requirejs-config.js` and `email_templates.xml`. Hyva projects get Alpine, not KO.
 
-- **Invocation:** `/magento2-tools:frontend <operation>`.
+- **Invocation:** `<operation> --module=<Vendor>_<Module>`; the `theme` operation takes
+  `--theme=<Vendor>/<Theme>` instead.
 - **Phases:** operation plan → generate → verify (`xmllint`, `node --check`, project
   linter if present) → report with activation commands.
 - **Outputs:** files under the module's `view/frontend/…` or
@@ -147,13 +153,13 @@ service + optional `--dry-run` CLI command), and transformations (transactional
 SELECT→INSERT→DELETE, keyset-paginated). Destructive patches require
 `--allow-destructive`.
 
-- **Invocation:** `--type=seed|import|transform` + source flags.
+- **Invocation:** `--module=<Vendor>_<Module> --type=seed|import|transform` + source flags.
 - **Phases:** plan (migration class, source, idempotency strategy, rollback need) →
   **test-first** (Phase 2A: a failing integration test asserts post-migration state
   *and idempotency* — apply twice → identical; tiered unit fallback when no test DB) →
   generate (2B, minimal patch to green) → verify (runs the test) → report.
 - **Outputs:** `Setup/Patch/Data/{Name}.php` (+ `Service/Importer/…`,
-  `Console/Command/…`, `Test/Integration/…`); `.docs/migrations/{name}-{date}.md`.
+  `Console/Command/…`, `Test/Integration/…`); `.docs/migrations/{Vendor}_{Module}-migration-{name}-{date}.md`.
 
 ---
 
@@ -190,11 +196,11 @@ Read-only **consume half** of the findings cycle — it takes the document `audi
 findings skill) produced and turns it into an ordered, approvable remediation plan. It never
 re-scans and never edits code. *audit finds; triage decides who fixes.*
 
-- **Invocation:** `[--from=<report.json|dir>] [--waivers=<path>] [--severity=<min>]
+- **Invocation:** `[--from=<report.json|dir>] [--waivers=<path>] [--min-severity=<level>]
   [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>] [<Vendor>_<Module>]`.
   `--from` defaults to the newest `.docs/audits/*-audit-*.json`.
 - **Phases:** context → ingest (JSON only; major `schemaVersion` mismatch is a hard error)
-  → fingerprint + dedupe across dimensions → waivers → confidence gate → route
+  → fingerprint + dedupe across dimensions → waivers → confidence filter → route
   (`scripts/build-plan.sh` calls `context/scripts/route-finding.sh` per finding)
   → batch → emit + present for approval.
 - **Buckets:** `batches[]` (the execution order), `waived[]` (unexpired waivers, with reason
@@ -222,7 +228,7 @@ through the skill that owns each finding. The only write skill in this group: `a
 batch; if the routing is wrong, fix the matrix and re-run `triage`.
 
 - **Invocation:** `[--from=<plan.json|audit.json>] [--batch=<owner,…>] [--dry-run]
-  [--yes-auto] [--no-closure] [--docs-root=<path>] [<Vendor>_<Module>]`. An audit document
+  [--yes] [--no-closure] [--docs-root=<path>] [<Vendor>_<Module>]`. An audit document
   passed to `--from` is triaged inline first. `--from` defaults to the newest
   `.docs/remediation/*-plan-*.json`.
 - **Phases:** context + branch (`remediation/{slug}`; refuses to start on a dirty tree) →
@@ -260,7 +266,7 @@ green**, reporting residual violations as ranked findings. Use when you need to 
 coding-standard violations or make a module pass the CI gate. For an architecture/quality
 review without fixing, use `review`.
 
-- **Invocation:** `[--module=<Vendor>_<Module>] [--diff [<ref>]] [--scope=module|site]
+- **Invocation:** `[--module=<Vendor>_<Module>] [--diff[=<ref>]] [--scope=module|site]
   [<files>…]`.
 - **Phases:** context resolution (tools probe) → scope → read-only analysis pass
   (run-analysis.sh, Phase 2) → **approval gate** (present fix plan, wait for "proceed")
@@ -274,7 +280,7 @@ review without fixing, use `review`.
   `.docs/quality/quality-{scope}-{date}.json` + SARIF (via shared `build-findings.sh`,
   `outputKind=quality`).
 - **CI gate:** `references/ci-integration.md`; SARIF uploads to GitHub Code Scanning;
-  `--diff origin/main` for PR gating.
+  `--diff=origin/main` for PR gating.
 - **Related:** `review` (read-only architecture review, no fixing);
   `security` (deeper security scan); `fix` (defects needing
   RCA rather than style fixes).
@@ -298,8 +304,8 @@ DI, frontend escaping, ACL/config, cron/queue, APIs, PHPDoc/SOLID/DRY, tests. No
 environment assumptions; tools used opportunistically. Reuses the shared JSON/SARIF
 emitters owned by the `context` hub.
 
-- **Invocation:** *"review Acme_Checkout"*; `--diff [<ref>]` (default `origin/main`)
-  for changed-files-only; "quick review" for a Tier-1 pass; `--format=json|sarif`;
+- **Invocation:** *"review Acme_Checkout"*; `--diff[=<ref>]` (default `origin/main`)
+  for changed-files-only; `--quick` for a Tier-1 pass; `--format=json|sarif`;
   `--no-tier-3`.
 - **Modes:** full (default for *audit*/*release-readiness*/*comprehensive*), quick
   (<20 PHP files, no API/route surfaces), diff, optional parallel (explicit
@@ -310,7 +316,7 @@ emitters owned by the `context` hub.
 - **Severity:** Critical / High / Medium / Low / Info; every finding carries impact,
   evidence (`file:line`), recommendation, verification.
 - **Outputs:** Markdown (or HTML); JSON
-  `.docs/reviews/{Vendor}_{Module}-review-{date}.json` + SARIF sibling.
+  `.docs/reviews/{Vendor}_{Module}-review-{date}.md|.json|.sarif`.
 - **Related:** called by `module-create` / `feature` / `fix` / `upgrade` after every change.
 
 ### test-generate
@@ -408,7 +414,7 @@ Static performance pass (N+1, full-collection loads, missing cache identities/
 lifetimes, constructor work, hot-path `around` plugins, synchronous HTTP in storefront,
 un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
 
-- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [<modules>…]`.
+- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
 - **Phases:** scope → static pass (`scripts/static-perf.sh`) → runtime pass (opt-in;
   indexers, caches, queue backlog, slow log, Redis) → Blackfire (optional) → report.
 - **Outputs:** `.docs/audits/perf-{scope}-{date}.json` + `.sarif` + `.md`.
@@ -422,7 +428,7 @@ chain), `di` (graph for a type), `slow-queries` (pattern-grouped with index hint
 
 - **Invocation:** `/magento2-tools:debug <mode> [--since=…] [--module=…]
   [--format=…] [--save]`.
-- **Outputs:** Markdown in conversation; `.docs/debug/{mode}-{date}.md` with `--save`.
+- **Outputs:** Markdown in conversation; `.docs/debug/debug-{mode}-{date}.md` with `--save`.
 - **Related:** routes follow-ups to `fix` / `perf-audit` / `security`; used
   by `feature` smoke triage.
 
@@ -472,11 +478,11 @@ Markdown+JSON report. Production: flag + interactive confirm + maintenance windo
 di:compile/static-deploy; snapshot offered (use `--include-db` for non-lossy
 `setup:upgrade` rollback).
 
-- **Invocation:** `[--env=local|staging|production] [--strict] [--auto] [--snapshot]
-  [--full] [--validate-only] [--i-know-what-im-doing] <modules>…`.
-- **Outputs:** `.docs/deployments/{ts}-{env}.md|.json` (+ snapshot tarball).
+- **Invocation:** `[--env=local|staging|production] [--strict] [--yes] [--snapshot]
+  [--full] [--dry-run] [--i-know-what-im-doing] --module=<Vendor>_<Module>[,…]`.
+- **Outputs:** `.docs/deployments/deploy-{env}-{timestamp}.md|.json` (+ snapshot tarball).
 - **Related:** called by `feature` (D*), `fix` (Phase 6), `upgrade`,
-  release (`--validate-only --strict`).
+  release (`--dry-run --strict`).
 
 ### upgrade
 
@@ -485,22 +491,22 @@ PHPCS-Magento2, deprecation-map AST, composer constraints, PHPStan) derive the c
 list; findings classified auto-fixable / manual-fixable / bc-break; plan approval gate;
 per-change commits; BC breaks documented in `UPGRADE.md` rather than silently fixed.
 
-- **Invocation:** `--to-magento=X.Y.Z --to-php=X.Y [--scan-only] [--auto-fix]
+- **Invocation:** `--to-magento=X.Y.Z --to-php=X.Y [--dry-run] [--yes]
   [--include-bc-breaks] <modules>`.
-- **Outputs:** `.docs/upgrades/{Module}-{from}-to-{to}-{date}.md|.json|.sarif` (JSON + SARIF
+- **Outputs:** `.docs/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md|.json|.sarif` (JSON + SARIF
   via the shared hub emitter); module `UPGRADE.md`.
 
 ### release
 
 Cut a module release: version from conventional commits (path-filtered, downgrade
-guard) → validation via `deploy --validate-only --strict` → composer/CHANGELOG bump →
+guard) → validation via `deploy --dry-run --strict` → composer/CHANGELOG bump →
 module-prefixed tag → push gate (type `release`) → optional GitHub Release → publish
 notes (Packagist/Satis/VCS/Marketplace; usually a no-op for internal modules).
 
 - **Invocation:** `[--version=X.Y.Z] [--no-publish] [--no-github-release] [--dry-run]
   <Vendor>_<Module>`.
 - **Outputs:** updated `composer.json`/`CHANGELOG.md`, tag
-  `{Vendor}_{Module}-{Version}`, `.docs/releases/{Module}-{Version}.md`.
+  `{Vendor}_{Module}-{Version}`, `.docs/releases/{Vendor}_{Module}-release-{version}-{date}.md`.
 
 ### i18n
 
@@ -511,7 +517,7 @@ well-formedness. Optional machine translation.
 
 - **Invocation:** `[--locales=en_US,de_DE,…] [--machine-translate]
   [--module=<Vendor>_<Module>]`.
-- **Outputs:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Module}-{date}.md`.
+- **Outputs:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Vendor}_{Module}-i18n-{date}.md`.
 
 ---
 
@@ -531,7 +537,7 @@ naming contract. Open Source-compatible; flags Commerce-only features.
   `xmllint`, phpcs) → report with `setup:upgrade` command.
 - **Outputs:** `view/adminhtml/ui_component/{entity}_form.xml`, `Model/DataProvider.php`,
   controllers under `Controller/Adminhtml/{Entity}/`, layout XML, `Block/Adminhtml/…`
-  button blocks; `.docs/adminhtml/{Module}-form-{date}.md`.
+  button blocks; `.docs/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md`.
 - **Related:** sibling `admin-listing` (the grid); reviewed by
   `review`; called by `feature` (M* tasks).
 
@@ -551,7 +557,7 @@ existing routes/ACL/menu from `admin-form` when present.
   command.
 - **Outputs:** `view/adminhtml/ui_component/{entity}_listing.xml`, `Model/ResourceModel/{Entity}/Grid/Collection.php`
   or DataProvider, `Controller/Adminhtml/{Entity}/Index.php` and mass-action controllers,
-  layout XML; `.docs/adminhtml/{Module}-listing-{date}.md`.
+  layout XML; `.docs/adminhtml-listings/{Vendor}_{Module}-listing-{entity}-{date}.md`.
 - **Related:** sibling `admin-form` (the edit form); reviewed by
   `review`; called by `feature` (M* tasks).
 
@@ -572,7 +578,7 @@ follow the `{vendor_lower}_{module_lower}/{group}/{field}` convention.
 - **Outputs:** `etc/adminhtml/system.xml`, `etc/config.xml`, `etc/acl.xml`,
   optional `Model/Config/Source/{SourceName}.php` and `Model/Config/Backend/{BackendModelName}.php`,
   `Model/Config.php` (typed reader), `Test/Unit/Model/ConfigTest.php`;
-  `.docs/system-config/{Module}-{section}-{date}.md`.
+  `.docs/system-config/{Vendor}_{Module}-config-{section}-{date}.md`.
 - **Related:** use `module-create` first if the module does not exist; for an
   admin **data** edit form use `admin-form`; reviewed by `review`.
 
@@ -594,7 +600,7 @@ lives in the injected service class.
   from templates → verify (`php -l`, `xmllint`, `review --diff`) → report.
 - **Outputs:** `Console/Command/{CommandClass}.php` + `etc/di.xml` (command mode) or
   `Cron/{CronJobName}.php` + `etc/crontab.xml` (cron mode) + unit tests;
-  `.docs/cli-commands/{Vendor}_{Module}-{mode}-{slug}-{date}.md`.
+  `.docs/cli-commands/{Vendor}_{Module}-cli-{class}-{date}.md`.
 - **Related:** use `module-create` first if the module does not exist; pair with
   `system-config` when the cron schedule should be configurable from admin.
 
@@ -615,7 +621,7 @@ interfaces.
   `review --diff`) → report.
 - **Outputs:** `Plugin/{PluginName}.php`, `Observer/{ObserverName}.php`, or
   `Model/{EntityName}.php` + the matching `etc/{area}/di.xml` or `etc/{area}/events.xml`;
-  unit/integration tests; `.docs/extension-points/{Module}-{mode}-{slug}-{date}.md`.
+  unit/integration tests; `.docs/extension-points/{Vendor}_{Module}-extension-{slug}-{date}.md`.
 - **Related:** use `module-create` first if the module does not exist;
   `feature` for multi-surface work that includes interception tasks.
 
@@ -640,7 +646,7 @@ topic ↔ topology ↔ publisher ↔ consumer ↔ queue chain resolves.
 - **Outputs:** `etc/communication.xml` + `etc/queue_topology.xml` + `etc/queue_publisher.xml`
   + `etc/queue_consumer.xml` + `etc/di.xml` (all merge) + `Api/Data/{EntityName}Interface.php`
   + `Model/{EntityName}.php` + `Model/{PublisherName}.php` + `Model/Consumer/{ConsumerName}.php`
-  + the consumer unit test; `.docs/message-queues/{Vendor}_{Module}-{topic}-{date}.md`.
+  + the consumer unit test; `.docs/message-queues/{Vendor}_{Module}-queue-{topic}-{date}.md`.
 - **Related:** use `module-create` first if the module does not exist (it emits the
   bare queue stub this skill goes beyond).
 
@@ -666,7 +672,7 @@ the ActionInterface name-clash resolution. Use for "add a custom index". Dimensi
 - **Outputs:** `etc/indexer.xml` (merge), `etc/mview.xml` (merge),
   `Model/Indexer/{IndexerName}.php`, `Model/Indexer/{IndexerName}Action.php`,
   `Test/Unit/Model/Indexer/{IndexerName}Test.php`;
-  `.docs/indexers/{Vendor}_{Module}-{indexer_id}-{date}.md` (includes the
+  `.docs/indexers/{Vendor}_{Module}-indexer-{indexer_id}-{date}.md` (includes the
   `indexer:reindex {indexer_id}` and `indexer:set-mode` commands).
 - **Related:** use `module-create` first if the module does not exist; to
   review or diagnose existing indexer performance use `perf-audit`.
@@ -696,7 +702,7 @@ insertable from Content → Widgets". Not for jQuery-UI `$.widget` / Breeze JS w
   `Block/Widget/{WidgetName}.php`, `view/frontend/templates/widget/{template_name}.phtml`,
   `Test/Unit/Block/Widget/{WidgetName}Test.php`,
   `Test/Integration/Widget/{WidgetName}DeclarationTest.php`;
-  `.docs/widgets/{Vendor}_{Module}-{widget_id}-{date}.md` (includes the three placement
+  `.docs/widgets/{Vendor}_{Module}-widget-{widget_id}-{date}.md` (includes the three placement
   paths — widget instance, WYSIWYG/directive, layout XML — and the cache-clean commands).
 - **Related:** use `module-create` first if the module does not exist; JS behaviour for the
   widget goes through `frontend` (Luma/Hyvä) or `breeze-adapt` (Breeze).
@@ -746,7 +752,7 @@ private JetBrains token file is never generated. Output nests under `docs/api/` 
   (conditional), `{module}/CHANGELOG.md` (scaffold); `{module}/docs/api/openapi.yaml`,
   `{module}/docs/api/{slug}.http`, `{module}/docs/api/http-client.env.json`,
   `{module}/docs/api/postman/{slug}.postman_{collection,environment}.json` (all conditional
-  on REST routes); `.docs/docs-generated/{Vendor}_{Module}-{date}.md`.
+  on REST routes); `.docs/docs-generated/{Vendor}_{Module}-docs-{date}.md`.
 - **Related:** `review` for architecture/quality review (findings, not docs);
   `release` to consume `CHANGELOG.md` after docs are in place;
   `test-generate` for the `webapi.xml` ↔ `openapi.yaml` parity test (a `.php` file,
@@ -781,7 +787,7 @@ registration, `web/css/breeze/_default.less`, and Cash `$.widget` stubs converte
 RequireJS/Knockout/jQuery widgets. Never edits the target module, so it works on read-only `vendor/`
 modules. Pairs with `breeze-compat` (which finds what needs adapting).
 
-- **Invocation:** `/magento2-tools:breeze-adapt <Vendor_Module>`.
+- **Invocation:** `/magento2-tools:breeze-adapt --module=<Vendor>_<Module>`.
 - **Phases:** context → scope (optionally audit first; choose surfaces) → generate companion module
   → enable (`setup:upgrade`, static deploy) + `?breeze=1&compat=1` test guidance.
 - **Outputs:** `app/code/{Vendor}/{Module}Breeze/` (module.xml, layout, LESS, JS widgets).
@@ -793,7 +799,7 @@ ranked findings (Markdown + JSON `outputKind=compatibility` + SARIF, via the sha
 verdict — *compatible out-of-box* / *needs Better Compatibility* / *needs manual adapter* — pointing
 at `breeze-adapt`.
 
-- **Invocation:** `/magento2-tools:breeze-compat <Vendor_Module>`.
+- **Invocation:** `/magento2-tools:breeze-compat --module=<Vendor>_<Module>`.
 - **Phases:** context → scope → static scan → verdict + findings emit.
 - **Outputs:** `.docs/breeze-compat/breeze-compat-{scope}-{date}.{json,sarif}` (+ a Markdown summary).
 

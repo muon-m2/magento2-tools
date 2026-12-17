@@ -16,7 +16,8 @@
 #   SCOPE           module (default) | site | vendor
 #   DOCS_ROOT       artifact root; default .docs
 #   OUTPUT_DIR      default {DOCS_ROOT}/audits
-#   WAIVERS_FILE    default {DOCS_ROOT}/findings/waivers.yml
+#   WAIVERS_FILE    default {DOCS_ROOT}/findings/waivers.yml, or .claude/m2/waivers.yml when only
+#                   that one exists
 #   RUN_DATE        override the YYYY-MM-DD stamp (tests pin this)
 #   SKILL_VERSION   default: the version in SKILL.md
 #
@@ -58,7 +59,6 @@ command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 required"
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/audits}"
-WAIVERS_FILE="${WAIVERS_FILE:-${DOCS_ROOT}/findings/waivers.yml}"
 DATE="${RUN_DATE:-$(date -u +%Y-%m-%d)}"
 
 EMIT_FINDINGS="${CONTEXT_SCRIPTS}/emit-findings.sh"
@@ -73,6 +73,7 @@ WAIVED_FPS=""
 # shellcheck source=/dev/null
 if [ -f "${CONTEXT_SCRIPTS}/waivers-lib.sh" ]; then
     source "${CONTEXT_SCRIPTS}/waivers-lib.sh"
+    WAIVERS_FILE="${WAIVERS_FILE:-$(waivers_default_file "$DOCS_ROOT")}"
     waivers_load "$WAIVERS_FILE"
     waivers_check_ignored "$WAIVERS_FILE"
     for _fp in "${!WAIVER_VERDICT[@]}"; do

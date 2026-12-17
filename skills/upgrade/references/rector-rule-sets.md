@@ -53,6 +53,12 @@ return RectorConfig::configure()
 
 Apply quality sets only after the user reviews — they make many small changes.
 
+## Known-Safe Rules
+
+`--yes` covers the PHP level set of the target and the single core rules listed from
+`references/deprecation-map.md`. It does not cover quality sets, community Magento sets or a rule
+that changes a public signature. Those need approval at Phase 3.
+
 ## Dry Run First
 
 ```

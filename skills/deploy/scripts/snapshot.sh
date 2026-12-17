@@ -8,6 +8,10 @@
 #   <output-dir>/snapshot-{YYYY-MM-DD-HHMMSS}.tar.gz      (filesystem)
 #   <output-dir>/db-{YYYY-MM-DD-HHMMSS}.sql.gz            (only with --include-db)
 #
+# Inputs (env vars):
+#   OUTPUT_BASENAME   Optional. Names the files after the deploy report instead:
+#                     {OUTPUT_BASENAME}-snapshot.tar.gz and {OUTPUT_BASENAME}-db.sql.gz.
+#
 # Filesystem excludes:
 #   var/cache/*  var/page_cache/*  var/log/*  var/session/*  var/tmp/*  (kept small)
 #
@@ -48,7 +52,13 @@ done
 
 mkdir -p "$OUTPUT_DIR"
 TS="$(date -u +%Y-%m-%d-%H%M%S)"
-OUT="${OUTPUT_DIR}/snapshot-${TS}.tar.gz"
+if [ -n "${OUTPUT_BASENAME:-}" ]; then
+    OUT="${OUTPUT_DIR}/${OUTPUT_BASENAME}-snapshot.tar.gz"
+    DB_OUT="${OUTPUT_DIR}/${OUTPUT_BASENAME}-db.sql.gz"
+else
+    OUT="${OUTPUT_DIR}/snapshot-${TS}.tar.gz"
+    DB_OUT="${OUTPUT_DIR}/db-${TS}.sql.gz"
+fi
 
 # Build the tar argv with ALL --exclude options first, then the paths. bsdtar (macOS) is
 # order-sensitive — excludes that appear after their paths are ignored; GNU tar accepts
@@ -125,7 +135,6 @@ if [ "$INCLUDE_DB" = "1" ]; then
         exit 1
     fi
 
-    DB_OUT="${OUTPUT_DIR}/db-${TS}.sql.gz"
     DUMP_ERR="$(mktemp "${TMPDIR:-/tmp}/snapshot-mysqldump.XXXXXX")"
     trap 'rm -f "$DUMP_ERR"' EXIT
     # --single-transaction: consistent InnoDB dump without locking.

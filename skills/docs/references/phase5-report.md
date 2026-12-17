@@ -5,8 +5,9 @@ Part of the `docs` skill — read at Phase 5 (Report).
 #### Phase 5 — Report
 
 Write a run report to
-`{output_root}/docs-generated/{Vendor}_{Module}-{date}.md` listing:
+`{output_root}/docs-generated/{Vendor}_{Module}-docs-{date}.md` listing:
 
+- Approval of the doc plan.
 - Module path documented.
 - Docs produced (paths).
 - New docs omitted (with reason, e.g. "user-guide omitted — no user surface found").

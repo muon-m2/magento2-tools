@@ -38,12 +38,17 @@ indexer integration.
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
   standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
   `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -77,7 +82,7 @@ Ask for any missing values:
 
 See `references/entity-types.md`, `references/input-types.md`, `references/scope-rules.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present the file plan:
 
@@ -88,7 +93,8 @@ Present the file plan:
 - Optionally: indexer/system attribute registration in `etc/indexer.xml`
 - Optionally: DI binding for source model in `etc/di.xml`
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -134,13 +140,12 @@ Plus companion templates as needed:
 
 ### Phase 5 — Report
 
-Brief Markdown saved to `{output_root}/eav-attributes/{Vendor}_{Module}-{code}-{date}.md`:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md`. Add to it:
 
-- Files generated
 - Test path + red→green evidence (or the recorded integration gap if no test DB was available)
-- Migration command: `bin/magento setup:upgrade`
-- Reindex hint if attribute is searchable / filterable
-- Cache flush hint
+- Next steps: `bin/magento setup:upgrade`, a reindex hint if the attribute is searchable /
+  filterable, a cache flush hint
 
 > **Docs may now be stale.** This change modified module code. Run
 > `docs --module={Vendor}_{Module}` to refresh the module's README,
@@ -150,10 +155,14 @@ Brief Markdown saved to `{output_root}/eav-attributes/{Vendor}_{Module}-{code}-{
 ## Inputs
 
 ```
-/eav-attribute --entity=product --code=acme_color --label="Acme Color" --type=select --module=Acme_Catalog [--docs-root=<path>]
+/eav-attribute --entity=product --code=acme_color --label="Acme Color" --type=select --module=Acme_Catalog [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -163,7 +172,7 @@ Brief Markdown saved to `{output_root}/eav-attributes/{Vendor}_{Module}-{code}-{
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Model/Attribute/Backend/{Code}.php # if applicable
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Integration/.../Add{Code}AttributeTest.php  # test-first (Phase 3A)
 
-{output_root}/eav-attributes/{Vendor}_{Module}-{code}-{date}.md
+{output_root}/eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -190,6 +199,7 @@ run's reports collect under its folder.
   (integration patterns: `test-generate/references/integration-patterns.md`).
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

@@ -32,6 +32,12 @@ mechanics on top of them; if absent, the guide's section is complete on its own.
 `context/references/process-skills.md` for when deferring to a generic process skill is
 sanctioned — and the surfaces where it is not. For each task:
 
+## Gates of the called skills
+
+The user approved the plan, so a task in it is approved. Say so when you invoke its skill, and the
+skill does not ask again (`context/references/approval-gate.md`). The same holds for
+`test-generate` in Phase 6 and `docs` in Phase 7, which the plan block names. `deploy` keeps its own gate.
+
 ## Fallback discipline (applies to every delegating task below)
 
 Each task type below names the sub-skill it delegates to. Per the **Delegate by probing** Core

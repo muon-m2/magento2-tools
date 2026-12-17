@@ -8,7 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Foundations for 3.0.0. Skills take the same arguments and write the same reports as before.
+First two parts of 3.0.0: shared foundations, and one set of flags, approvals and report names in
+every skill.
 
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
@@ -16,10 +17,28 @@ Foundations for 3.0.0. Skills take the same arguments and write the same reports
 - **Run manifest:** a schema and the helper `run-manifest.sh`, for recording phases, approvals,
   subagents, artifacts and skipped checks. No skill writes one yet.
 - **CLI contract** (`context/references/cli-contract.md`): the target spelling and meaning of shared
-  flags, what `--yes` never approves, `--dry-run`, and project overrides. Not adopted by skills yet.
+  flags, what `--yes` never approves, `--dry-run`, and project overrides.
+- **`--dry-run` in every skill that changes files:** shows the files and commands, changes nothing.
+- **Run reports** for `module-create`, `graphql`, `webapi`, `frontend`, `breeze-adapt` and
+  `breeze-theme`. `review` now saves a Markdown report next to its JSON and SARIF.
+- **Project house rules** in `.claude/m2/`: `rules.md`, replacement templates, and `waivers.yml`.
+- **Commands** `/magento2-tools:a11y`, `:breeze` and `:migrate`. `/scaffold` reaches every generator.
+- **Reviewer dimensions** for accessibility and Marketplace readiness.
 - **Authoring standard** (`docs/authoring-standard.md`) for SKILL.md files, scripts and versions.
 
 ### Changed
+- **Report file names (breaking for scripts that look for them):** every report is now
+  `{Vendor}_{Module}-{kind}[-{subject}]-{date}`. Deploy reports are `deploy-{env}-{timestamp}`.
+  `docs`, `i18n`, `release`, `upgrade`, `debug` and the generators changed too. Names from `audit`,
+  `triage`, `security`, `perf-audit` and the other findings skills did not.
+- **Flags:** one spelling each. The old ones work through all of 3.x:
+  `--auto`, `--yes-auto` and `--auto-fix` are `--yes`; `--validate-only` and `--scan-only` are
+  `--dry-run`; triage's `--severity` is `--min-severity`; the word `quick` is `--quick`.
+- **Approvals:** every gate shows the same summary and accepts the same replies. Work inside a plan
+  you approved in `feature`, or a batch in `remediate`, is not asked about again.
+- **upgrade:** `--yes` covers only known-safe Rector rules. `--auto-fix` skipped the whole approval.
+- **review:** always saves Markdown, JSON and SARIF. SARIF was written only on request.
+- **audit:** the frontend and testing reviewers run on sonnet, not haiku, as in `review`.
 - **Versions:** a skill's version is written only in its SKILL.md frontmatter. Scripts and report
   templates read it through `skill-version.sh`.
 - **SKILL.md files** share one set of sections in one order, including Acceptance Criteria.

@@ -66,7 +66,7 @@ if byfp.get("f0000000000000000000000000000000000000000000000000000000000000a1", 
 if byfp.get("f0000000000000000000000000000000000000000000000000000000000000a2", {}).get("owner") != "indexer":
     err("perf-audit/indexer did not route to indexer")
 
-# Confidence gate: a `candidate` finding may never sit in a batch.
+# Confidence filter: a `candidate` finding may never sit in a batch.
 vf = {f["fingerprint"] for f in doc.get("verify_first", [])}
 if "f0000000000000000000000000000000000000000000000000000000000000a4" not in vf:
     err("a candidate-confidence finding was not held in verify_first")
