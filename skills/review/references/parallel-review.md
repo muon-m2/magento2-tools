@@ -55,8 +55,8 @@ Spawn subagents with the `Agent` tool. Prefer the plugin's first-party `subagent
 dimensions — dispatch one per subtask scope. Use `subagent_type: 'explorer'` for bounded evidence
 collection / file inventory when you only need files located, not judged. If `reviewer` is
 unavailable in the session, fall back to `subagent_type: 'claude'`. Pass the module path and subtask
-scope in the prompt. Each subagent must receive a self-contained brief — it has no access to the
-parent conversation.
+scope in the prompt, and the path of `.claude/m2/rules.md` when the project has one. Each subagent
+must receive a self-contained brief — it has no access to the parent conversation.
 
 For the **inventory / comprehension step** (understanding the module's execution paths, extension
 points, and cross-module dependencies before judging them), prefer
@@ -66,25 +66,15 @@ structured comprehension map and Mermaid call-chain diagram. If
 because a built-in agent dispatched without a `model` inherits the session model. Run the explorer step
 first; pass its comprehension map to the per-dimension `reviewer` subagents so they start
 with a shared understanding of the module's structure. The per-dimension judging still uses
-`reviewer`. When dispatching `explorer`, pass `model` from the `CLAUDE.md`
-directive `Explorer model: {tier}` if the project sets one; otherwise the agent's own default tier
-(`haiku`) applies. This keeps the read-only comprehension pass cheap; the per-dimension `reviewer` judging is
-tiered separately (Model Guidance below).
+`reviewer`.
 
 ## Model Guidance
 
-In Claude Code, pass the `model` parameter on **every** `Agent` tool call — it overrides the agent's
-frontmatter default. `reviewer` defaults to `sonnet` (capped at 80 turns); `explorer` defaults to
-`haiku` (capped at 50).
+Pass `model` on **every** `Agent` tool call, from the tier table in
+`context/references/execution-modes.md` ("Subagent dispatch"). It also has the turn caps.
 
-- Pass `model: "opus"` for the **Security** and **Architecture/API** dimensions (auth/ACL review,
-  DI analysis) — these are never downgraded.
-- Pass `model: "sonnet"` for the other review dimensions (Frontend/admin, Testing/tooling,
-  Performance/operations).
-- Pass `model: "haiku"` for bounded evidence collection, file inventories, and mechanical checklist passes.
+- The **Security** and **Architecture/API** dimensions are never downgraded.
 - Final synthesis (dedup, severity normalization, tie-breaking) stays with this skill in the main
   conversation — it is never delegated.
-- The read-only `explorer` inventory pass defaults to `haiku` (set in its agent
-  frontmatter); override per project with the `CLAUDE.md` directive `Explorer model: {tier}`.
 - Do not ask subagents to edit files unless the user requested fixes and each subagent has a disjoint write scope.
 - Do not duplicate the same review scope across multiple subagents unless independent confirmation is explicitly needed.

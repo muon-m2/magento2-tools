@@ -59,7 +59,11 @@ Produce a **test plan**: each missing test by type with the source it targets.
 
 ### Phase 2 — Approval (APPROVAL GATE)
 
-Present the test plan. Wait for "proceed". The user can restrict via `--types=unit,api`.
+Present the test plan and wait for approval, per `context/references/approval-gate.md`. The user can
+restrict via `--types=unit,api`.
+
+`--dry-run` ends the run here, without asking. The plan then lists each test file it would create, or
+replace under `--overwrite`.
 
 ### Phase 3 — Generate
 
@@ -117,6 +121,7 @@ Generation rules per test type:
 
 Write to `{output_root}/tests/{Vendor}_{Module}-coverage-{date}.md`:
 
+- Approval of the test plan
 - Tests generated (count per type)
 - Source classes now covered
 - Source classes still uncovered (with reason)
@@ -126,8 +131,12 @@ Write to `{output_root}/tests/{Vendor}_{Module}-coverage-{date}.md`:
 ## Inputs
 
 ```
-/test-generate [--types=unit,integration,api,js,mftf] [--target-coverage=80] [--overwrite] [--docs-root=<path>] <Vendor>_<Module>
+/test-generate --module=<Vendor>_<Module> [--types=unit,integration,api,js,mftf] [--target-coverage=80]
+               [--missing-only] [--overwrite] [--dry-run] [--docs-root=<path>]
 ```
+
+A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
+`context/references/cli-contract.md`. This skill takes no `--yes`.
 
 | Flag                | Default        | Meaning                                     |
 |---------------------|----------------|---------------------------------------------|
@@ -135,6 +144,7 @@ Write to `{output_root}/tests/{Vendor}_{Module}-coverage-{date}.md`:
 | `--target-coverage` | 80             | Abort if generated tests can't reach target |
 | `--missing-only`    | on             | Generate only for classes without any test  |
 | `--overwrite`       | off            | Re-generate even where tests exist          |
+| `--dry-run`         | off            | Stop after the test plan; write nothing     |
 | `--docs-root`       | unset          | Output-root override; see "Output root" below |
 
 ## Outputs
@@ -197,6 +207,7 @@ test-repository.php). Plus this skill's additions:
 
 ## Acceptance Criteria
 
+- No test was written before the user approved the plan. `--dry-run` wrote none.
 - Every generated test contains at least one real assertion.
 - Every PHP test passes `php -l`; JS passes `node --check`; XML passes `xmllint`.
 - Unit tests pass when run against the current module code.

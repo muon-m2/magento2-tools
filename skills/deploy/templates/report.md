@@ -5,6 +5,7 @@ Started: {YYYY-MM-DD HH:MM:SS UTC}
 Finished: {YYYY-MM-DD HH:MM:SS UTC}
 Duration: {N} seconds
 Status: {Success | Failure | Partial (rolled back)}
+Approval: {approved | auto (`--yes`)}
 Skill versions:
 
 {skill_versions}

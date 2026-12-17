@@ -139,7 +139,8 @@ component (Hyva), transactional email template, or static asset — one operatio
 invocation, always with the activating layout XML. Append-safe for
 `requirejs-config.js` and `email_templates.xml`. Hyva projects get Alpine, not KO.
 
-- **Invocation:** `/magento2-tools:frontend <operation>`.
+- **Invocation:** `<operation> --module=<Vendor>_<Module>`; the `theme` operation takes
+  `--theme=<Vendor>/<Theme>` instead.
 - **Phases:** operation plan → generate → verify (`xmllint`, `node --check`, project
   linter if present) → report with activation commands.
 - **Outputs:** files under the module's `view/frontend/…` or
@@ -152,7 +153,7 @@ service + optional `--dry-run` CLI command), and transformations (transactional
 SELECT→INSERT→DELETE, keyset-paginated). Destructive patches require
 `--allow-destructive`.
 
-- **Invocation:** `--type=seed|import|transform` + source flags.
+- **Invocation:** `--module=<Vendor>_<Module> --type=seed|import|transform` + source flags.
 - **Phases:** plan (migration class, source, idempotency strategy, rollback need) →
   **test-first** (Phase 2A: a failing integration test asserts post-migration state
   *and idempotency* — apply twice → identical; tiered unit fallback when no test DB) →
@@ -199,7 +200,7 @@ re-scans and never edits code. *audit finds; triage decides who fixes.*
   [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>] [<Vendor>_<Module>]`.
   `--from` defaults to the newest `.docs/audits/*-audit-*.json`.
 - **Phases:** context → ingest (JSON only; major `schemaVersion` mismatch is a hard error)
-  → fingerprint + dedupe across dimensions → waivers → confidence gate → route
+  → fingerprint + dedupe across dimensions → waivers → confidence filter → route
   (`scripts/build-plan.sh` calls `context/scripts/route-finding.sh` per finding)
   → batch → emit + present for approval.
 - **Buckets:** `batches[]` (the execution order), `waived[]` (unexpired waivers, with reason
@@ -413,7 +414,7 @@ Static performance pass (N+1, full-collection loads, missing cache identities/
 lifetimes, constructor work, hot-path `around` plugins, synchronous HTTP in storefront,
 un-batched cron/consumers) with opt-in runtime checks and optional Blackfire parsing.
 
-- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [<modules>…]`.
+- **Invocation:** `[--runtime] [--scope=module|site] [--format=…] [--module=<Vendor>_<Module>]`.
 - **Phases:** scope → static pass (`scripts/static-perf.sh`) → runtime pass (opt-in;
   indexers, caches, queue backlog, slow log, Redis) → Blackfire (optional) → report.
 - **Outputs:** `.docs/audits/perf-{scope}-{date}.json` + `.sarif` + `.md`.
@@ -478,7 +479,7 @@ di:compile/static-deploy; snapshot offered (use `--include-db` for non-lossy
 `setup:upgrade` rollback).
 
 - **Invocation:** `[--env=local|staging|production] [--strict] [--yes] [--snapshot]
-  [--full] [--dry-run] [--i-know-what-im-doing] <modules>…`.
+  [--full] [--dry-run] [--i-know-what-im-doing] --module=<Vendor>_<Module>[,…]`.
 - **Outputs:** `.docs/deployments/deploy-{env}-{timestamp}.md|.json` (+ snapshot tarball).
 - **Related:** called by `feature` (D*), `fix` (Phase 6), `upgrade`,
   release (`--dry-run --strict`).
@@ -516,7 +517,7 @@ well-formedness. Optional machine translation.
 
 - **Invocation:** `[--locales=en_US,de_DE,…] [--machine-translate]
   [--module=<Vendor>_<Module>]`.
-- **Outputs:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Module}-{date}.md`.
+- **Outputs:** updated `i18n/{locale}.csv` files; `.docs/i18n/{Vendor}_{Module}-i18n-{date}.md`.
 
 ---
 
@@ -536,7 +537,7 @@ naming contract. Open Source-compatible; flags Commerce-only features.
   `xmllint`, phpcs) → report with `setup:upgrade` command.
 - **Outputs:** `view/adminhtml/ui_component/{entity}_form.xml`, `Model/DataProvider.php`,
   controllers under `Controller/Adminhtml/{Entity}/`, layout XML, `Block/Adminhtml/…`
-  button blocks; `.docs/adminhtml/{Module}-form-{date}.md`.
+  button blocks; `.docs/adminhtml-forms/{Vendor}_{Module}-form-{entity}-{date}.md`.
 - **Related:** sibling `admin-listing` (the grid); reviewed by
   `review`; called by `feature` (M* tasks).
 
@@ -556,7 +557,7 @@ existing routes/ACL/menu from `admin-form` when present.
   command.
 - **Outputs:** `view/adminhtml/ui_component/{entity}_listing.xml`, `Model/ResourceModel/{Entity}/Grid/Collection.php`
   or DataProvider, `Controller/Adminhtml/{Entity}/Index.php` and mass-action controllers,
-  layout XML; `.docs/adminhtml/{Module}-listing-{date}.md`.
+  layout XML; `.docs/adminhtml-listings/{Vendor}_{Module}-listing-{entity}-{date}.md`.
 - **Related:** sibling `admin-form` (the edit form); reviewed by
   `review`; called by `feature` (M* tasks).
 
@@ -786,7 +787,7 @@ registration, `web/css/breeze/_default.less`, and Cash `$.widget` stubs converte
 RequireJS/Knockout/jQuery widgets. Never edits the target module, so it works on read-only `vendor/`
 modules. Pairs with `breeze-compat` (which finds what needs adapting).
 
-- **Invocation:** `/magento2-tools:breeze-adapt <Vendor_Module>`.
+- **Invocation:** `/magento2-tools:breeze-adapt --module=<Vendor>_<Module>`.
 - **Phases:** context → scope (optionally audit first; choose surfaces) → generate companion module
   → enable (`setup:upgrade`, static deploy) + `?breeze=1&compat=1` test guidance.
 - **Outputs:** `app/code/{Vendor}/{Module}Breeze/` (module.xml, layout, LESS, JS widgets).
@@ -798,7 +799,7 @@ ranked findings (Markdown + JSON `outputKind=compatibility` + SARIF, via the sha
 verdict — *compatible out-of-box* / *needs Better Compatibility* / *needs manual adapter* — pointing
 at `breeze-adapt`.
 
-- **Invocation:** `/magento2-tools:breeze-compat <Vendor_Module>`.
+- **Invocation:** `/magento2-tools:breeze-compat --module=<Vendor>_<Module>`.
 - **Phases:** context → scope → static scan → verdict + findings emit.
 - **Outputs:** `.docs/breeze-compat/breeze-compat-{scope}-{date}.{json,sarif}` (+ a Markdown summary).
 

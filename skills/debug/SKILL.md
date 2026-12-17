@@ -144,18 +144,22 @@ Includes troubleshooting checklist.
 /debug <mode> [mode-specific flags]
 ```
 
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
+
 Common flags:
 
 - `--since=<duration>` — `1h`, `24h`, `7d`
 - `--module=<Vendor>_<Module>` — constrain scope
-- `--format=markdown|json` — output format
-- `--save` — write to `{output_root}/debug/{mode}-{date}.md`
+- `--format=markdown|json` — what to print
+- `--save` — also write the report to the file named in Outputs
 - `--docs-root=<path>` — output-root override for `--save`; see "Output root" below.
 
 ## Outputs
 
 - Markdown to conversation (always)
-- Optional `{output_root}/debug/{mode}-{date}.md` when `--save`
+- With `--save`, also
+  `{output_root}/debug/{Vendor}_{Module}-debug-{mode}-{date}.md` when `--module` is given, else
+  `{output_root}/debug/debug-{mode}-{date}.md`
 
 ### Output root (`--docs-root`)
 

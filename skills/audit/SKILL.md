@@ -112,7 +112,7 @@ five buckets:
 |--------|---------|
 | `closed` | In the baseline, absent now. |
 | `still_open` | In the baseline, present now. |
-| `waived` | Suppressed by `{output_root}/findings/waivers.yml` — reported with its reason, never counted closed. |
+| `waived` | Suppressed by `{output_root}/findings/waivers.yml`, or by `.claude/m2/waivers.yml` when only that file exists — reported with its reason, never counted closed. |
 | `regressed` | **Absent from the baseline, present now** — introduced by the remediation itself. |
 | `skipped` | Raised by a scanner that crashed or is `degraded`/`skipped` on the re-run. **Never** closed: absence of a result is not a result. |
 
@@ -149,9 +149,12 @@ low-confidence findings held back, batches in dependency order — use `triage`;
 ## Inputs
 
 ```
-/audit [--scope=module|site] [--include=<dim,dim>] [--exclude=<dim,dim>]
-                [--release-readiness] [--docs-root=<path>] <Vendor>_<Module>[,<Module>]
+/audit --module=<Vendor>_<Module>[,…] [--scope=module|site] [--include=<dim,dim>]
+       [--exclude=<dim,dim>] [--release-readiness] [--compare=<baseline.json>]
+       [--agents|--inline] [--docs-root=<path>]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 - `--scope=site` — audit the whole `app/code` tree instead of one module.
 - `--include=` / `--exclude=` — force a dimension on/off, overriding surface detection.

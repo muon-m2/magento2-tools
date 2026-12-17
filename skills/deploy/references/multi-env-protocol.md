@@ -38,6 +38,8 @@ in the previous-env deploy must be flagged explicitly.
 
 ## Production Approval Gate
 
+This is the stricter gate that `context/references/approval-gate.md` names for `deploy`.
+
 For `--env=production`:
 
 1. Confirm `--env=production` is intentional.
@@ -69,14 +71,14 @@ Optional but recommended. The tag enables the next deploy to compute the diff.
 When invoked from CI:
 
 ```
-MAGENTO2_DEPLOY_NON_INTERACTIVE=1 /deploy --env=staging --auto {modules}
+MAGENTO2_DEPLOY_NON_INTERACTIVE=1 /deploy --env=staging --yes {modules}
 ```
 
 In non-interactive mode, the skill:
 
-- Skips approval prompts (uses `--auto`).
+- Skips approval prompts (uses `--yes`).
 - Refuses production deploys without `--i-know-what-im-doing`.
-- Emits JSON reports for CI ingestion (`.docs/deployments/{ts}-{env}.json`).
+- Emits JSON reports for CI ingestion (`.docs/deployments/deploy-{env}-{timestamp}.json`).
 - Exits non-zero on any failure.
 
 ## Per-Environment Configuration

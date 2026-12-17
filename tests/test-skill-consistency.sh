@@ -20,8 +20,9 @@ GENERATORS = {'admin-form', 'admin-listing', 'breeze-adapt', 'breeze-theme', 'cl
               'module-create', 'system-config', 'webapi', 'widget'}
 WRITERS = GENERATORS | {'deploy', 'docs', 'feature', 'fix', 'i18n', 'lint', 'release', 'remediate',
                         'test-generate', 'upgrade'}
-GATED = {'deploy', 'docs', 'feature', 'fix', 'graphql', 'lint', 'release', 'remediate', 'test-generate',
-         'upgrade', 'webapi'}
+# breeze-*, data-migration, frontend and module-create start from the request alone; module-create
+# confirms only large modules.
+GATED = WRITERS - {'breeze-adapt', 'breeze-theme', 'data-migration', 'frontend', 'i18n', 'module-create'}
 # No target module: the resolver, a feature request, a theme name.
 NO_MODULE = {'context', 'feature', 'breeze-theme'}
 READ_ONLY = {'context', 'debug', 'review', 'audit', 'triage', 'security', 'perf-audit', 'a11y-audit',

@@ -27,8 +27,8 @@ class Status extends AbstractSource
         if ($this->_options === null) {
             $this->_options = [
                 ['value' => 'pending', 'label' => __('Pending')],
-                ['value' => 'approved', 'label' => __('Approved')],
-                ['value' => 'rejected', 'label' => __('Rejected')],
+                ['value' => 'active', 'label' => __('Active')],
+                ['value' => 'disabled', 'label' => __('Disabled')],
             ];
         }
         return $this->_options;

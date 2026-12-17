@@ -309,13 +309,16 @@ Tasks with no dependency between them may be executed in parallel using sub-agen
 
 ## Approval Gate
 
-After producing the task breakdown, present this message verbatim before proceeding:
+After producing the task breakdown, print this block (rules: `context/references/approval-gate.md`):
 
-> **Plan ready for approval.**
-> Tasks: {count} | Modules to create: {count} | Modules to modify: {count}
-> Estimated total effort: {sum of estimates}
+> **Approval needed: implement {Feature Name}**
 >
-> Reply **"proceed"** to begin implementation, or describe any changes to the plan.
+> - **Changes:** {count} tasks, {count} modules to create, {count} to modify; estimate {sum of estimates}.
+>   Then missing unit tests and the documentation set
+> - **Cannot be undone:** {what a rollback does not restore, such as dropped columns, or "nothing"}
+> - **Left out:** {what was found but is not part of this, or "nothing"}
+> - **Full plan:** `.docs/{FeatureName}/plan.md`
+>
+> Reply **proceed** to start, or say what to change.
 
-Do not write any code or invoke any sub-skill until the user replies with an explicit approval signal
-("proceed", "yes", "go", "approved", "ok", or equivalent affirmative).
+Do not write any code or invoke any sub-skill until the user approves.

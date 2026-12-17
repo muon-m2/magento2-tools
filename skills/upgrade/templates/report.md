@@ -2,6 +2,7 @@
 
 Date: {YYYY-MM-DD}
 Status: {Complete | Partial | Failed}
+Approval: {approved | auto (`--yes`, known-safe Rector rules)}
 Skill versions:
 
 {skill_versions}

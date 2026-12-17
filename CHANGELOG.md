@@ -34,7 +34,10 @@ every skill.
 - **Flags:** one spelling each. The old ones work through all of 3.x and print a warning:
   `--auto`, `--yes-auto` and `--auto-fix` are `--yes`; `--validate-only` and `--scan-only` are
   `--dry-run`; triage's `--severity` is `--min-severity`; the word `quick` is `--quick`.
-- **Approvals:** every gate shows the same summary and accepts the same replies.
+- **Approvals:** every gate shows the same summary and accepts the same replies. Work inside a plan
+  you approved in `feature`, or a batch in `remediate`, is not asked about again.
+- **upgrade:** `--yes` covers only known-safe Rector rules. `--auto-fix` skipped the whole approval.
+- **review:** always saves Markdown, JSON and SARIF. SARIF was written only on request.
 - **audit:** the frontend and testing reviewers run on sonnet, not haiku, as in `review`.
 - **Versions:** a skill's version is written only in its SKILL.md frontmatter. Scripts and report
   templates read it through `skill-version.sh`.

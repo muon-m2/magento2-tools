@@ -36,8 +36,8 @@ variant, so its values differ by skill and each skill lists them.
 
 `--yes` never approves:
 
-- a deploy to production, which keeps its interactive confirmation;
-- the push and tag in `release`, which need the typed word `release`;
+- a deploy to production, unless `--i-know-what-im-doing` is given as well;
+- the push in `release`, which needs the typed word `release`;
 - a finding marked `gate: manual`, or a `remediate` batch whose gate is `batch`;
 - an upgrade change outside the known-safe Rector rules;
 - deleting or overwriting data.
@@ -50,9 +50,11 @@ Every skill that writes project files or runs commands against the project takes
 
 - It does all the reading, checks and planning of a real run, so it finds the same errors.
 - It changes no project file and runs no command that changes state. It asks for no approval.
-- It prints each file it would create or change, with the diff for a changed one, and each command.
+- It prints each file it would create or change, and each command. It shows the diff of a changed
+  file, unless the code is only written after the plan is approved, as in `feature` and `fix`.
 - It may save its own report under the output root, titled `Dry run`.
 - It passes `--dry-run` to every skill it calls, and does not call one that does not support it.
+  Read-only skills may be called.
 
 ## Project overrides
 

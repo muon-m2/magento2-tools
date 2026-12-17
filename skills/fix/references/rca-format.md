@@ -115,6 +115,14 @@ approval cycle on an incomplete RCA frustrates the user and delays the fix.
 
 ## Approval
 
-The user replies with "proceed", "yes", "approved", or "go" — Phase 4 begins.
-The user replies with anything else — interpret as a question or revision request;
-update the RCA and re-present.
+Replies and their effect: `context/references/approval-gate.md`. Approval starts Phase 4. After a
+question or a revision request, update the RCA and present it again.
+
+## Dry Run
+
+`--dry-run` ends the run here:
+
+- Start the RCA title with `Dry run: ` and show the RCA without asking.
+- Save only the dossier: `collect.md`, `reproduction.md`, `rca.md`.
+- Do not run a reproduction that writes data, sends mail or changes configuration. Write the recipe
+  and say that it was not run. Do not encode the defect as a test file; put it in the test plan.

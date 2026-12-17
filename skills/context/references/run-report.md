@@ -10,6 +10,8 @@ generators. Path and file name: `artifact-layout.md`. Skills with their own repo
 - **Date:** {date}
 - **Skills:** {skill_versions}
 - **Request:** {one line}
+- **Approval:** {approved / auto, per gate}
+- **Overrides:** {each `.claude/m2/` file used, or "none"}
 
 ## Files
 

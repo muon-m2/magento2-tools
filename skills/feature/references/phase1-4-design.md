@@ -65,7 +65,7 @@ Part of the `feature` skill — read at the start of each of Phases 1–4 (gate 
 
 ---
 
-## Phase 4 — Task Breakdown and Approval Gate
+## Phase 4 — Task Breakdown
 
 1. Load `references/task-breakdown-guide.md`.
 2. Use `templates/plan.md` as the structural base for `plan.md`. The **detailed task records**

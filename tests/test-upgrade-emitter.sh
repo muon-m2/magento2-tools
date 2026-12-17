@@ -39,7 +39,7 @@ cat > "$WORK/findings.json" <<'JSON'
 ]
 JSON
 
-BASENAME="Acme_Foo-2.4.5-to-2.4.7-1970-01-01"
+BASENAME="Acme_Foo-upgrade-2.4.5-to-2.4.7-1970-01-01"
 
 FINDINGS_FILE="$WORK/findings.json" \
 TARGET_MODULE="Acme_Foo" \

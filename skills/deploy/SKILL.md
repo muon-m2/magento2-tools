@@ -27,8 +27,10 @@ test after, and roll back on any failure.
   (local → staging → production), gated on explicit user approval between environments.
   See `references/multi-env-protocol.md`.
 - **Production gating.** Deploys to production require: an explicit `--env=production`
-  flag AND an interactive confirmation. `--auto --env=production` is rejected unless
+  flag AND an interactive confirmation. `--yes --env=production` is rejected unless
   `--i-know-what-im-doing` is also passed.
+- **Dry run.** `--dry-run` runs Phases 0–2 only, writes the validation report and exits. It asks
+  nothing and runs no `setup:upgrade`, cache flush, static-content deploy or maintenance toggle.
 - **Snapshot before high-risk steps.** Offer a snapshot (`--snapshot`) before any
   production deploy. The snapshot captures `generated/`, `var/`, optionally `vendor/`.
 - **Reports are written before state changes commit.** If the skill crashes mid-deploy,
@@ -45,8 +47,8 @@ requires `bin/magento`."
 
 ### Phase 1 — Pre-flight Validation
 
-Run **without modifying state**. See `references/pre-flight-checks.md` for the full
-catalogue. Required by default:
+Run **without modifying state**. Take `{timestamp}` (UTC) once here and use it in every file name
+of the run. See `references/pre-flight-checks.md` for the full catalogue. Required by default:
 
 | Check                      | Command                                                         | When required               |
 |----------------------------|-----------------------------------------------------------------|-----------------------------|
@@ -61,9 +63,10 @@ catalogue. Required by default:
 | Composer install dry-run   | `composer install --no-dev --dry-run`                           | Production only             |
 
 Any required check failing aborts the deploy with a clear report. Run via
-`${CLAUDE_SKILL_DIR}/scripts/preflight.sh`.
+`${CLAUDE_SKILL_DIR}/scripts/preflight.sh`, with `OUTPUT_FILE` set to the `-preflight.json` path in
+Outputs and `MODULES` separated by spaces. The script does not create the directory.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Build the **deploy plan** as an ordered list of commands. Use the template matching the
 target environment from `references/deploy-plan-templates.md`. Present it with `templates/plan.md`; fill `{skill_versions}`
@@ -93,10 +96,15 @@ Production plan additionally includes (in order):
 9.  maintenance:disable
 ```
 
-Present the plan. Wait for explicit "proceed" unless `--auto` is set (and `--env` is
-not `production`).
+Present the plan and wait for approval, per `context/references/approval-gate.md`. `--yes`
+pre-approves it when `--env` is not `production`. Production needs the typed confirmation in
+`references/multi-env-protocol.md`.
 
 ### Phase 3 — Execute
+
+With `--snapshot`, or "yes" to the production prompt, first run, from the Magento root and with an
+absolute output path,
+`OUTPUT_BASENAME=deploy-{env}-{timestamp} ${CLAUDE_SKILL_DIR}/scripts/snapshot.sh {output_root}/deployments`.
 
 Run each command in order via `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` or by direct shell:
 
@@ -131,10 +139,10 @@ authoritative table.
   be recovered from code.
 
 To roll the database back you need a dump taken *before* the deploy: run the snapshot with
-`--include-db` (writes `db-{ts}.sql.gz`) and restore it before re-running `setup:upgrade`:
+`--include-db` (writes `deploy-{env}-{timestamp}-db.sql.gz`) and restore it before re-running `setup:upgrade`:
 
 ```
-gunzip < db-{ts}.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
+gunzip < {output_root}/deployments/deploy-{env}-{timestamp}-db.sql.gz | MYSQL_PWD=<pass> mysql -h <host> -P <port> -u <user> <dbname>
 ```
 
 Rollback is best-effort. Report exactly what was rolled back and what wasn't, with file
@@ -166,12 +174,13 @@ are verified except on `localhost`, `*.localhost`, `*.test` and loopback hosts, 
 
 ### Phase 6 — Report
 
-Write to `{output_root}/deployments/{YYYY-MM-DD-HHMMSS}-{env}.md` AND the JSON sibling,
+Write to `{output_root}/deployments/deploy-{env}-{timestamp}.md` AND the JSON sibling,
 where `{output_root}` is the `--docs-root` value when the caller passed one, else
 `{ctx.docs_root}` (see "Output Root" below). Use `templates/report.md`. Sections:
 
 - Modules deployed (table with version, status)
 - Environment
+- Approval: `approved`, or `auto` when `--yes` gave it
 - Pre-flight results
 - Plan executed (with timing per step)
 - Per-step results (exit code, stdout digest, stderr digest)
@@ -183,31 +192,37 @@ where `{output_root}` is the `--docs-root` value when the caller passed one, els
 ## Inputs
 
 ```
-/deploy [--env=local|staging|production] [--strict] [--auto] [--snapshot] [--full] [--validate-only] [--docs-root=<path>] <Vendor>_<Module>...
+/deploy --module=<Vendor>_<Module>[,<Vendor>_<Module>…] [--env=local|staging|production] [--strict]
+        [--yes] [--dry-run] [--snapshot [--include-db] [--include-vendor]] [--full] [--docs-root=<path>]
 ```
 
-| Flag                     | Default                               | Meaning                                                                                                                                                                      |
-|--------------------------|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `--env`                  | `local`                               | Target environment. `production` requires interactive confirm.                                                                                                               |
-| `--strict`               | off                                   | Require PHPCS + PHPStan to pass in pre-flight.                                                                                                                               |
-| `--auto`                 | off                                   | Skip approval gate before Phase 3. Rejected on production unless `--i-know-what-im-doing`.                                                                                   |
-| `--snapshot`             | off (local/staging) / prompted (prod) | Snapshot before deploy for rollback.                                                                                                                                         |
-| `--full`                 | off (local/staging) / on (prod)       | Run optional steps (maintenance, static-deploy, di:compile).                                                                                                                 |
-| `--validate-only`        | off                                   | Run **only** Phase 0 (context) + Phase 1 (pre-flight) + Phase 2 (plan). Skip Phase 3 onwards. Exit 0 if all required checks pass, 1 otherwise. Safe for release / CI gating. |
-| `--i-know-what-im-doing` | off                                   | Required for `--auto --env=production` combination.                                                                                                                          |
-| `--docs-root=<path>`     | unset                                  | Output-root override; see "Output Root" below.                                                                                                                              |
+Bare `<Vendor>_<Module>` arguments work too. Shared flags, old spellings and the limits of `--yes`:
+`context/references/cli-contract.md`.
+Deprecated and still accepted: `--auto` (use `--yes`), `--validate-only` (use `--dry-run`).
 
-**Implementation note for `--validate-only`:** when this flag is set, the skill MUST exit after writing the validation
-report. No `setup:upgrade`, no cache flush, no static-content:deploy, no maintenance toggling. The validation report
-follows the same `{output_root}/deployments/{timestamp}-{env}.{md,json}` layout but with `"mode": "validate-only"` in the JSON
-and a `Validation only — no deploy executed` banner in the markdown.
+| Flag | Default | Meaning |
+|------|---------|---------|
+| `--env` | `local` | Target environment. `production` requires interactive confirm. |
+| `--strict` | off | Require PHPCS + PHPStan to pass in pre-flight. |
+| `--yes` | off | Pre-approve the Phase 2 plan. Rejected on production unless `--i-know-what-im-doing`. |
+| `--dry-run` | off | Run **only** Phases 0–2. Exit 0 if all required checks pass, 1 otherwise. Safe for release / CI gating. |
+| `--snapshot` | off (local/staging) / prompted (prod) | Snapshot before deploy for rollback. `--include-db` and `--include-vendor` add the database and `vendor/`. |
+| `--full` | off (local/staging) / on (prod) | Run optional steps (maintenance, static-deploy, di:compile). |
+| `--i-know-what-im-doing` | off | Required for `--yes --env=production`, and for `--skip-staging`. |
+| `--skip-staging` | off | Deploy to production without a staging deploy first. |
+| `--docs-root=<path>` | unset | Output-root override; see "Output root" below. |
+
+The `--dry-run` report has the same names, title `Dry run`, the banner
+`Validation only — no deploy executed`, and `"mode": "validate-only"` in the JSON, which CI reads.
 
 ## Outputs
 
 ```
-{output_root}/deployments/{timestamp}-{env}.md                # Markdown report
-{output_root}/deployments/{timestamp}-{env}.json              # Machine-readable for CI
-{output_root}/deployments/{timestamp}-{env}.snapshot.tar.gz   # Optional snapshot for rollback
+{output_root}/deployments/deploy-{env}-{timestamp}.md                # Markdown report
+{output_root}/deployments/deploy-{env}-{timestamp}.json              # Machine-readable for CI
+{output_root}/deployments/deploy-{env}-{timestamp}-preflight.json    # Pre-flight results
+{output_root}/deployments/deploy-{env}-{timestamp}-snapshot.tar.gz   # Optional, for rollback
+{output_root}/deployments/deploy-{env}-{timestamp}-db.sql.gz         # Optional, with --include-db
 ```
 
 `{output_root}` (`.docs` by default, `{ctx.docs_root}`) is anchored at the project root,
@@ -216,16 +231,11 @@ rule in `context/SKILL.md`.
 
 ### Output root (`--docs-root`)
 
-This skill has an inline emitter (no `build-findings.sh`): the pre-flight, execute-plan,
-smoke, and snapshot scripts already take their output path from caller-supplied
-`OUTPUT_FILE`/`OUTPUT_DIR` env vars or arguments, so no script changes were needed. The
-skill itself accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`) and, when set, writes the Markdown +
-JSON report and invokes `snapshot.sh <path>/deployments` (the script's output dir is a
-positional argument, not an env var) so all deploy artifacts land under
-`<path>/deployments/`; otherwise they default to `{ctx.docs_root}/deployments/`.
-Orchestrators such as `feature` pass this to collect a run's
-artifacts under one folder.
+With `--docs-root=<path>` (see `context/references/artifact-layout.md`) all deploy artifacts land
+under `<path>/deployments/`; otherwise under `{ctx.docs_root}/deployments/`. The scripts take their
+output path from the caller: `OUTPUT_FILE` for pre-flight, execute-plan and smoke, the first argument
+for `snapshot.sh`. Orchestrators such as `feature` pass this to collect a run's artifacts under one
+folder.
 
 ## Reference Files
 
@@ -263,7 +273,7 @@ artifacts under one folder.
 
 - **Default-deny on destructive steps.** Production deploys require both a flag and an
   interactive confirm.
-- **No flag combination silently does dangerous things.** `--auto --env=production`
+- **No flag combination silently does dangerous things.** `--yes --env=production`
   rejected unless `--i-know-what-im-doing` is also set.
 - **Reports are written before state changes commit.** If the skill crashes mid-deploy,
   the report folder shows where it stopped.
@@ -277,5 +287,5 @@ artifacts under one folder.
 | `feature` | Phase 5 D1 task                                            |
 | `fix`           | Phase 6 (optional)                                         |
 | `upgrade`    | After upgrade is patched                                   |
-| `release`           | Phase 2 (validate only — `--strict` pre-flight)            |
-| Direct user                  | `/deploy --env=staging Acme_ModuleA Acme_ModuleB` |
+| `release`           | Phase 2 (`--dry-run --strict` pre-flight)                  |
+| Direct user                  | `/deploy --env=staging --module=Acme_ModuleA,Acme_ModuleB` |

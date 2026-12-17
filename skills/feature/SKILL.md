@@ -21,8 +21,9 @@ Read `references/core-rules-detail.md` when a rule's one-liner is not enough.
 
 - **Mode-driven.** Pick `feature` (default), `hotfix`, `extend` or `spike` in Phase 1 (`references/modes.md`); `hotfix` skips Phases 3-4, `extend` only 3.
 - **Two approval gates.** Do not write any code until the user approves both the feature blueprint
-  (after Phase 2) and the task plan (after Phase 4). Affirmative replies: "proceed", "yes", "go",
-  "approved", "ok", or equivalent. In `hotfix` and `extend` mode only the blueprint gate applies.
+  (after Phase 2) and the task plan (after Phase 4), per `context/references/approval-gate.md`.
+  In `hotfix` and `extend` mode only the blueprint gate applies.
+- **Dry run.** `--dry-run` ends the run before any code: the plan is saved and shown, nothing is asked (`references/modes.md` §"Dry run").
 - **Blueprint first.** Save the blueprint before building the module schema. The module schema
   derives from the blueprint — not from assumptions.
 - **Save before present.** Write `blueprint.md`, `plan.md` and task records to disk and read them back before presenting; cite the path, never present from memory.
@@ -105,7 +106,7 @@ Pick the mode, resolve `{Vendor}` (prefer `{ctx.vendor}`; never hardcoded), ask 
 
 **Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). After Phase 7B, `AskUserQuestion`: "N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of context)" Options: **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>` to run after `/clear`; **Continue here** — proceed to the next spec in place. Never hard-stop; no queue file.
 
-### Phase 2 — Feature Blueprint
+### Phase 2 — Feature Blueprint (APPROVAL GATE)
 
 **Goal:** produce a complete, approved blueprint.
 
@@ -134,7 +135,7 @@ Pick the mode, resolve `{Vendor}` (prefer `{ctx.vendor}`; never hardcoded), ask 
 New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause** — present it with the Phase 4 plan.
 **Read `references/phase1-4-design.md` before starting this phase.**
 
-### Phase 4 — Task Breakdown and Approval Gate
+### Phase 4 — Task Breakdown (APPROVAL GATE)
 
 **Goal:** produce a detailed, approved implementation plan.
 
@@ -144,12 +145,7 @@ New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause**
    presenting.** Records go to `tasks.md` (≤ 5) or `tasks/` (> 5), never into `plan.md`.
 7. **Confirm `plan.md` and the task records are on disk** (read them back), then present the plan
    inline, citing the paths.
-8. Print the approval prompt verbatim:
-   > **Plan ready for approval.**
-   > Tasks: {N} | Modules to create: {N} | Modules to modify: {N}
-   > Estimated total effort: {sum}
-   >
-   > Reply **"proceed"** to begin implementation, or describe any changes to the plan.
+8. Print the approval block from `references/task-breakdown-guide.md` §"Approval Gate".
 9. **Wait for explicit approval.** Do not write any code until the user approves. If the
    user requests changes, revise **both** `plan.md` and the affected task records, keep them in
    sync, re-confirm on disk, and present again. Once approved, set `Status: Approved` in both
@@ -224,10 +220,11 @@ After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 
 ```
 /feature "<feature request(s)>" | resume ./.docs/<FeatureName>
-         [--mode=hotfix|extend|spike] [--tdd|--no-tdd] [--per-task-commits]
+         [--mode=hotfix|extend|spike] [--tdd|--no-tdd] [--per-task-commits] [--dry-run]
 ```
 
 Without `--mode`, the request's wording picks the mode (`references/modes.md`).
+Shared flags and old spellings: `context/references/cli-contract.md`. This skill takes no `--yes`.
 
 ## Outputs
 

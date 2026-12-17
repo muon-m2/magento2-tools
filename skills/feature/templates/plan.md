@@ -135,5 +135,4 @@ Outcome: —
 
 ---
 
-**Plan ready for approval.**
-Reply **"proceed"** to begin implementation, or describe any changes to the plan.
+**Plan ready for approval.** Reply **proceed** to start, or say what to change.

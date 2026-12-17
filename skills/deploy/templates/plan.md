@@ -47,5 +47,5 @@ Type exactly **`deploy production`** to proceed. Anything else cancels.
 
 ## Approval
 
-For local/staging: reply **proceed** to execute, or describe any required changes.
+For local/staging: reply **proceed** to start, or say what to change.
 For production: type the exact confirmation string above.

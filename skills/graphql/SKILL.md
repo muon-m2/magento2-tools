@@ -31,12 +31,17 @@ Schema-first GraphQL generation. Produces:
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
   standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
   `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -57,7 +62,7 @@ Ask the user:
 
 Produce the schema fragment. See `references/schema-patterns.md`.
 
-### Phase 2 — Resolver Plan
+### Phase 2 — Resolver Plan (APPROVAL GATE)
 
 For each operation, decide:
 - **Standard resolver** — one entity at a time. Use when called once per request.
@@ -65,7 +70,9 @@ For each operation, decide:
   N+1 (e.g. `products.reviews { ... }` returning reviews per product).
 - **Paginated resolver** — `getList` with `SearchCriteria` + `currentPage`/`pageSize`.
 
-Present the plan. Wait for approval.
+Present the schema fragment, each resolver with its type, auth and store scope, and the files to
+create or append to. State the justification of every anonymous mutation. Then wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Generate
 
@@ -91,11 +98,15 @@ Present the plan. Wait for approval.
 
 ### Phase 5 — Report
 
-Brief Markdown:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/graphql/{Vendor}_{Module}-graphql-{slug}-{date}.md`. Add to it:
+
 - Operations added
 - Resolvers added (standard / batch / paginated)
 - Auth/scope decisions
 - Test coverage delta
+
+`{slug}` is the operation name, e.g. `customer-reviews`.
 
 > **Docs may now be stale.** This change modified module code. Run
 > `docs --module={Vendor}_{Module}` to refresh the module's README,
@@ -105,10 +116,16 @@ Brief Markdown:
 ## Inputs
 
 ```
-/graphql [--module=<Vendor>_<Module>] [--operation=query|mutation] [--auth=customer|admin|anonymous]
+/graphql [--module=<Vendor>_<Module>] [--operation=query|mutation] [--auth=customer|admin|anonymous] [--dry-run] [--docs-root=<path>]
 ```
 
 Interactive flow drives the rest.
+
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
+`--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -117,7 +134,21 @@ Interactive flow drives the rest.
 {ctx.magento_root}/app/code/{Vendor}/{Module}/etc/graphql/di.xml           # created or merged
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Model/Resolver/...           # new files
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Resolver/...       # new tests
+
+{output_root}/graphql/{Vendor}_{Module}-graphql-{slug}-{date}.md
 ```
+
+`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
+under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
+`context/SKILL.md`.
+
+### Output root (`--docs-root`)
+
+This skill accepts `--docs-root=<path>` (see
+`context/references/artifact-layout.md`). When set, write the run report (and any
+report artifacts) under `<path>/graphql/`; otherwise default to
+`{ctx.docs_root}/graphql/`. `feature` passes this so a feature
+run's reports collect under its folder.
 
 ## Reference Files
 
@@ -129,6 +160,7 @@ Interactive flow drives the rest.
 - `references/n-plus-one-prevention.md` — when to use batch resolver vs eager-load.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 
@@ -145,6 +177,7 @@ Interactive flow drives the rest.
 - Mutations include auth check; anonymous mutations require explicit justification.
 - Batch resolvers process N inputs in O(1) DB roundtrips.
 - Generated resolvers have at least one unit test (happy + auth-fail + input-error).
+- The plan was approved before any file was written, and the run report is saved.
 
 ## Related Skills
 

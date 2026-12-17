@@ -43,12 +43,17 @@ module. Two modes:
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
   coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
   gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -91,7 +96,7 @@ Ask for any missing values in one batch.
 See `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md` and
 `${CLAUDE_SKILL_DIR}/references/cron-anatomy.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present every file to create or modify. Typical file sets per mode:
 
@@ -105,7 +110,8 @@ Present every file to create or modify. Typical file sets per mode:
 - `etc/crontab.xml` (merge)
 - `Test/Unit/Cron/{CronJobName}Test.php`
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -160,14 +166,13 @@ See `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md`,
 
 ### Phase 5 — Report
 
-Write a brief Markdown report to
-`{output_root}/cli-commands/{Vendor}_{Module}-{mode}-{slug}-{date}.md` listing:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/cli-commands/{Vendor}_{Module}-cli-{class}-{date}.md`. Add to it:
 
 - Mode (`command` or `cron`)
 - Command/job name
-- Files generated
 - Test path + red→green evidence
-- `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
+- Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
 - (command mode) how to invoke: `bin/magento {CommandName} [args] [options]`
 - (cron mode) how to trigger manually: `bin/magento cron:run --group={CronGroup}`
 
@@ -186,10 +191,14 @@ Write a brief Markdown report to
   --job=acme_orders_sync --schedule="*/15 * * * *" --service=Acme\Orders\Service\OrderSyncer
 
 /cli-command --mode=command --module=Acme_Orders --class=SyncOrdersCommand \
-  --name=acme:orders:sync --service=Acme\Orders\Service\OrderSyncer --docs-root=<path>
+  --name=acme:orders:sync --service=Acme\Orders\Service\OrderSyncer [--dry-run] [--docs-root=<path>]
 ```
 
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
 `--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -201,7 +210,7 @@ Write a brief Markdown report to
 {ctx.magento_root}/app/code/{Vendor}/{Module}/etc/crontab.xml                        # cron mode (merge)
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Cron/{CronJobName}Test.php   # cron mode
 
-{output_root}/cli-commands/{Vendor}_{Module}-{mode}-{slug}-{date}.md
+{output_root}/cli-commands/{Vendor}_{Module}-cli-{class}-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -230,6 +239,7 @@ run's reports collect under its folder.
 - `context/references/placeholder-schema.md` — token registry.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

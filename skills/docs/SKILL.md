@@ -81,7 +81,7 @@ the JSON as `{ctx}`. Hard-stop with a clear message if:
 Resolve the module (`--module=Vendor_Module` or from the request) and which docs to produce. Default: every applicable doc; omit `user-guide` with no user surface, `api-reference`/`openapi`/`http-client`/`postman` with no REST routes, `graphql-reference` with no GraphQL operations. `http-client.env.json` is emitted iff `{slug}.http` is; GraphQL has no derivative artifact.
 **Read `references/phase1-scope.md` before starting this phase.**
 
-### Phase 2 — Extract Surface (GATE)
+### Phase 2 — Extract Surface and Plan (APPROVAL GATE)
 
 Run `${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh` with `TARGET_PATH` set to the module path, which:
 
@@ -112,7 +112,10 @@ From the surface JSON, present the **doc plan** to the user:
   for **every** service on the installation, not just this module. Fixing them is a
   human's job (or `lint`'s); this skill is read-only w.r.t. source.
 
-**WAIT for "proceed" before writing any files.**
+**Wait for approval before writing any files**, per `context/references/approval-gate.md`.
+
+`--dry-run` ends the run here, without asking. The doc plan then marks each file as created or
+changed. No file is written, and the surface JSON is removed.
 
 ### Phase 3 — Render
 
@@ -149,21 +152,21 @@ someone widened the input, so widening the input is what is forbidden.
 
 ### Phase 5 — Report
 
-Write the run report to `{output_root}/docs-generated/{Vendor}_{Module}-{date}.md` (paths, omissions with reasons, surface inventory, skipped examples, API artifacts, blocked artifacts, `rest_warnings`, skill version). **Required follow-up** when a `.http` file was written: add `docs/api/http-client.private.env.json` to the module `.gitignore` before committing.
+Write the run report to `{output_root}/docs-generated/{Vendor}_{Module}-docs-{date}.md` (approval, paths, omissions with reasons, surface inventory, skipped examples, API artifacts, blocked artifacts, `rest_warnings`, skill version). **Required follow-up** when a `.http` file was written: add `docs/api/http-client.private.env.json` to the module `.gitignore` before committing.
 **Read `references/phase5-report.md` before starting this phase.**
 
 ## Inputs
 
 ```
 /docs --module=Acme_OrderExport
-/docs --module=Acme_OrderExport --docs=readme,technical-reference
-/docs --module=Acme_OrderExport --docs=readme,developer-guide,api-reference
-/docs --module=Acme_OrderExport --docs=changelog
+/docs --module=Acme_OrderExport --dry-run
 /docs --module=Acme_OrderExport --docs=readme,technical-reference,developer-guide,user-guide,api-reference,graphql-reference,changelog
-/docs --module=Acme_OrderExport --docs=openapi
-/docs --module=Acme_OrderExport --docs=api-reference,openapi,http-client,postman
+/docs --module=Acme_OrderExport --docs=openapi,http-client,postman
 /docs --module=Acme_OrderExport --docs-root=<path>
 ```
+
+A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
+`context/references/cli-contract.md`. This skill takes no `--yes`.
 
 `--docs` accepts `openapi`, `http-client` and `postman` alongside the Markdown values.
 There is no separate flag. Default behaviour is unchanged in spirit — *produce every
@@ -208,7 +211,7 @@ Core Rules and the Phase 5 follow-up.
 Run report (project root, NOT inside the module):
 
 ```
-{output_root}/docs-generated/{Vendor}_{Module}-{date}.md
+{output_root}/docs-generated/{Vendor}_{Module}-docs-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -271,7 +274,7 @@ All tokens used in templates are registered in
 ## Acceptance Criteria
 
 - Every documented item cites the source file it was extracted from.
-- No file was written before the user answered "proceed" to the doc plan.
+- No file was written before the user approved the doc plan. `--dry-run` wrote none.
 - No source file changed, and nothing was written outside `{module}/docs/`, `{module}/README.md`,
   `{module}/CHANGELOG.md` and `{output_root}/docs-generated/`.
 - No written file holds an unsubstituted `{token}`, an empty section or an image embed.

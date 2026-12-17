@@ -16,16 +16,17 @@ recent edits, or when invoked from `feature` / `fix` /
 ## Invocation
 
 ```
-/review --diff [<ref>] <module-path>
+/review --diff[=<ref>] <module-path>
 ```
 
 Default ref: `origin/main` (falls back to `HEAD~` if origin/main is missing).
+`--diff <ref>` is deprecated, use `--diff=<ref>`.
 
 Other examples:
 
 ```
-/review --diff HEAD~5 src/app/code/Acme/OrderS3Export
-/review --diff main src/app/code/Acme/Catalog
+/review --diff=HEAD~5 src/app/code/Acme/OrderS3Export
+/review --diff=main src/app/code/Acme/Catalog
 ```
 
 ## Workflow Overrides for Diff Mode

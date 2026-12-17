@@ -26,7 +26,7 @@ SCOPE="module" \
 OUTPUT_DIR=".docs/quality" \
 bash skills/lint/scripts/build-findings.sh > /dev/null
 
-JSON=".docs/quality/quality-module-$(date -u +%Y-%m-%d).json"
+JSON=".docs/quality/Acme_OrderExport-quality-$(date -u +%Y-%m-%d).json"
 python3 -I - "$JSON" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -40,26 +40,26 @@ PY
 
 ## PR Gating with --diff
 
-Restrict analysis to the changed files in a PR to keep CI fast:
+`--diff=<ref>` is a flag of the skill, not of its scripts. `run-analysis.sh` and `build-findings.sh`
+analyse everything under `TARGET_PATH`. In a pipeline that calls the scripts, skip a module the PR
+does not touch:
 
-```bash
-# In .github/workflows/quality.yml
-- name: Static analysis (changed files only)
+```yaml
+# .github/workflows/quality.yml
+- name: Static analysis (changed module only)
   run: |
-    SCOPE=diff \
-    DIFF_REF=origin/main \
-    TARGET_MODULE="${{ env.MODULE }}" \
-    TARGET_PATH="${{ env.MODULE_PATH }}" \
-    OUTPUT_DIR=".docs/quality" \
-    bash skills/lint/scripts/run-analysis.sh \
-      --diff origin/main "${{ env.MODULE_PATH }}"
+    rc=0
+    bash skills/review/scripts/diff-scope.sh "$MODULE_PATH" origin/main || rc=$?
+    case "$rc" in
+      0) TARGET_MODULE="$MODULE" TARGET_PATH="$MODULE_PATH" OUTPUT_DIR=.docs/quality \
+           bash skills/lint/scripts/build-findings.sh > /dev/null ;;
+      1) echo "module unchanged" ;;
+      *) exit "$rc" ;;
+    esac
 ```
 
-`run-analysis.sh` passes `--diff origin/main` to each underlying tool where supported:
-- `phpcs`: pass the changed file list explicitly
-- `phpstan`: pass the changed file list explicitly
-- `phpmd`: pass the changed file list explicitly (phpmd does not natively diff-scope)
-- `rector --dry-run`: pass the changed file list explicitly
+With `--diff=<ref>` the skill passes the changed file list to `phpcs`, `phpstan`, `phpmd` and
+`rector --dry-run` explicitly. None of them scopes to a diff by itself.
 
 ## SARIF Upload to GitHub Code Scanning
 
@@ -85,7 +85,7 @@ jobs:
         uses: github/codeql-action/upload-sarif@v3
         if: always()
         with:
-          sarif_file: .docs/quality/quality-module-${{ env.DATE }}.sarif
+          sarif_file: .docs/quality/Acme_OrderExport-quality-${{ env.DATE }}.sarif
           category: lint
 ```
 
@@ -102,7 +102,7 @@ quality:
 	 SCOPE=module \
 	 OUTPUT_DIR=.docs/quality \
 	 bash skills/lint/scripts/build-findings.sh > /dev/null
-	@python3 scripts/check-quality-gate.py .docs/quality/quality-module-$$(date -u +%Y-%m-%d).json
+	@python3 scripts/check-quality-gate.py .docs/quality/Acme_OrderExport-quality-$$(date -u +%Y-%m-%d).json
 ```
 
 ```json

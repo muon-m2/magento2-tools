@@ -49,12 +49,17 @@ resolves, and bakes in idempotency + poison-message handling. For a brand-new mo
 - **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
   coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
   gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -86,7 +91,7 @@ Ask for any missing values in one batch.
 See `${CLAUDE_SKILL_DIR}/references/mq-architecture.md` and
 `${CLAUDE_SKILL_DIR}/references/message-dto.md`.
 
-### Phase 2 — Plan
+### Phase 2 — Plan (APPROVAL GATE)
 
 Present every file to create or modify. Typical file set:
 
@@ -101,7 +106,8 @@ Present every file to create or modify. Typical file set:
 - `Model/Consumer/{ConsumerName}.php`
 - `Test/Unit/Model/Consumer/{ConsumerName}Test.php`
 
-Wait for "proceed."
+Wait for approval:
+`context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -162,27 +168,14 @@ The SAME topic string must appear in `communication.xml`, `queue_topology.xml`,
 
 ### Phase 5 — Report
 
-Write a brief Markdown report to
-`{output_root}/message-queues/{Vendor}_{Module}-{topic}-{date}.md` listing:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/message-queues/{Vendor}_{Module}-queue-{topic}-{date}.md`. Add to it:
 
 - Topic name, queue name, consumer name, connection
-- Files generated
 - Test path + red→green evidence
-- `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
+- Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
 - How to run the consumer: `bin/magento queue:consumers:start {ConsumerName} --max-messages=1000`
 - How to verify wiring: `bin/magento queue:consumers:list`
-
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/message-queues/`; otherwise default to
-`{ctx.docs_root}/message-queues/`. `feature` passes this so a feature
-run's reports collect under its folder.
 
 > **Docs may now be stale.** This change modified module code. Run
 > `docs --module={Vendor}_{Module}` to refresh the module's README,
@@ -194,8 +187,14 @@ run's reports collect under its folder.
 ```
 /message-queue --module=Acme_Orders --topic=acme.orders.order.export \
   --entity=OrderExport --publisher=OrderExportPublisher --consumer=OrderExportConsumer \
-  --queue=acme.orders.export --connection=db [--docs-root=<path>]
+  --queue=acme.orders.export --connection=db [--dry-run] [--docs-root=<path>]
 ```
+
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
+`--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
@@ -211,8 +210,20 @@ run's reports collect under its folder.
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Model/Consumer/{ConsumerName}.php
 {ctx.magento_root}/app/code/{Vendor}/{Module}/Test/Unit/Model/Consumer/{ConsumerName}Test.php
 
-{output_root}/message-queues/{Vendor}_{Module}-{topic}-{date}.md
+{output_root}/message-queues/{Vendor}_{Module}-queue-{topic}-{date}.md
 ```
+
+`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
+under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
+`context/SKILL.md`.
+
+### Output root (`--docs-root`)
+
+This skill accepts `--docs-root=<path>` (see
+`context/references/artifact-layout.md`). When set, write the run report (and any
+report artifacts) under `<path>/message-queues/`; otherwise default to
+`{ctx.docs_root}/message-queues/`. `feature` passes this so a feature
+run's reports collect under its folder.
 
 ## Reference Files
 
@@ -230,6 +241,7 @@ run's reports collect under its folder.
 - `context/references/placeholder-schema.md` — token registry.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 5).
 
 ## Templates
 

@@ -22,14 +22,13 @@ consolidation is byte-for-byte identical either way, only slower.
 
 Pin each subagent's tier with the `Agent` tool's `model` parameter, on **every** dispatch — it
 overrides the agent's frontmatter default (`reviewer` defaults to `sonnet`), and a dispatch with
-no `model` silently runs on whatever the agent or session default happens to be. Apply the tiers
-from `dimensions.md`:
+no `model` silently runs on whatever the agent or session default happens to be. The tier table in
+`context/references/execution-modes.md` decides; `dimensions.md` lists the result per row:
 
 - **opus** — the Security and Architecture/API review dimensions: they weigh cross-cutting
   evidence (auth/ACL, DI wiring) and are never downgraded.
-- **sonnet** — the Performance/operations review dimension.
-- **haiku** — the scripted scanners' wrapper turns and the mechanical review dimensions
-  (Frontend/admin, Testing/tooling): cheap, high-recall, low-judgement.
+- **sonnet** — the Frontend/admin, Testing/tooling and Performance/operations review dimensions.
+- **haiku** — the scripted scanners' wrapper turns.
 
 The Phase 3 consolidation judgement runs in the main conversation on the session model. If the
 harness cannot pin a subagent's model, dispatch on the session model and note it.

@@ -163,7 +163,7 @@ prove it actually closed.
 /magento2-tools:remediate                    # 4. fix       (one approval per batch)
 ```
 
-**Triage is read-only.** It fingerprints each finding, applies your waivers, gates on
+**Triage is read-only.** It fingerprints each finding, applies your waivers, filters on
 confidence, routes each one to the skill that owns that kind of fix, and groups the work
 into dependency-ordered batches. The routing is a contract, not a judgement call — a queue
 finding goes to `message-queue`, an indexer finding to `indexer`, a Breeze finding to
@@ -261,7 +261,7 @@ Key safety facts:
   auto-rolled-back.
 
 **Artifacts:** `.docs/deployments/deploy-{env}-{timestamp}.md` + `.json` (machine-readable for
-CI) + optional `.snapshot.tar.gz`.
+CI) + optional `-snapshot.tar.gz`.
 
 ---
 
@@ -331,7 +331,7 @@ header. Existing `schema.graphqls` is appended to, never rewritten. Unit tests c
 ## Frontend work
 
 ```
-/magento2-tools:frontend <theme|requirejs-module|ko-component|alpine-component|email-template|static-asset>
+/magento2-tools:frontend <theme|requirejs-module|ko-component|alpine-component|email-template|static-asset> --module=Acme_Catalog
 ```
 
 One operation per invocation. The skill is **theme-aware** via the context hub: on a
@@ -344,7 +344,7 @@ and `email_templates.xml` are appended/merged, never overwritten.
 ## Data seeding, imports, and transformations
 
 ```
-/magento2-tools:data-migration --type=seed|import|transform
+/magento2-tools:data-migration --module=Acme_Catalog --type=seed|import|transform
 ```
 
 Three shapes: fixed seed (< 100 rows inline in a data patch), bulk import (chunked

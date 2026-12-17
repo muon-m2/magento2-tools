@@ -36,8 +36,8 @@ never does, and neither does approval of an earlier gate.
 
 | Gate | Needs |
 |------|-------|
-| `deploy` to production | Its interactive confirmation |
-| `release` push and tag | The typed word `release` |
+| `deploy` to production | Its typed confirmation. CI can replace it only with `--yes` and `--i-know-what-im-doing` together |
+| `release` push | The typed word `release`. The commit and tag before it are local |
 
 ## `--yes`
 

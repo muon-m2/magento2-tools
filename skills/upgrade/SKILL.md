@@ -18,8 +18,10 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
 
 - **Target before scan.** Always resolve the upgrade target in Phase 1; never scan
   without a concrete target.
-- **Auto-fix only known-safe Rector rules.** Manual approval required for non-trivial
-  rewrites.
+- **Auto-fix only known-safe Rector rules** (`references/rector-rule-sets.md`). Manual approval
+  required for non-trivial rewrites.
+- **Dry run.** `--dry-run` ends the run at Phase 3, after the plan is shown, without asking. It edits
+  no module file, runs Rector only with its own `--dry-run`, prints that diff and saves the report.
 - **BC-breaks are documented, not silently fixed.** A BC-break may break callers; surface
   it in `UPGRADE.md` so the consumer knows.
 - **Per-task commits.** Each Rector rule run, each manual edit, each BC-break note is its
@@ -67,7 +69,11 @@ Emit a **scan report**: each finding categorized as:
 
 ### Phase 3 — Plan (APPROVAL GATE)
 
-Present the scan report grouped by category. Wait for "proceed."
+Present the scan report grouped by category and wait for approval, per
+`context/references/approval-gate.md`.
+
+`--yes` pre-approves the known-safe Rector rules only. Every other change in the plan still asks
+here; with nothing else in the plan, the run goes on to Phase 4.
 
 The user can opt into `--include-bc-breaks` if they want the skill to attempt automated
 BC-break remediation; default is "report only."
@@ -95,7 +101,7 @@ findings.
 
 ### Phase 7 — Report
 
-Save to `{output_root}/upgrades/{Vendor}_{Module}-{from}-to-{to}-{date}.md`, where
+Save to `{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md`, where
 `{output_root}` is the `--docs-root` value when the caller passed one, else
 `{ctx.docs_root}` (see "Output Root" below):
 - Scope (versions, modules, scanners run)
@@ -111,31 +117,39 @@ Also emit the JSON + SARIF siblings. Assemble the findings array per the shared 
 (`context/references/findings-schema.md`; category = `deprecation` / `bc_break` /
 `magento_compat` / `php_compat`, severity per `context/references/severity.md`),
 write it to a temp file, then run `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` with
-`FINDINGS_FILE`, `TARGET_MODULE`, `TARGET_PATH`, `OUTPUT_BASENAME=<Vendor>_<Module>-<from>-to-<to>-<date>`,
+`FINDINGS_FILE`, `TARGET_MODULE`, `TARGET_PATH`, `OUTPUT_BASENAME=<Vendor>_<Module>-upgrade-<from>-to-<to>-<date>`,
 and `DOCS_ROOT=<output_root>`. It routes through the shared `context` hub emitter, so
 the JSON is schema-valid and the `.sarif` sibling feeds CI / GitHub Code Scanning like every
-other findings skill. (Previously an inline emitter wrote JSON only — no SARIF.)
+other findings skill.
+
+Under `--dry-run` the three files hold the scan report, and the Markdown is titled `Dry run`.
 
 ## Inputs
 
 ```
-/upgrade --to-magento=2.4.7 --to-php=8.3 [--docs-root=<path>] <Vendor>_<Module>[,<Module>]
+/upgrade --module=<Vendor>_<Module>[,<Vendor>_<Module>…] --to-magento=2.4.7 --to-php=8.3 [--yes] [--dry-run]
+         [--include-bc-breaks] [--no-cache] [--docs-root=<path>]
 ```
+
+A bare `<Vendor>_<Module>[,<Module>]` argument works too. Shared flags, old spellings and the limits
+of `--yes`: `context/references/cli-contract.md`.
+Deprecated and still accepted: `--scan-only` (use `--dry-run`), `--auto-fix` (use `--yes`).
 
 Flags:
 - `--to-magento=X.Y.Z`
 - `--to-php=X.Y`
-- `--scan-only` — Phases 0-2 only; no edits.
-- `--auto-fix` — Apply Rector without approval (Phase 3 skipped).
+- `--dry-run` — Scan, show the plan, save the report. No edits.
+- `--yes` — Pre-approve the known-safe Rector rules. All other changes still ask.
+- `--no-cache` — Scan again instead of using the cached scanner output.
 - `--include-bc-breaks` — Attempt automated BC-break remediation.
 - `--docs-root=<path>` — output-root override; see "Output Root" below.
 
 ## Outputs
 
 ```
-{output_root}/upgrades/{Vendor}_{Module}-{from}-to-{to}-{date}.md
-{output_root}/upgrades/{Vendor}_{Module}-{from}-to-{to}-{date}.json
-{output_root}/upgrades/{Vendor}_{Module}-{from}-to-{to}-{date}.sarif
+{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md
+{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.json
+{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.sarif
 {ctx.magento_root}/app/code/{Vendor}/{Module}/UPGRADE.md   # Consumer notice (always present after upgrade)
 ```
 
@@ -177,8 +191,8 @@ collect a run's artifacts under one folder.
 ## Acceptance Criteria
 
 - The target was stated before any scan ran.
-- No file was edited before "proceed" at Phase 3, unless `--auto-fix` was set. `--scan-only` edited
-  nothing.
+- No file was edited before approval at Phase 3, except by known-safe Rector rules under `--yes`.
+  `--dry-run` edited nothing.
 - Each Rector rule set, manual edit and BC-break note is its own commit.
 - Every BC-break has a note in `UPGRADE.md`. None was changed in code unless `--include-bc-breaks`
   was set.

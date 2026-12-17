@@ -45,7 +45,7 @@ Two further top-level fields:
 - `inputs[]` — `{path, skill, schemaVersion, outputKind, findings}` per ingested document, so
   a plan says what it was built from.
 
-Findings removed by `--severity` or an owner filter are recorded in the envelope's own
+Findings removed by `--min-severity` or an owner filter are recorded in the envelope's own
 `skipped[]` with the reason.
 
 ## Batch order

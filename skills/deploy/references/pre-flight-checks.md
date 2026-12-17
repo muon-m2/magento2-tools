@@ -18,7 +18,7 @@ against it. First hit wins:
 Match the **top-level** `<module name>` only: a package whose `<sequence>` merely names the module
 is not that module. Record which location resolved in the check note. Looking under `app/code`
 alone failed every Composer-installed module as "missing registration.php" — and, through
-`deploy --validate-only`, its `release` validation too.
+`deploy --dry-run`, its `release` validation too.
 
 ```bash
 test -f {resolved_module_dir}/registration.php \
@@ -143,7 +143,7 @@ Optional. Warn if any High or Critical severity advisory matches a declared depe
 
 ## Reporting Pre-Flight Results
 
-Emit to `.docs/deployments/{ts}-{env}-preflight.json`:
+Emit to `{output_root}/deployments/deploy-{env}-{timestamp}-preflight.json`:
 
 ```json
 {

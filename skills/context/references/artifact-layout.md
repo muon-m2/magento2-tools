@@ -54,7 +54,7 @@ reports follow `run-report.md`.
 
 | Skill | Category dir | Kind token | Subject | Emitter |
 |-------|-------------|-----------|---------|---------|
-| review | `reviews` | `review` | — | script (emit-json) + LLM report |
+| review | `reviews` | `review` | — | script (emit-findings) + LLM report |
 | security | `audits` | `security` | — | script (build-findings) |
 | perf-audit | `audits` | `perf` | — | script (build-findings) |
 | lint | `quality` | `quality` | — | script (build-findings) |
@@ -71,7 +71,7 @@ reports follow `run-report.md`.
 | deploy | `deployments` | `deploy` | scope is `{env}`, with `{timestamp}` | LLM report (MD + JSON) |
 | release | `releases` | `release` | `{version}` | LLM report |
 | i18n | `i18n` | `i18n` | — | LLM report |
-| debug | `debug` | `debug` | `{mode}` | LLM report, only with `--save` |
+| debug | `debug` | `debug` | `{mode}`, which without a module takes the place of the scope | LLM report, only with `--save` |
 | fix | `bug-fixes/{slug}` | (dossier) | — | LLM report |
 | module-create | `modules` | `module` | — | LLM report |
 | admin-form | `adminhtml-forms` | `form` | `{entity}` | LLM report |
@@ -81,7 +81,7 @@ reports follow `run-report.md`.
 | extension-point | `extension-points` | `extension` | `{slug}` | LLM report |
 | graphql | `graphql` | `graphql` | `{slug}` | LLM report |
 | webapi | `webapi` | `webapi` | `{entity}` | LLM report |
-| frontend | `frontend` | `frontend` | `{slug}` | LLM report |
+| frontend | `frontend` | `frontend` | `{slug}` (the `theme` operation uses `{Vendor}_{Theme}`) | LLM report |
 | indexer | `indexers` | `indexer` | `{indexer_id}` | LLM report |
 | widget | `widgets` | `widget` | `{widget_id}` | LLM report |
 | message-queue | `message-queues` | `queue` | `{topic}` | LLM report |
@@ -111,7 +111,7 @@ One path under the output root is an **input**, not an artifact:
 
 It is hand-maintained and belongs in version control. When the output root is gitignored the
 suppressions are local only and reset on the next clone — `triage` warns and suggests
-relocating it with `--waivers=<path>`.
+moving it to `.claude/m2/waivers.yml`, which is read when this file does not exist.
 
 ## Orchestrated runs
 

@@ -37,12 +37,17 @@ through the Breeze-specific `web/css/breeze/` directory.
 - **Coding style.** Any generated PHP follows PER-CS 3.0 with the Magento 2 coding standard taking
   precedence; `--standard=Magento2` PHPCS is the gate. See
   `context/references/php-coding-style.md`.
-- **Source of truth.** Generate from templates → shared references → baked-in Magento 2 knowledge
+- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
+  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
   → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
   other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
   naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Affirm sources in the final report. See
-  `context/references/source-of-truth.md`.
+  contract of a module this code explicitly depends on. Name the sources and each override used in
+  the report.
+- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
+  for approval, then print the file list, with the diff for each file that would be merged or
+  changed, and the commands a real run would start. Stop there: no project file written, no
+  license-header script, no `review`, `docs` or other skill call.
 
 ## Workflow
 
@@ -92,7 +97,12 @@ Otherwise scaffold manually from templates:
 
 ### Phase 4 — Report
 
-Files created + activation:
+Save the run report (shape: `context/references/run-report.md`) to
+`{output_root}/breeze-themes/{Vendor}_{Theme}-breeze-theme-{date}.md`. Add to it:
+
+- Parent theme, and whether the Breeze generator or the templates made the files
+- Next steps: the activation below
+
 ```
 {ctx.magento_cli} setup:upgrade
 {ctx.magento_cli} setup:static-content:deploy -f
@@ -103,12 +113,31 @@ Then set the theme active in **Content → Design → Configuration** (per store
 ## Inputs
 
 ```
-/breeze-theme [--vendor=Acme] [--name=BreezeCustom] [--parent=breeze-evolution]
+/breeze-theme [--vendor=Acme] [--name=BreezeCustom] [--parent=breeze-evolution] [--dry-run] [--docs-root=<path>]
 ```
+
+`--dry-run` — plan and print only; see **Dry run** in Core Rules.
+
+`--docs-root=<path>` — output-root override; see "Output root" below.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 ## Outputs
 
-A registered Breeze child theme under `{ctx.magento_root}/app/design/frontend/{Vendor}/{Theme}/`.
+A registered Breeze child theme under `{ctx.magento_root}/app/design/frontend/{Vendor}/{Theme}/`, and
+the run report `{output_root}/breeze-themes/{Vendor}_{Theme}-breeze-theme-{date}.md`.
+
+`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
+under `{ctx.magento_root}`, `app/design`, or a theme dir. See the **Artifact location** rule in
+`context/SKILL.md`.
+
+### Output root (`--docs-root`)
+
+This skill accepts `--docs-root=<path>` (see
+`context/references/artifact-layout.md`). When set, write the run report (and any
+report artifacts) under `<path>/breeze-themes/`; otherwise default to
+`{ctx.docs_root}/breeze-themes/`. `feature` passes this so a feature
+run's reports collect under its folder.
 
 ## Reference Files
 
@@ -116,6 +145,7 @@ A registered Breeze child theme under `{ctx.magento_root}/app/design/frontend/{V
   guard, `web/css/breeze/` vs `web/css/source/` and activation.
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the
   no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
+- `context/references/run-report.md` — shape of the saved run report (Phase 4).
 
 ## Templates
 
@@ -132,6 +162,7 @@ A registered Breeze child theme under `{ctx.magento_root}/app/design/frontend/{V
   parent.
 - `theme.xml` and the layout file pass `xmllint --noout`; `registration.php` passes `php -l`.
 - `web/css/breeze/_default.less` exists and uses the `@critical` guard.
+- The run report is saved.
 - The skill refuses (with the install command) when `theme.breeze.installed` is `false`.
 
 ## Related Skills

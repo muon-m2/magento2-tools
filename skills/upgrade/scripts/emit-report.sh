@@ -12,8 +12,8 @@
 #                     Each finding's category ∈ deprecation | bc_break | magento_compat | php_compat.
 #   TARGET_MODULE     e.g. "Acme_Foo" (required).
 #   TARGET_PATH       e.g. "src/app/code/Acme/Foo" (required).
-#   OUTPUT_BASENAME   e.g. "Acme_Foo-2.4.5-to-2.4.7-2026-07-04" (required — the upgrade report
-#                     uses a version-range basename, not the resolve-basename.sh scheme).
+#   OUTPUT_BASENAME   e.g. "Acme_Foo-upgrade-2.4.5-to-2.4.7-2026-07-04" (required — the upgrade report
+#                     adds the version range to the resolve-basename.sh scheme).
 #   DOCS_ROOT         default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR        default: {DOCS_ROOT}/upgrades.
 #   SKILL_VERSION     default: the version in this skill's SKILL.md.

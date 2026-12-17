@@ -21,7 +21,8 @@
 #   OUTPUT_DIR       default: {DOCS_ROOT}/remediation
 #   INPUT_JSON       findings document, or a directory of them. Default: the newest
 #                    {DOCS_ROOT}/audits/*-audit-*.json.
-#   WAIVERS_FILE     default: {DOCS_ROOT}/findings/waivers.yml
+#   WAIVERS_FILE     default: {DOCS_ROOT}/findings/waivers.yml, or .claude/m2/waivers.yml when only
+#                    that one exists.
 #                    INPUT_JSON may be a findings JSON, a directory of them, or a .sarif
 #                    log (external CI output included). SARIF carries no confidence/
 #                    recommendation/verification, so its findings are always held in
@@ -75,7 +76,6 @@ DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/remediation}"
 RUN_DATE="${RUN_DATE:-$(date -u +%Y-%m-%d)}"
 SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
-WAIVERS_FILE="${WAIVERS_FILE:-${DOCS_ROOT}/findings/waivers.yml}"
 MIN_SEVERITY="${MIN_SEVERITY:-}"
 INCLUDE_OWNERS="${INCLUDE_OWNERS:-}"
 EXCLUDE_OWNERS="${EXCLUDE_OWNERS:-}"
@@ -112,6 +112,7 @@ source "$FINDINGS_LIB"
 source "$WAIVERS_LIB"
 
 # --- waiver state ---------------------------------------------------------------------
+WAIVERS_FILE="${WAIVERS_FILE:-$(waivers_default_file "$DOCS_ROOT")}"
 waivers_load "$WAIVERS_FILE"
 waivers_check_ignored "$WAIVERS_FILE"
 
@@ -139,7 +140,7 @@ for i in range(0, len(a) - 5, 6):
 print(json.dumps(out, indent=2))
 PY
 
-# --- ingest, gate, route, batch -------------------------------------------------------
+# --- ingest, filter, route, batch ------------------------------------------------------
 PLAN_FINDINGS="${TMP_DIR}/plan-findings.json"
 PLAN_SECTIONS="${TMP_DIR}/plan-sections.json"
 SKIPPED_FILE="${TMP_DIR}/skipped.json"
@@ -270,7 +271,7 @@ def sarif_to_findings_doc(doc, path):
 
     SARIF is a lossy carrier by design: it has no `confidence`, `recommendation` or
     `verification`. Every finding read from one is therefore forced to
-    `confidence: needs-triage`, which the gate below holds in `verify_first` — a SARIF
+    `confidence: needs-triage`, which the confidence filter below holds in `verify_first` — a SARIF
     finding can never drive an automated patch, only a reviewed one. That is the point:
     a CI scanner's output is evidence, not a diagnosis.
 

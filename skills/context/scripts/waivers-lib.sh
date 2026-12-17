@@ -20,6 +20,17 @@ declare -gA WAIVER_REASON=()
 declare -gA WAIVER_AUTHOR=()
 declare -gA WAIVER_EXPIRES=()
 
+# waivers_default_file <docs-root> — the file to use when the caller named none:
+# {docs-root}/findings/waivers.yml, or the project's .claude/m2/waivers.yml when only that exists.
+waivers_default_file() {
+    local path="$1/findings/waivers.yml" fallback=".claude/m2/waivers.yml"
+    if [ ! -f "$path" ] && [ -f "$fallback" ]; then
+        m2_info "waivers: no '$path', using '$fallback'"
+        path="$fallback"
+    fi
+    printf '%s\n' "$path"
+}
+
 # waivers_load <path> — no file is a normal state, not an error.
 waivers_load() {
     local path="$1"
@@ -100,7 +111,7 @@ waivers_check_ignored() {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     if git check-ignore -q "$path" 2>/dev/null; then
         m2_warn "waivers: '$path' is gitignored — these suppressions are local only and will reset."
-        m2_warn "waivers: commit the file, or relocate it with --waivers=<path> outside the ignored tree."
+        m2_warn "waivers: commit the file, or move it to .claude/m2/waivers.yml, which is read when '$path' does not exist."
         return 0
     fi
     if [ -f "$path" ] && ! git ls-files --error-unmatch "$path" >/dev/null 2>&1; then

@@ -37,7 +37,7 @@ audit / review / security / perf-audit  ──►  triage  ──►  remediate 
   finding instead of continuing to suppress it.
 - **Only `confidence: confirmed` is schedulable.** A `candidate` or `needs-triage` finding is
   evidence to re-check, not work to book, so it is held in `verify_first[]`.
-- **Nothing is silently discarded.** A finding filtered out by `--severity` or an owner filter
+- **Nothing is silently discarded.** A finding filtered out by `--min-severity` or an owner filter
   is recorded in `skipped[]` with the reason.
 - **Artifact location.** This skill accepts `--docs-root=<path>` (see
   `context/references/artifact-layout.md`). When set, run the builder with
@@ -87,7 +87,9 @@ producer that raised it.
 
 ### Phase 3 — Waivers
 
-Load `{output_root}/findings/waivers.yml` (or `--waivers=<path>`) and apply it:
+Load `{output_root}/findings/waivers.yml` and apply it. When that file does not exist, load
+`.claude/m2/waivers.yml` from the project root, if present. `--waivers=<path>` replaces both. The plan
+names the file that was used.
 
 | Waiver state | Result |
 |---|---|
@@ -96,9 +98,9 @@ Load `{output_root}/findings/waivers.yml` (or `--waivers=<path>`) and apply it:
 | matches no current finding | reported in `stale_waivers[]` so dead entries get pruned. |
 
 If the waivers file is gitignored or untracked, the run warns that the suppressions are local
-only and will reset — commit the file or relocate it with `--waivers=`.
+only and will reset — commit the file or move it to `.claude/m2/waivers.yml`.
 
-### Phase 4 — Confidence gate
+### Phase 4 — Confidence filter
 
 `confirmed` → routable. Anything else → `verify_first[]` with the reason.
 
@@ -123,10 +125,12 @@ plan into work — this skill stops here.
 ## Inputs
 
 ```
-/triage [--from=<path>] [--waivers=<path>] [--severity=<min>]
+/triage [--module=<Vendor>_<Module>] [--from=<path>] [--waivers=<path>] [--min-severity=<min>]
         [--include=<owner,…>] [--exclude=<owner,…>] [--docs-root=<path>]
-        [<Vendor>_<Module>]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
+Deprecated: `--severity=<min>`, use `--min-severity=<min>`.
 
 Flags map onto `scripts/build-plan.sh` env vars:
 
@@ -134,11 +138,11 @@ Flags map onto `scripts/build-plan.sh` env vars:
 |---|---|
 | `--from=` | `INPUT_JSON` |
 | `--waivers=` | `WAIVERS_FILE` |
-| `--severity=` | `MIN_SEVERITY` |
+| `--min-severity=` | `MIN_SEVERITY` |
 | `--include=` | `INCLUDE_OWNERS` |
 | `--exclude=` | `EXCLUDE_OWNERS` |
 | `--docs-root=` | `DOCS_ROOT` |
-| `<Vendor>_<Module>` | `TARGET_MODULE` + `TARGET_PATH` |
+| `--module=` | `TARGET_MODULE` + `TARGET_PATH` |
 
 ## Outputs
 
@@ -158,7 +162,7 @@ artifact. Shape and buckets: `references/plan-format.md`.
 
 ## Scripts
 
-- `scripts/build-plan.sh` — ingest → waive → gate → route → batch → emit.
+- `scripts/build-plan.sh` — ingest → waive → filter → route → batch → emit.
 - `scripts/inject-plan-sections.sh` — `POST_JSON_HOOK` that adds the plan's top-level
   buckets to the emitted document.
 

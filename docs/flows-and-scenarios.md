@@ -466,7 +466,7 @@ Everything durable lands under `.docs/` in your project:
 │   └── ...                             #   (sub-skill output nests under this root too)
 ├── spikes/{slug}/                      # feature --mode=spike
 ├── bug-fixes/{slug}/                   # fix: collect.md, reproduction.md, rca.md, report.md
-├── deployments/deploy-{env}-{timestamp}.md|.json  # deploy reports (+ .snapshot.tar.gz, -preflight.json)
+├── deployments/deploy-{env}-{timestamp}.md|.json  # deploy reports (+ -snapshot.tar.gz, -preflight.json)
 ├── reviews/{Vendor}_{Module}-review-{date}.*      # review .md/.json/.sarif
 ├── audits/{Vendor}_{Module}-audit-{date}.*        # audit: consolidated + merged SARIF
 ├── audits/security-{scope}-{date}.*               # security .md/.json/.sarif
@@ -580,7 +580,7 @@ tests under each module's `Test/` tree, translations under each module's `i18n/`
 2. Pre-flight validation passes (`deploy --dry-run --strict`).
 3. CHANGELOG and composer.json bumped; tag `Acme_OrderExport-1.4.0` created.
 4. You type `release` → branch + tag pushed → GitHub Release created from the generated
-   notes in `.docs/releases/OrderExport-1.4.0.md`.
+   notes in `.docs/releases/Acme_OrderExport-release-1.4.0-{date}.md`.
 
 ### Scenario 6 — New developer, existing project
 

@@ -20,6 +20,9 @@ Translation extraction + merge for a module.
   Mismatches surface as findings.
 - **CSV validity always.** Output CSVs are UTF-8 and parseable by Magento's translation
   loader.
+- **Dry run.** `--dry-run` merges and validates copies in a temp directory, prints the diff per locale
+  and leaves every CSV in the module as it was. It calls no translation provider; it lists the phrases
+  it would send.
 - **Magento CLI preferred.** Use `bin/magento i18n:collect-phrases` when available;
   regex fallback otherwise.
 
@@ -77,7 +80,7 @@ Via `${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh`:
 
 ### Phase 5 — Report
 
-`{output_root}/i18n/{Vendor}_{Module}-{date}.md`:
+`{output_root}/i18n/{Vendor}_{Module}-i18n-{date}.md`:
 
 - Phrases added per locale
 - Translations missing per locale
@@ -87,8 +90,12 @@ Via `${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh`:
 ## Inputs
 
 ```
-/i18n [--locales=en_US,de_DE,fr_FR] [--machine-translate] [--module=<Vendor>_<Module>] [--docs-root=<path>]
+/i18n [--module=<Vendor>_<Module>] [--locales=en_US,de_DE,fr_FR] [--dry-run] [--docs-root=<path>]
+      [--machine-translate [--provider=deepl|google|openai|ollama]] [--no-machine-translate]
 ```
+
+A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
+`context/references/cli-contract.md`. This skill takes no `--yes`.
 
 `--docs-root=<path>` — output-root override; see "Output root" below.
 
@@ -97,7 +104,7 @@ Via `${CLAUDE_SKILL_DIR}/scripts/validate-csv.sh`:
 ```
 {ctx.magento_root}/app/code/{Vendor}/{Module}/i18n/{locale}.csv (updated)
 
-{output_root}/i18n/{Vendor}_{Module}-{date}.md
+{output_root}/i18n/{Vendor}_{Module}-i18n-{date}.md
 ```
 
 `{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
@@ -132,6 +139,7 @@ reports collect under its folder.
 - Phrases removed from code are written to `<locale>.obsolete.csv`, not commented
   in-line, and not deleted.
 - Placeholder mismatches between source and any locale are surfaced as findings.
+- `--dry-run` changed no CSV and wrote no `.obsolete.csv` in the module.
 - CSV files are valid (parseable by Magento's translation loader).
 
 ## Related Skills

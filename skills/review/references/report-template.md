@@ -19,7 +19,8 @@ Skill versions:
 - Path:
 - Magento version hints:
 - Feature surface:
-- Review mode: Full / Quick
+- Review mode: Full / Quick / Diff against `<ref>`
+- Project overrides used: <`.claude/m2/rules.md`, or "none">
 - Confidence: High (all files read) / Medium (key files read, others sampled) / Low (grep-scan only)
 - Files fully read: <count or list>
 - Files sampled: <count — opened but not exhaustively reviewed>

@@ -123,8 +123,8 @@ Default: **auto** — `agents` when the plugin's context-budget hook reports thi
 above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
 `.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
 `context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a performance/operations
-dimension brief, and this skill owns synthesis. The scripted scanners
+passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
+**Performance/operations** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
 (`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
 ## Severity
@@ -136,13 +136,18 @@ profile-backed severity bands in `references/severity-perf.md`.
 ## Inputs
 
 ```
-/perf-audit [--runtime] [--scope=module|site] [--docs-root=<path>] [<Vendor>_<Module>...]
+/perf-audit [--module=<Vendor>_<Module>[,…]] [--runtime] [--scope=module|site]
+            [--format=markdown|json|sarif] [--agents|--inline] [--docs-root=<path>]
 ```
+
+Bare module names, separated by spaces, mean the same as `--module=`.
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
 Flags:
 - `--runtime` — opt in to runtime checks (Phase 3, 4)
 - `--scope=site` — audit all custom modules + runtime
-- `--format=markdown|json|sarif` — output format
+- `--format=markdown|json|sarif` — what to print; the saved files do not change
 - `--docs-root=<path>` — output-root override; see "Output root" below
 
 ## Outputs

@@ -19,7 +19,7 @@ and reports residual violations as ranked findings. Unlike `review`
 
 - **Probe tools via `{ctx.tools}`.** Skip any tool not present. NEVER install anything.
 - **Fixers run ONLY after the Phase-2 approval gate.** No file is touched until the user
-  explicitly types "proceed" (or an equivalent confirmation).
+  approves the fix plan. The gate follows `context/references/approval-gate.md`.
 - **Safe transforms only.** `phpcbf` and `php-cs-fixer` are the only auto-applied fixers.
   They are purely mechanical and cannot change observable behaviour.
 - **Rector is PROPOSED, not auto-applied.** Rector runs in `--dry-run` mode during Phase 2
@@ -51,7 +51,7 @@ Determine which files to analyse. Three modes:
 | Mode | Trigger |
 |------|---------|
 | Module | `--module=Acme_OrderExport` or a bare module name / path |
-| Diff | `--diff [<ref>]` (default `origin/main`) — analyse only changed files |
+| Diff | `--diff[=<ref>]` (default `origin/main`) — analyse only changed files |
 | Explicit files | One or more file paths passed directly |
 
 For module scope, resolve the absolute path via `{ctx.magento_root}/app/code/{Vendor}/{Module}`.
@@ -62,7 +62,7 @@ container's `/var/www/…` install root and `*/vendor/*` everything in a Compose
 the scanners check 0 files and the pass reads as clean. `scripts/exclude-lib.sh` builds the list
 for both `run-analysis.sh` and `apply-fixes.sh`.
 
-### Phase 2 — Analysis Pass + Fix Plan (GATE)
+### Phase 2 — Analysis Pass + Fix Plan (APPROVAL GATE)
 
 Run every available tool in **read-only / dry-run mode** using
 `${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh`. Aggregate violations into a findings
@@ -77,7 +77,7 @@ wrong parent — an admin lockout). Every rule came from a real bug report; see
 `references/surface-invariants.md`. None of them are auto-fixable — each needs a decision about
 which file to add or which type to change.
 
-Present the fix plan to the user showing:
+Present the fix plan in the form `approval-gate.md` gives, and also show:
 
 - Total violations found per tool
 - Which violations are **auto-fixable** (phpcbf, php-cs-fixer, safe rector rules)
@@ -90,8 +90,13 @@ Present the fix plan to the user showing:
   `executed` scanner stands behind a zero count; phpcs is `degraded` when its report lists 0 files
   for a target that has PHP files.
 
-**WAIT for the user to type "proceed" before changing any file.** This gate is
-mandatory. A write skill that touches files without explicit approval is a defect.
+**WAIT for the approval before changing any file.** This gate is mandatory, and `--yes` does not
+open it. A write skill that touches files without explicit approval is a defect.
+
+With `--dry-run` the run asks for no approval and skips Phases 3 and 4. Print the fix plan, the fixer
+commands from `DRY_RUN=1 ${CLAUDE_SKILL_DIR}/scripts/apply-fixes.sh`, and the changes they would make:
+the same arguments with `phpcs --report=diff` in place of `phpcbf`, and with `--dry-run` added to
+`php-cs-fixer fix`. Title the Phase 5 report `Dry run`.
 
 ### Phase 3 — Apply Safe Fixes
 
@@ -131,8 +136,12 @@ Write three artifacts:
 ## Inputs
 
 ```
-/lint [--module=<Vendor>_<Module>] [--diff [<ref>]] [--scope=module|site] [--docs-root=<path>] [<files>...]
+/lint [--module=<Vendor>_<Module>] [--diff[=<ref>]] [--scope=module|site] [--dry-run]
+      [--docs-root=<path>] [<files>...]
 ```
+
+Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
+Deprecated: `--diff <ref>`, use `--diff=<ref>`.
 
 ### Tool environment
 
@@ -204,7 +213,7 @@ pass this to collect a run's artifacts under one folder.
 
 ## Acceptance Criteria
 
-- No file changed before the user typed "proceed" (or an equivalent confirmation).
+- No file changed before the user approved the fix plan, and none at all with `--dry-run`.
 - Only `phpcbf` and `php-cs-fixer` changed files, all inside the approved scope and none under
   `vendor/`. Rector proposals are listed, not applied.
 - The analysis re-ran after the fixes, and the report gives the before and after counts.
