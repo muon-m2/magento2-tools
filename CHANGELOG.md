@@ -117,7 +117,13 @@ skill; and the same work for fewer tokens.
 - **frontend, a11y-audit:** a child of a Hyva theme is recognised whatever its name. `frontend` runs the Hyva
   build in `web/tailwind` and creates no LESS file there.
 - **audit:** a custom `--docs-root` reaches the scanner scripts.
-- **debug:** traces work in projects with a very long list of XML files, and say which file they could not read.
+- **debug:** `trace` and `di` also search `src/vendor` and linked packages, name the files they could not read, and
+  say so when there is no Magento root. They answered "nothing found". They use the wiring lookup now, so
+  `di-walk.sh` and `plugin-trace.sh` are gone.
+- **Fix routing:** five kinds of findings, such as `preference-collision` and `encryption`, had no owner.
+- **graphql:** the references show how to check that a record belongs to the customer who asks for it.
+- **lint:** the tool table named context keys that do not exist.
+- **data-migration, test-generate:** examples no longer use `final class`, which the Magento standard prohibits.
 
 
 ## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project

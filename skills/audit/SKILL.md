@@ -72,9 +72,12 @@ Dispatch the selected dimensions concurrently, in two ways:
 
   ```bash
   TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> SCOPE=<module|site> SCAN_ROOT={ctx.module_dir} \
-  RUNNER="{ctx.runner}" COMPOSER_LOCK={ctx.magento_root}/composer.lock THEME=<theme> DOCS_ROOT=<output_root> \
+  RUNNER="{ctx.runner}" COMPOSER_LOCK={ctx.magento_root}/composer.lock THEME=<family> DOCS_ROOT=<output_root> \
   bash ${CLAUDE_PLUGIN_ROOT}/skills/<skill>/scripts/build-findings.sh > /dev/null
   ```
+
+  `<family>`, for `a11y-audit` only: the name in `[ ]` that
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh --only=a11y` prints. Exit 1: leave `THEME` empty.
 
   Each saves JSON and SARIF and prints the path on stderr: `INFO: emit-json: wrote {path}`. Keep the paths for Phase 3.
 

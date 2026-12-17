@@ -25,7 +25,8 @@ files named below hold the detail: open one only in the case given with it.
 Take conventions, shapes and wiring from these sources, and stop at the first that answers:
 
 1. Project overrides: `.claude/m2/rules.md`, and `.claude/m2/templates/{skill}/{file}` in place of the plugin's
-   template of that name. Look for both once, before generating.
+   template of that name. Look for both once, before generating. Corrections to the theme facts are in
+   `.claude/m2/themes/`; `theme-preset.sh` applies them.
 2. The skill's templates.
 3. The skill's references and the shared ones.
 4. What you know of the Magento 2 framework.

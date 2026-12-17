@@ -128,6 +128,8 @@ The rest is shared. The skill or phase that needs one names it; do not read them
   preferences, arguments, observers. Also `--event=`, `--table=`, `--route=`, `--handle=`, `--topic=`, `--module=`.
 - `${CLAUDE_SKILL_DIR}/scripts/task-brief.sh <Vendor_Module> [<class>…]` — one page about a module for a subagent's brief
   (`references/execution-modes.md`, "Subagent dispatch").
+- `${CLAUDE_SKILL_DIR}/scripts/theme-preset.sh` — stack, build command and conventions of the storefront theme, with
+  the corrections from `.claude/m2/themes/`. Run it, do not read `themes/*.json`.
 - `${CLAUDE_SKILL_DIR}/scripts/build-wiring.sh` — builds the index those two use. They update it themselves: run it only
   for the full list of files that could not be read.
 - `${CLAUDE_SKILL_DIR}/scripts/probe-tools.sh` — reusable tool-probe helper.

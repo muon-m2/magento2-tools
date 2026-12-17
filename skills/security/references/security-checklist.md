@@ -80,7 +80,7 @@ a finding category from `context/references/finding-shape.md`.
 | Check | Pattern | Severity |
 |-------|---------|---------|
 | MD5/SHA1 for sensitive data | grep `md5(` or `sha1(` for passwords/PII | High |
-| Hardcoded encryption key | grep for static keys in source | Critical |
+| Hardcoded encryption key (report as category `secret`: the key must also be rotated) | grep for static keys in source | Critical |
 | Custom encryption (not via Magento Crypt) | Class implementing own AES/RSA | Medium |
 
 ## Logging (category: `logging`)

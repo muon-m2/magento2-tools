@@ -146,8 +146,8 @@ completed task breaks resume. Once a task's acceptance criteria are met, **befor
 5. **Immediately begin the next unchecked task**, in the same turn, with no progress summary and no check-in; after the
    last, Phase 6.
 
-**"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task as
-each one finishes, not once for the wave.
+**"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task, not
+once per wave.
 
 #### Fallback discipline (applies to every delegating task below)
 

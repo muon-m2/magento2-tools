@@ -9,7 +9,7 @@ namespace {Vendor}\{Module}\Service\Importer;
 
 use Magento\Framework\Filesystem\Driver\File;
 
-final class CustomerImporter
+class CustomerImporter
 {
     private const CHUNK_SIZE = 500;
 
@@ -114,7 +114,7 @@ For interactive runs:
 ```php
 namespace {Vendor}\{Module}\Console\Command;
 
-final class ImportCommand extends Command
+class ImportCommand extends Command
 {
     protected function configure(): void
     {
