@@ -28,6 +28,21 @@ Related Skills.
 Two exceptions: `context` does not resolve the context, it is the resolver. `feature` starts
 with its resume check, because a resumed run already has a context.
 
+## Flags, gates and reports
+
+Enforced by `tests/test-skill-consistency.sh`. The rules themselves are in
+`skills/context/references/`; a skill cites them and writes down only what is special about it.
+
+| Topic | Rule | What a SKILL.md does |
+|-------|------|----------------------|
+| Flags | `cli-contract.md` | Cites it in Inputs and uses its spellings. Old spellings appear only on a line that says "deprecated" |
+| Dry run | `cli-contract.md` | Lists `--dry-run` if the skill changes project files or runs commands against the project |
+| Approval | `approval-gate.md` | Cites it, ends the phase heading with `(APPROVAL GATE)`, lists no reply words of its own |
+| Report name | `artifact-layout.md` | Has a registry row and uses that name in Outputs |
+| Run report | `run-report.md` | Cites it, if the skill is a generator |
+| Severity | `severity.md` | Uses the five shared levels. Another grading, such as the Marketplace tier, is a tag |
+| Subagents | `execution-modes.md` | Names the dimension and the `model` of each dispatch |
+
 ## Shell scripts
 
 Enforced by `tests/test-script-standard.sh` for `skills/*/scripts/*.sh` and `scripts/*.sh`.

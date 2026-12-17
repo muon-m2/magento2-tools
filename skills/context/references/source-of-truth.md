@@ -16,6 +16,10 @@ To generate any file, consult these sources in order and stop at the first that 
 4. **Official Magento/Adobe developer documentation** — live-fetched *only when* a framework
    contract or best-practice is still genuinely uncertain after 1–3 (see "Live-doc fetch" below).
 
+Project overrides come before all of these, when the files exist: `.claude/m2/rules.md` for house
+rules and `.claude/m2/templates/{skill}/{file}` in place of the plugin template of that name. Check
+for both once, before generating. Their limits are in `cli-contract.md`.
+
 Unrelated local modules appear **nowhere** in this list.
 
 ## Prohibition
