@@ -57,9 +57,9 @@ Resolve the input document:
 
 | `--from` value | Behaviour |
 |---|---|
-| *omitted* | Newest `{output_root}/audits/*-audit-*.json`. |
+| *omitted* | The newest audit of the module in `{output_root}/audits/`. `build-plan.sh` finds it. |
 | a findings `.json` | That document. |
-| a directory | Every `*.json` in it, merged (per-dimension reports from one run). A `*.sarif` is read only when it has no `.json` sibling — the JSON is strictly richer. |
+| a directory | The newest `*.json` of each skill in it, merged (per-dimension reports from one run). Superseded runs, closures and plans are left out. A `*.sarif` is read only when it has no `.json` sibling — the JSON is strictly richer. |
 | a `.sarif` log | Its results, including SARIF produced by CI or a third-party scanner. |
 
 Validate `schemaVersion`: a **major** mismatch is a hard error (exit 4) — the field semantics
@@ -147,7 +147,7 @@ Flags map onto `scripts/build-plan.sh` env vars:
 ## Outputs
 
 `{output_root}/remediation/{Vendor}_{Module}-plan-{YYYY-MM-DD}.{json,sarif}` with
-`outputKind=remediation`, plus a Markdown plan sharing the basename — the approval
+`outputKind=remediation`, plus a Markdown plan under the base name that `build-plan.sh` prints — the approval
 artifact. Shape and buckets: `references/plan-format.md`.
 
 ## Reference Files

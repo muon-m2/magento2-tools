@@ -130,7 +130,7 @@ requires updating this schema and the JSON emitter.
 | skillVersion  | Yes      | `SKILL_VERSION` env var.                                                              |
 | skillVersions | Yes      | Array of `name@version` strings — every contributor.                                  |
 | outputKind    | Yes      | `review` \| `security` \| `performance` \| `upgrade` \| `quality` \| `marketplace` \| `accessibility` \| `compatibility` \| `audit` \| `remediation` \| `closure`. Drives output filename + label. |
-| target        | Yes      | `{module, path, scope}`. `scope` ∈ `module                                            |site|vendor|diff`. |
+| target        | Yes      | `{module, path, scope}`, and `diffRef` in a diff run: the git ref it was compared with. `scope` ∈ `module                                            |site|vendor|diff`. |
 | runAt         | Yes      | ISO-8601 UTC timestamp.                                                               |
 | mode          | Yes      | `full` \| `quick` \| `diff`.                                                          |
 | context       | Yes      | Subset of `context` JSON pinned at run time.                                 |
@@ -279,7 +279,8 @@ Output paths follow the unified scheme in
 - **Module scope:** `{output_root}/{category}/{Vendor}_{Module}-{kind}-{YYYY-MM-DD}`
 - **Site / vendor scope:** `{output_root}/{category}/{kind}-{scope}-{YYYY-MM-DD}`
 
-`{output_root}` is `.docs` by default, or the `--docs-root` value on orchestrated runs.
+`{output_root}` is `.docs` by default, or the `--docs-root` value on orchestrated runs. A second run on
+the same day adds `-2`, see "Several runs on one day" there.
 The finding-producing skills and their `{category}`/`{kind}` are:
 
 | Skill | category | kind |

@@ -76,8 +76,8 @@ Then resolve the working branch:
 | already `remediation/*` | Reuse it — this is a resumed run. |
 | any other feature branch | Ask once whether to branch or to continue on it. |
 
-`{slug}` is the plan's target module lower-kebab plus its date —
-`remediation/acme-orderexport-2026-09-16`.
+`{slug}` is the plan's target module lower-kebab plus the date and run number in the plan's file
+name — `remediation/acme-orderexport-2026-09-16`, or `…-2026-09-16-2` for the second plan of that day.
 
 **A dirty working tree stops the run here.** Report the dirty paths and stop; do not stash,
 do not commit the user's work-in-progress.
@@ -92,7 +92,14 @@ inspect the plan's routing before deciding to start.
 `*-audit-*.json` or any other findings document instead, invoke `triage` inline first and
 use the plan it emits — this skill never routes findings itself.
 
-With `--from` omitted, use the newest `{output_root}/remediation/*-plan-*.json`.
+With `--from` omitted, use the newest plan, the first line of:
+
+```
+bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/latest-reports.sh" --kind=remediation \
+    --module=<Vendor>_<Module> {output_root}/remediation
+```
+
+Leave `--module` out when none was given. Never pick by file name: a second plan of the day ends in `-2`.
 
 Validate before executing:
 
@@ -171,8 +178,9 @@ Unless `--no-closure` is set, invoke:
 audit --compare=<baseline.json> --docs-root=<same root>
 ```
 
-`<baseline.json>` is the document the plan was built from — the plan's `inputs[].path`, or the
-consolidated `audits/*-audit-*.json` when it was built from several.
+`<baseline.json>` is the document the plan was built from: the plan's `inputs[].path`, or, when there
+are several, the one with `outputKind=audit`. Take the path from the plan. The newest audit on disk can
+be a later run.
 
 `audit` re-runs the dimensions that produced the baseline and diffs by fingerprint into
 `closed` / `still_open` / `waived` / `regressed` / `skipped`. **The closure document is
@@ -185,7 +193,8 @@ say.
 
 ### Phase 6 — Report
 
-Write the run report to `{output_root}/remediation/{Vendor}_{Module}-report-{date}.md` from
+Write the run report to `{output_root}/remediation/{Vendor}_{Module}-report-{date}.md` (a second one
+that day: `…-2`) from
 `templates/report.md`: per-batch outcomes, deferred findings with reasons, the **human action
 items** (credential rotations first), the link to the closure document, and residual risk.
 
@@ -205,7 +214,7 @@ Deprecated and still accepted: `--yes-auto` (use `--yes`). Start the reply with 
 
 | Flag | Effect |
 |---|---|
-| `--from=` | The plan to execute. An audit/findings document is triaged inline first. Default: newest `{output_root}/remediation/*-plan-*.json`. |
+| `--from=` | The plan to execute. An audit/findings document is triaged inline first. Default: the newest plan in `{output_root}/remediation/`. |
 | `--batch=` | Run only these owners' batches, in the plan's order. |
 | `--dry-run` | Execute nothing. Print batches, owners, gates and intended invocations. |
 | `--yes` | Pre-approve `gate: auto` batches only. `batch` gates still ask. |

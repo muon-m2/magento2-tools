@@ -93,7 +93,8 @@ Two automation artifacts and one LLM deliverable:
    (always) and `runtime-checks.sh` (when `INCLUDE_RUNTIME=1`), invokes the shared
    emitter with `OUTPUT_KIND=performance`, and writes both `.json` and `.sarif`.
 2. **Markdown summary** (LLM deliverable, NOT automated). Written by the skill in the
-   conversation, ranked by impact, with concrete recommendations. Sample:
+   conversation and saved under the base name the script prints, ranked by impact, with concrete
+   recommendations. Sample:
 
    ```markdown
    ### High — Catalog\Block\Category::getProducts() N+1 on store frontend

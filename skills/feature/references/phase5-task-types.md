@@ -97,8 +97,10 @@ db_schema) is exempt. Follow `references/tdd-mode.md` and the loop in
 
    ```
    Skill: review
-   Args: --docs-root=.docs/{FeatureName} --diff {Vendor}_{Module}
+   Args: --docs-root=.docs/{FeatureName} --diff --module={Vendor}_{Module}
    ```
+
+   Each review keeps its own report. Read the one whose path this run printed.
 
 2. Fix all Critical and High findings in the same task — do not defer.
 3. Log Medium findings to the final report.

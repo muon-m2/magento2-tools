@@ -97,7 +97,8 @@ Never invent runtime findings.
 
 Produce three deliverables:
 
-1. **Markdown audit report** (LLM deliverable, NOT automated):
+1. **Markdown audit report** (LLM deliverable, NOT automated). Write it after item 2, under the base
+   name the script prints:
    `{output_root}/accessibility/{Vendor}_{Module}-a11y-{date}.md` (module scope;
    theme/site scope: `a11y-{scope}-{date}.md`).
    Sections: target identity + scope summary, findings by WCAG criterion (Critical/High/Medium/Low/Info),

@@ -19,7 +19,8 @@
 #   SKILL_VERSION     default: the version in this skill's SKILL.md.
 #
 # Output:
-#   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json and .sarif; echoes the JSON to stdout.
+#   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json and .sarif; echoes the JSON to stdout. When a report
+#   with that name exists, the new one gets "-2", "-3" …; the path written is printed on stderr.
 #
 # Exits: 0 ok; 1 the emitter failed; 2 usage or environment error.
 

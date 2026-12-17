@@ -49,6 +49,13 @@ every skill.
 - **Exit code 5** (new) from the report emitters: the report was written, but its post-processing hook
   failed.
 - **lint:** `apply-fixes.sh` prints only JSON on stdout. Progress goes to stderr.
+- **audit starts its reviewer agents without asking.** The skill called them both the default and
+  opt-in, so a run without a flag often sent none. An audit without a flag now really starts up to five
+  reviewer agents, two of them on opus, and costs more. `--inline` or `execution_mode` turns them off.
+- **triage** without `--from` takes the newest audit of the named module, not of any module. Given a
+  directory, `triage` and `audit` read only the newest report of each kind.
+- **marketplace** checks one module. The site scope it documented never existed; `SCOPE=site` exits 2.
+- **feature:** per-task commits start with `[feature]`, not `[feature-implement]`.
 
 ### Fixed
 - **Wrong container:** without a configured container, any running one with a name such as `*-php` was
@@ -67,7 +74,18 @@ every skill.
 - **admin-listing:** `sortOrder` is written where the XML schema allows it.
 - **webapi, module-create:** `getList()` no longer fails with a TypeError. The search results class is
   now generated.
-- **perf-audit:** the runtime checks keep the caller's context file.
+- **admin-form:** the WYSIWYG field had a `<wysiwyg>` that the XML schema rejects. In forms generated
+  earlier, remove the one directly in the field's `<settings>`.
+- **Lost reports:** the second report of a day replaced the first, so the baseline for
+  `audit --compare` could be gone. It is now saved as `-2`, then `-3`, in all formats of the run. Scripts
+  print the path they wrote: use that, do not build the name from the date.
+- **deploy:** `--include-vendor` snapshots left out production files such as `TestConnection.php` and
+  anything below a `var/log` or `var/cache` inside a package. The archive now holds all of `vendor/`.
+- **marketplace:** a module path that does not exist exits 2. It used to produce a report of invented
+  findings. With `PRIVATE_PACKAGE=1`, missing MFTF tests are tagged `info`, like their severity.
+- **review:** the JSON of a diff review names the ref it compared with, in `target.diffRef`.
+- **lint:** the CI guide no longer names a `--strict` flag, which did not exist.
+- **Context file:** `perf-audit`, `deploy`, `debug` and `i18n` scripts keep the caller's `CONTEXT_FILE`.
 
 ## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project
 

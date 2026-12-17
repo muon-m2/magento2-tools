@@ -17,6 +17,10 @@
 #   m2_plugin_version                            version from .claude-plugin/plugin.json
 #   m2_end_line <file>                           add a final newline to a file that lacks one, before
 #                                                appending a line to another program's output
+#   m2_claim_basename <dir> <name> <ext>         first free report name: <name>, else <name>-2, -3 …
+#                                                Creates <dir>/<that name>.<ext>, empty, so that a run
+#                                                at the same moment gets another name. Returns 1 when
+#                                                <dir> is not writable
 #   m2_context_get <key>                         one top-level value from the context JSON
 #                                                ($CONTEXT_FILE, default .claude/.cache/context.json)
 #
@@ -75,6 +79,30 @@ m2_plugin_version() {
 
 m2_end_line() {
     if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then echo >> "$1"; fi
+}
+
+# The rule: skills/context/references/artifact-layout.md, "Several runs on one day".
+m2_claim_basename() {
+    local dir="$1" base="$2" ext="$3" name="$2" n=1 other taken
+    while :; do
+        taken=0
+        for other in json sarif md html "$ext"; do
+            if [ -e "${dir}/${name}.${other}" ]; then taken=1; fi
+        done
+        if [ "$taken" = 0 ]; then
+            # noclobber creates the file only if no other process did so since the check.
+            if (set -o noclobber; : > "${dir}/${name}.${ext}") 2>/dev/null; then
+                printf '%s\n' "$name"
+                return 0
+            fi
+            if [ ! -e "${dir}/${name}.${ext}" ]; then
+                m2_fail "cannot create ${dir}/${name}.${ext}"
+                return 1
+            fi
+        fi
+        n=$((n + 1))
+        name="${base}-${n}"
+    done
 }
 
 # Prints nothing for a null or absent key. Returns 1 when the context cannot be read, so

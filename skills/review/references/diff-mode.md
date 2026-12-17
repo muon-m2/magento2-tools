@@ -39,7 +39,10 @@ Other examples:
 | Checklist tiers  | Only checklist items touching changed files apply                                        |
 | Findings         | Restricted to changed files; cross-file findings are noted with "diff"                   |
 | Report mode      | Report scope reads "Diff against `<ref>` — N files"                                      |
-| JSON `mode`      | Set to `"diff"` and include `"diffRef": "<ref>"` in the `target` block                   |
+| JSON `mode`      | Run the emitter with `MODE=diff DIFF_REF=<ref>`; it writes `target.diffRef`              |
+
+`<ref>` in the report and in `DIFF_REF` is the ref that was compared: `HEAD~` when `diff-scope.sh`
+warned that it fell back to it.
 
 ## Detection Rules
 

@@ -101,7 +101,8 @@ findings.
 
 ### Phase 7 — Report
 
-Save to `{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md`, where
+Run the emitter below first, and save the Markdown under the base name it prints:
+`{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.md`, where
 `{output_root}` is the `--docs-root` value when the caller passed one, else
 `{ctx.docs_root}` (see "Output Root" below):
 - Scope (versions, modules, scanners run)
@@ -113,7 +114,7 @@ Save to `{output_root}/upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.
 Use `templates/report.md`; fill `{skill_versions}` with the output of
 `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh upgrade review test-generate context`.
 
-Also emit the JSON + SARIF siblings. Assemble the findings array per the shared schema
+The JSON + SARIF siblings: assemble the findings array per the shared schema
 (`context/references/findings-schema.md`; category = `deprecation` / `bc_break` /
 `magento_compat` / `php_compat`, severity per `context/references/severity.md`),
 write it to a temp file, then run `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` with

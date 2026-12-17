@@ -11,7 +11,9 @@
 # SARIF for CI / GitHub Code Scanning.
 #
 # Inputs (env vars):
-#   INPUT_DIR       Directory scanned (non-recursively) for *.json dimension documents.
+#   INPUT_DIR       Directory scanned (non-recursively) for *.json dimension documents. Of several
+#                   reports of one dimension only the newest is read; audit, closure and plan
+#                   documents are left out (latest-reports.sh).
 #                   Either INPUT_DIR or INPUT_JSONS is required.
 #   INPUT_JSONS     Newline- or space-separated explicit list of dimension JSON paths.
 #   TARGET_MODULE   e.g. "Acme_Foo" (required).
@@ -23,6 +25,7 @@
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-audit-{date}.json (+ .sarif; site scope: audit-site-...).
+#   Never replaces an earlier report: the next one of the day gets "-2". The path is printed on stderr.
 #   Echoes the consolidated JSON to stdout.
 #
 # Exits: 0 ok; 2 usage or environment error; 3 no dimension document found; 4 the merge step failed
@@ -63,7 +66,8 @@ if [ -n "$INPUT_JSONS" ]; then
     INPUTS=($INPUT_JSONS)
 elif [ -n "$INPUT_DIR" ] && [ -d "$INPUT_DIR" ]; then
     while IFS= read -r f; do INPUTS+=("$f"); done \
-        < <(find "$INPUT_DIR" -maxdepth 1 -type f -name '*.json' | sort)
+        < <(bash "${SCRIPT_DIR}/../../context/scripts/latest-reports.sh" \
+                --not-kind=audit,closure,remediation "$INPUT_DIR" | sort)
 fi
 
 if [ "${#INPUTS[@]}" -eq 0 ]; then

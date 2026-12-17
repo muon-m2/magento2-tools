@@ -79,7 +79,7 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 Module scope (basename uses the underscore module name, e.g. `Acme_Foo`):
 `{output_root}/breeze-compat/{Vendor}_{Module}-breeze-compat-{YYYY-MM-DD}.{json,sarif}`
 Site scope: `{output_root}/breeze-compat/breeze-compat-{scope}-{YYYY-MM-DD}.{json,sarif}`
-— plus a Markdown summary sharing the same basename. Findings follow
+— plus a Markdown summary under the base name the script prints. Findings follow
 `context/references/findings-schema.md`. `{output_root}` defaults to `.docs`
 (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT` recipe in
 `context/references/artifact-layout.md`.

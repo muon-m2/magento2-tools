@@ -45,3 +45,4 @@ The consolidated document is `outputKind=audit`, `skill=audit`, written to
 `{output_root}/audits/{Vendor}_{Module}-audit-{date}.{json,sarif}` via the shared
 `context/scripts/emit-findings.sh` — the same emitter every findings skill uses, so the
 consolidated SARIF is valid for CI / GitHub Code Scanning like any single-dimension report.
+A second audit of the day is saved as `…-2`; the script prints the path.
