@@ -326,14 +326,14 @@ def settings(ctx, context_file, scripts, skills):
 
 
 def container_used(ctx, name, setting, ident):
+    why = ctx['resolution_source'].get('runner') or 'nothing was found'
     if ctx['runner_kind'] == 'docker-exec' and (ctx['runner'] or '').split()[-1:] == [name]:
         return
-    why = ctx['resolution_source'].get('runner') or 'nothing was found'
-    if ctx['runner_kind'] in ('custom', 'docker-compose'):
-        note(f'{setting} "{clean(name, 60)}" is not used, the runner comes from: {why}')
-    else:
-        problem(ident, f'{setting} "{clean(name, 60)}" is not running, so the runner is now: {why}',
-                'start this container or correct its name')
+    # The named container is the Compose service itself.
+    if ctx['runner_kind'] == 'docker-compose' and why.endswith(f': {name})'):
+        return
+    problem(ident, f'{setting} "{clean(name, 60)}" is not running, so the runner is now: {why}',
+            'start this container or correct its name')
 
 
 def templates(base, skills):

@@ -19,7 +19,9 @@ cat > "$WORK/path/docker" <<'STUB'
 [ -n "${BOX:-}" ] || exit 1
 case "$1" in
     ps) echo "$BOX" ;;
-    inspect) printf '{"Name":"/%s","Mounts":[{"Source":"%s"}]}\n' "$BOX" "$SHOP" ;;
+    compose) [ -n "${SERVICE:-}" ] || exit 1
+        case "$*" in *--services*) echo php ;; *'ps -q php'*) echo "id-$SERVICE" ;; *) shift 4; exec "$0" exec -i x "$@" ;; esac ;;
+    inspect) case "$*" in *'{{.Id}}'*) echo "id-${!#}"; exit ;; esac; printf '{"Name":"/%s","Mounts":[{"Source":"%s"}]}\n' "$BOX" "$SHOP" ;;
     exec) shift 3; case "$1" in
         php) [ -n "${DEAD:-}" ] && exit 1; echo 8.3.1 ;;
         sh) case "$3" in 'for t in'*) printf 'php\nsemgrep\n' ;; *) exit 1 ;; esac
@@ -81,6 +83,10 @@ rm "$SHOP/.claude/.cache/context.json"
 # --- settings and overrides
 echo '{"php_container":"gone-php","exection_mode":"agents","magento_root":"."}' > "$SHOP/.claude/m2.json"
 run; has 'does not know the key "exection_mode"' "misspelled key"; has 'php_container "gone-php" is not running' "container"
+echo '{"php_container":"shop-php"}' > "$SHOP/.claude/m2.json"
+BOX=shop-php SERVICE=shop-php run; has "(docker-compose), because: docker compose ps probe (service: php, .claude/m2.json: shop-php)" "the named service"
+hasnt 'php_container "shop-php"' "the named service is in use"
+BOX=other SERVICE=other run; has 'PROBLEM .claude/m2.json: php_container "shop-php" is not running, so the runner is now: docker compose' "a stopped container beside Compose"
 echo '{broken' > "$SHOP/.claude/m2.json"; run; has "PROBLEM .claude/m2.json is ignored, because it is not valid" "broken m2.json"
 rm "$SHOP/.claude/m2.json"
 M2="$SHOP/.claude/m2"; mkdir -p "$M2/templates/admin-form" "$M2/templates/nothing" "$M2/themes"

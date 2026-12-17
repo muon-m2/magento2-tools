@@ -5,9 +5,12 @@ where the run stands. Location: `{output_root}/runs/{run id}.json`. Always write
 `context/scripts/run-manifest.sh` (`--help` lists the commands), never by hand.
 
 Written by `feature`, `fix`, `remediate`, `upgrade`, `audit`, `deploy`, `release`, `triage`, `module-create` and
-`review`. The other skills write none. A dry run and `review --explain` write none either.
+`review`. The other skills write none.
 
 ## Use in a skill
+
+**A dry run writes no run record**, also when the flag was given under its old name.
+Neither does `review --explain`. Skip this section then: no `start`, no `open`, no file in `runs/`.
 
 From the project root. Keep the printed run id in the conversation and write it, and `DOCS_ROOT`, in every command.
 
@@ -34,7 +37,7 @@ DOCS_ROOT={output_root} bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/run-m
 - **Approvals.** Record only what the user answered, after the last edit of the file that was shown. `auto` is a
   gate passed by `--yes`. When the caller holds the approval, the entry belongs in the caller's run only.
 - **Waiting is not the end.** Leave the run open while you wait for an answer. `finish` comes last, and `completed`
-  only when every phase ran or was skipped by design.
+  only when every phase ran or was skipped by design. It also closes the phases that are still `started`.
 - **Reports.** Put `M2_RUN_ID=<run id>` before the command that saves the JSON and before `skill-version.sh`, so that
   the report names the run. Leave the value empty when there is no run, and leave it out for a file that ships with the module, such as `UPGRADE.md`.
 - **Calling another skill.** Pass `--parent=<run id>` to one that lists it in its Inputs. It starts its own
@@ -83,7 +86,7 @@ continue, start fresh or stop. Do not look in a dry run, or when another skill c
 | `outcomeReason` | Required for `partial`, `failed` and `aborted` |
 | `state` | `{phase, finished, next}` (1.1): the phase last worked on, `{id, at}` per finished task or batch, the next step in one line |
 | `code` | `{branch, commit, uncommitted, reason}` (1.1): git state at the last `phase`, `state` or `approval`. `uncommitted` maps each such file to its sha256, `absent` for one that is gone, `null` for one that cannot be hashed (a directory, a nested repository, a link out of the project). `reason` says why a part is missing |
-| `phases` | `{id, name, status, startedAt, endedAt, reason}`. Status is `started`, `completed`, `skipped` or `failed`; the last two need a reason |
+| `phases` | `{id, name, status, startedAt, endedAt, reason}`. Status is `started`, `completed`, `skipped` or `failed`; the last two need a reason. `finish completed` turns a phase that is still `started` into `completed`, with `closed by finish` as its reason: its end was not recorded. After any other outcome, `started` marks where the run stopped |
 | `approvals` | `{gate, decision, at, files}`. Decision is `approved`, `rejected` or `auto` (a flag pre-approved it). `files` is `{path, sha256}` of what was shown (1.1) |
 | `subagents` | `{type, model, purpose, at}`, one per dispatch |
 | `artifacts` | `{path, kind, sha256}`, each path once. `sha256` is `absent` or `null` as in `code` |

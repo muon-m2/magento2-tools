@@ -1,6 +1,6 @@
 ---
 name: upgrade
-version: 1.3.0
+version: 1.3.1
 description: >-
   Make a Magento 2 module work with a newer Magento, PHP or framework version: scan for
   deprecations and BC breaks, patch, test, report. Use to bump Magento or PHP support, update
@@ -19,7 +19,7 @@ Bring an existing module up to a newer Magento or PHP target. The change list is
 - **Auto-fix only known-safe Rector rules** (`references/rector-rule-sets.md`). Manual approval
   required for non-trivial rewrites.
 - **Dry run.** `--dry-run` ends the run at Phase 3, after the plan is shown, without asking. It edits
-  no module file, runs Rector only with its own `--dry-run`, prints that diff and saves the report.
+  no module file, runs Rector only with its own `--dry-run`, prints that diff and saves the report. It writes no run record.
 - **BC-breaks are documented, not silently fixed.** A BC-break may break callers; surface
   it in `UPGRADE.md` so the consumer knows.
 - **Per-task commits.** Each Rector rule run, each manual edit, each BC-break note is its

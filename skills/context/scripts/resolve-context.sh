@@ -121,9 +121,10 @@ M2_FILE=""
 
 # The cache key folds in everything that can change resolution: the lock/json/CLAUDE.md
 # hashes, the optional .claude/m2.json override file, and the M2_* env overrides — so
-# changing any override busts the cache instead of returning a stale result. `doc` is the shape of the
-# document: raise it with a new field, so that a cache written by an older plugin version is not used.
-CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:3"
+# changing any override busts the cache instead of returning a stale result. `doc` stands for the
+# plugin's own rules: raise it with a new field, or when the same input gives another value, so that a cache
+# written by an older plugin version is not used.
+CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:4"
 
 # --- Cache check ---
 # The cache key busts on content change (lock/json/CLAUDE.md/m2.json hashes + env overrides),
@@ -278,10 +279,27 @@ RUNNER_KIND="null"
 RUNNER_SRC="none"
 DOCKER_USER="magento"
 
+# A container that the user named: M2_PHP_CONTAINER, else "php_container" in .claude/m2.json. While it runs
+# it wins over the CLAUDE.md hint and over detection (cli-contract.md). One that does not run is dropped.
+named=""
+named_src=""
+if command -v docker >/dev/null 2>&1; then
+    if [[ -n "${M2_PHP_CONTAINER:-}" ]]; then
+        named="$M2_PHP_CONTAINER"
+        named_src="M2_PHP_CONTAINER env"
+    elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
+        named=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('php_container') or '')" 2>/dev/null || echo "")
+        named_src=".claude/m2.json"
+    fi
+    if [[ -n "$named" ]] && ! grep -qxF -- "$named" <<< "$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
+        named=""
+    fi
+fi
+
 # CLAUDE.md hint
 if [[ -f "CLAUDE.md" ]]; then
     hint=$(grep -E '^[[:space:]]*(Docker prefix|Runner)[[:space:]]*:' CLAUDE.md | head -1 | sed -E 's/^[^:]*:[[:space:]]*//; s/`//g' | xargs || echo "")
-    if [[ -n "$hint" ]]; then
+    if [[ -n "$hint" && -z "$named" ]]; then
         RUNNER="$hint"
         RUNNER_KIND="custom"
         RUNNER_SRC="CLAUDE.md hint"
@@ -299,10 +317,21 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
     running_svcs="$(docker compose ps --services --filter status=running 2>/dev/null || true)"
     compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^php(-?fpm)?$' | head -1 || true)"
     [[ -z "$compose_svc" ]] && compose_svc="$(printf '%s\n' "$running_svcs" | grep -iE '^(fpm|web)$' | head -1 || true)"
+    compose_src="service: ${compose_svc}"
+    # A named container that is this very service keeps the Compose command, because that sets the user.
+    # Any other one is used below.
+    if [[ -n "$compose_svc" && -n "$named" ]]; then
+        named_id="$(docker inspect --format '{{.Id}}' "$named" 2>/dev/null || true)"
+        if [[ -n "$named_id" ]] && grep -qxF -- "$named_id" <<< "$(docker compose ps -q "$compose_svc" 2>/dev/null)"; then
+            compose_src="${compose_src}, ${named_src}: ${named}"
+        else
+            compose_svc=""
+        fi
+    fi
     if [[ -n "$compose_svc" ]]; then
         RUNNER="docker compose exec -T -u ${DOCKER_USER} ${compose_svc}"
         RUNNER_KIND="docker-compose"
-        RUNNER_SRC="docker compose ps probe (service: ${compose_svc})"
+        RUNNER_SRC="docker compose ps probe (${compose_src})"
     fi
 fi
 
@@ -342,24 +371,10 @@ for line in sys.stdin:
 }
 
 # Bare docker exec for a known container.
-# Resolution order (most specific wins): M2_PHP_CONTAINER env var >
-# .claude/m2.json "php_container" > generic name patterns. A configured container
-# that is not actually running falls through to the patterns.
+# The named container from above, else generic name patterns.
 if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
-    container=""
-    container_src=""
-    if [[ -n "${M2_PHP_CONTAINER:-}" ]]; then
-        container="$M2_PHP_CONTAINER"
-        container_src="M2_PHP_CONTAINER env"
-    elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-        container=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('php_container',''))" 2>/dev/null || echo "")
-        [[ -n "$container" ]] && container_src=".claude/m2.json"
-    fi
-    # Drop a configured-but-not-running container so the patterns can try.
-    if [[ -n "$container" ]] && ! grep -qx "$container" <<< "$(docker ps --format '{{.Names}}' 2>/dev/null)"; then
-        container=""
-        container_src=""
-    fi
+    container="$named"
+    container_src="$named_src"
     # Generic fallback patterns — match magento*/m2* php containers, any "<name>-php"
     # (optionally suffixed "-1"), or a bare "php" container, without naming any project.
     # Only a container of this project qualifies.

@@ -99,7 +99,7 @@ has "target list" "$(rm_ open upgrade --target=Acme_B)" "$id"
 # --- what cannot be hashed is never "unchanged"
 git add . && git commit -qm three
 mkdir -p nested dir && git -C nested init -q . && echo a > dir/f
-git -C nested -c user.email=t@example.test -c user.name=T commit -q --allow-empty -m n
+git -C nested -c user.email=t@example.test -c user.name=T -c commit.gpgsign=false commit -q --allow-empty -m n || fail "no commit in the nested repository"
 ln -s dir dirlink; mkdir "$WORK/outside"; echo secret > "$WORK/outside/file"; ln -s "$WORK/outside/file" outlink
 mkfifo pipe; git rm -q Total.php
 id2="$(rm_ start upgrade --target=Acme_U)"

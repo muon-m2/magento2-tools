@@ -12,6 +12,10 @@
 #     ]
 #   }
 #
+# It looks at every class of the module except its own Test/. A file that only declares an interface needs no test.
+# A setup patch counts as tested with a test below Test/Integration/ or Test/Unit/. `type` follows the directory;
+# it is "other" for one that has no type of its own.
+#
 # Exits: 0 ok; 2 usage error; 3 python3 not available.
 
 set -uo pipefail
@@ -33,10 +37,12 @@ fi
 python3 -I - "$MODULE_PATH" <<'PY'
 import json
 import os
+import re
 import sys
 
 module_path = sys.argv[1].rstrip('/')
 
+# The more specific directory first: the first match gives the type.
 TYPE_DIRS = [
     ('Api', 'api'),
     ('Service', 'service'),
@@ -49,38 +55,45 @@ TYPE_DIRS = [
     ('Controller', 'controller'),
     ('ViewModel', 'viewmodel'),
     ('Block', 'block'),
+    ('Console', 'command'),
+    ('Ui', 'ui'),
+    ('Setup', 'setup'),
+    ('Helper', 'helper'),
 ]
+# Directories of the module itself that hold no classes to test. One of these names further down, such as
+# Controller/Adminhtml/Test, holds production classes.
+SKIP = {'Test', 'etc', 'view', 'i18n', 'vendor', 'node_modules'}
+DECLARES = re.compile(r'^[ \t]*(?:(?:abstract|final|readonly)[ \t]+)*(class|trait|enum|interface)[ \t]+\w', re.M)
+
+
+def only_interface(path):
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        return set(DECLARES.findall(fh.read())) == {'interface'}
+
+
+def kind_of(folder):
+    return next((kind for name, kind in TYPE_DIRS if (folder + '/').startswith(name + '/')), 'other')
+
 
 untested = []
-# os.walk recurses, so a nested type dir (e.g. Model/Resolver) is also walked when its parent
-# (Model) is processed. TYPE_DIRS lists the more-specific dir first; `seen` keeps each source
-# file classified once under that first match instead of being emitted twice with two types.
-seen = set()
-
-for subdir, kind in TYPE_DIRS:
-    src_root = os.path.join(module_path, subdir)
-    if not os.path.isdir(src_root):
-        continue
-    # The module's own Test/ is not in TYPE_DIRS. A directory of that name further down, such as
-    # Controller/Adminhtml/Test, holds production classes.
-    for root, dirs, files in os.walk(src_root):
-        for name in files:
-            if not name.endswith('.php'):
-                continue
-            full = os.path.join(root, name)
-            if full in seen:
-                continue
-            seen.add(full)
-            rel = os.path.relpath(full, module_path)
-            base = name[:-4]
-            test_rel = os.path.join('Test', 'Unit', os.path.relpath(root, module_path), base + 'Test.php')
-            test_full = os.path.join(module_path, test_rel)
-            if not os.path.exists(test_full):
-                untested.append({
-                    'source': rel,
-                    'expected_test': test_rel,
-                    'type': kind,
-                })
+for root, dirs, files in os.walk(module_path):
+    top = root == module_path
+    dirs[:] = sorted(d for d in dirs if not d.startswith('.') and not (top and d in SKIP))
+    if top:
+        continue  # registration.php and tool configuration
+    folder = os.path.relpath(root, module_path)
+    for name in sorted(files):
+        if not name.endswith('.php') or only_interface(os.path.join(root, name)):
+            continue
+        kind = kind_of(folder)
+        places = [os.path.join('Test', suite, folder, name[:-4] + 'Test.php')
+                  for suite in (('Integration', 'Unit') if kind == 'setup' else ('Unit',))]
+        if not any(os.path.exists(os.path.join(module_path, p)) for p in places):
+            untested.append({
+                'source': os.path.join(folder, name),
+                'expected_test': places[0],
+                'type': kind,
+            })
 
 print(json.dumps({'module': module_path, 'untested': untested}, indent=2))
 PY

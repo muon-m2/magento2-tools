@@ -6,13 +6,8 @@ file inventory.
 ## Unit (Always)
 
 Every PHP class in the module other than tests, registration, and pure data containers
-gets a unit test. Source-class detection:
-
-```
-find {module}/Api {module}/Service {module}/Model {module}/Plugin {module}/Observer \
-     {module}/Controller {module}/Cron {module}/Queue {module}/ViewModel {module}/Block \
-     -name '*.php' -not -path '*/Test/*'
-```
+gets a unit test. `scripts/coverage-gap.sh` lists the classes without one, in every directory of the module. It
+leaves out interfaces, but it cannot tell a data container.
 
 Skip:
 - Interfaces (no implementation to test)
