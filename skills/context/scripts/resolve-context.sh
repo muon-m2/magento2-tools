@@ -285,6 +285,8 @@ if [[ -f "CLAUDE.md" ]]; then
         RUNNER="$hint"
         RUNNER_KIND="custom"
         RUNNER_SRC="CLAUDE.md hint"
+        # The host's own PHP needs no prefix: "php php -r …" starts nothing.
+        if [[ "$hint" == "php" ]]; then RUNNER=""; RUNNER_KIND="bare"; fi
     fi
     duser=$(grep -E '^[[:space:]]*Docker user[[:space:]]*:' CLAUDE.md | head -1 | sed -E 's/^[^:]*:[[:space:]]*//' | xargs || echo "")
     [[ -n "$duser" ]] && DOCKER_USER="$duser"

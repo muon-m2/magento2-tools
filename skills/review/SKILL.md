@@ -97,7 +97,7 @@ Read the project's house rules, `.claude/m2/rules.md` in the project root, when 
 
   ```bash
   M2_RUN_ID=<run id> SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> DIFF_REF=<ref> \
-  SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
+  SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" --bare review)" \
   FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
   OUTPUT_DIR="${DOCS_ROOT_ARG:-.docs}/reviews" \
   bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-findings.sh" > /dev/null

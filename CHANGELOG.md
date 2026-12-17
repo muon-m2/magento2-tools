@@ -121,6 +121,7 @@ skill; the same work for fewer tokens; and a clear view of what a run did, where
 - **Secret scan:** `var`, `generated` and `pub/static` are skipped only at the Magento root, not inside a module.
 - **audit:** a chosen check that crashed without a report can no longer end in the verdict PASS.
 - **lint** fixes modules with "vendor" in their name.
+- **Runner:** `Runner: php` in `CLAUDE.md` means PHP on the host. It used to run `php php`, so no tool worked.
 - **perf-audit guides** named a method that Magento does not have, `setNoCache()`. It is `setNoCacheHeaders()`.
 - **Wrong container:** without a configured container, any running one with a name such as `*-php` was
   used, even one of another store, so a deploy could run there. Only a container that mounts this
