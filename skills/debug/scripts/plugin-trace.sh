@@ -11,6 +11,9 @@
 # virtualType entries, are NOT chased. For inheritance-aware resolution that
 # matches the framework's compiled view, use `bin/magento dev:di:info`.
 #
+# Reads each XML file from .claude/.cache/wiring.json when that index holds its current content, else from the
+# file itself. The answer is the same. A file that cannot be read is named on stderr.
+#
 # Inputs (env vars, optional): CONTEXT_FILE, for the default module root.
 #
 # Exits: 0 ok; 2 usage or environment error.
@@ -55,85 +58,72 @@ fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
 ROOTS=("$MODULE_ROOT" "vendor")
+export LIB="${SCRIPT_DIR}/../../context/scripts/lib"
+
+# The file list goes through descriptor 3: a large vendor/ does not fit into an environment variable.
+list_files() { find "${ROOTS[@]}" -type f -name "$1" 2>/dev/null; }
 
 if [ "$MODE" = "event" ]; then
-    FILES="$(find "${ROOTS[@]}" -type f -name 'events.xml' 2>/dev/null || true)"
-    MODE="$MODE" TARGET="$TARGET" FILES="$FILES" python3 -I <<'PY'
-import json, os, xml.etree.ElementTree as ET
+    TARGET="$TARGET" python3 -I -B - <<'PY' 3< <(list_files events.xml)
+import json, os, sys
+sys.path.insert(0, os.environ['LIB'])
+from wiring import Records
 target = os.environ['TARGET']
-files = os.environ['FILES'].splitlines()
+files = os.fdopen(3, errors='surrogateescape').read().splitlines()
+read = Records().get_or_warn
 observers = []
 for path in files:
-    if not path: continue
-    try:
-        tree = ET.parse(path)
-    except Exception:
-        continue
-    for el in tree.iter():
-        tag = el.tag.split('}')[-1]
-        if tag == 'event' and el.get('name') == target:
-            for child in list(el):
-                if child.tag.split('}')[-1] == 'observer':
-                    observers.append({
-                        'file': path,
-                        'name': child.get('name'),
-                        'instance': child.get('instance'),
-                        'disabled': child.get('disabled', 'false'),
-                    })
+    for rec in read(path, 'events', 'plugin-trace'):
+        if rec.get('event') == target:
+            observers.append({
+                'file': path,
+                'name': rec.get('name'),
+                'instance': rec.get('type'),
+                'disabled': rec.get('disabled', 'false'),
+            })
 print(json.dumps({'event': target, 'observers': observers}, indent=2))
 PY
 elif [ "$MODE" = "method" ]; then
     CLASS="${TARGET%::*}"
     METHOD="${TARGET#*::}"
-    FILES="$(find "${ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
-    CLASS="$CLASS" METHOD="$METHOD" FILES="$FILES" python3 -I <<'PY'
-import json, os, xml.etree.ElementTree as ET
+    CLASS="$CLASS" METHOD="$METHOD" python3 -I -B - <<'PY' 3< <(list_files di.xml)
+import json, os, sys
+sys.path.insert(0, os.environ['LIB'])
+from wiring import Records
 class_target = os.environ['CLASS'].lstrip('\\')
 method = os.environ['METHOD']
-files = os.environ['FILES'].splitlines()
+files = os.fdopen(3, errors='surrogateescape').read().splitlines()
+read = Records().get_or_warn
 plugins = []
 for path in files:
-    if not path: continue
-    try:
-        tree = ET.parse(path)
-    except Exception:
-        continue
-    for type_el in tree.iter():
-        if type_el.tag.split('}')[-1] != 'type':
+    for rec in read(path, 'di', 'plugin-trace'):
+        if rec['k'] != 'plugin' or rec.get('virtual') or (rec.get('on') or '').lstrip('\\') != class_target:
             continue
-        if (type_el.get('name') or '').lstrip('\\') != class_target:
-            continue
-        for child in list(type_el):
-            if child.tag.split('}')[-1] != 'plugin':
-                continue
-            # Plugin class is read from its source code to know which method bindings exist.
-            plugins.append({
-                'file': path,
-                'name': child.get('name'),
-                'class': child.get('type'),
-                'sortOrder': int(child.get('sortOrder', '0')),
-                'disabled': child.get('disabled', 'false'),
-                'method_pattern': f"before{method[0].upper()+method[1:]}|around{method[0].upper()+method[1:]}|after{method[0].upper()+method[1:]}",
-            })
+        # Plugin class is read from its source code to know which method bindings exist.
+        plugins.append({
+            'file': path,
+            'name': rec.get('name'),
+            'class': rec.get('type'),
+            'sortOrder': int(rec.get('sort', '0')),
+            'disabled': rec.get('disabled', 'false'),
+            'method_pattern': f"before{method[0].upper()+method[1:]}|around{method[0].upper()+method[1:]}|after{method[0].upper()+method[1:]}",
+        })
 plugins.sort(key=lambda p: p['sortOrder'])
 print(json.dumps({'class': class_target, 'method': method, 'plugins': plugins}, indent=2))
 PY
 elif [ "$MODE" = "class" ]; then
-    FILES="$(find "${ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
-    TARGET="$TARGET" FILES="$FILES" python3 -I <<'PY'
-import json, os, xml.etree.ElementTree as ET
+    TARGET="$TARGET" python3 -I -B - <<'PY' 3< <(list_files di.xml)
+import json, os, sys
+sys.path.insert(0, os.environ['LIB'])
+from wiring import Records
 target = os.environ['TARGET'].lstrip('\\')
-files = os.environ['FILES'].splitlines()
+files = os.fdopen(3, errors='surrogateescape').read().splitlines()
+read = Records().get_or_warn
 preferences = []
 for path in files:
-    if not path: continue
-    try:
-        tree = ET.parse(path)
-    except Exception:
-        continue
-    for el in tree.iter():
-        if el.tag.split('}')[-1] == 'preference' and (el.get('for') or '').lstrip('\\') == target:
-            preferences.append({'file': path, 'impl': el.get('type')})
+    for rec in read(path, 'di', 'plugin-trace'):
+        if rec['k'] == 'preference' and (rec.get('for') or '').lstrip('\\') == target:
+            preferences.append({'file': path, 'impl': rec.get('type')})
 print(json.dumps({'class': target, 'preferences': preferences}, indent=2))
 PY
 fi
