@@ -75,12 +75,12 @@ for c in d['preflight']['checks']:
         break
 " 2>/dev/null)
 
-if ! echo "$DEP_NOTE" | grep -q 'Acme_Dep'; then
+if ! grep -q 'Acme_Dep' <<< "$DEP_NOTE"; then
     echo "FAIL: dependency-graph note should call out Acme_Dep as disabled"
     echo "$DEP_NOTE"
     exit 1
 fi
-if ! echo "$DEP_NOTE" | grep -qi 'disabled'; then
+if ! grep -qi 'disabled' <<< "$DEP_NOTE"; then
     echo "FAIL: dependency-graph note should mention 'disabled'"
     echo "$DEP_NOTE"
     exit 1

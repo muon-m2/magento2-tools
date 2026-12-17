@@ -37,7 +37,7 @@ done
 # the skills that brief a subagent only point there. `explorer` runs the script itself.
 grep -qF -- 'scripts/task-brief.sh" <Vendor_Module>' "$CANON" || { echo "FAIL: canon does not show the task-brief.sh command"; FAIL=1; }
 for md in skills/fix/SKILL.md skills/feature/SKILL.md skills/audit/references/parallel-dispatch.md; do
-    tr '\n' ' ' < "$md" | grep -qE 'task brief[^.]{0,200}execution-modes\.md|execution-modes\.md[^.]{0,200}task brief' \
+    grep -qE 'task brief[^.]{0,200}execution-modes\.md|execution-modes\.md[^.]{0,200}task brief' <<< "$(tr '\n' ' ' < "$md")" \
         || { echo "FAIL: $md does not point to the task brief in execution-modes.md"; FAIL=1; }
     grep -q 'task-brief\.sh' "$md" && { echo "FAIL: $md repeats the task-brief.sh command, point to the canon"; FAIL=1; }
 done

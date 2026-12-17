@@ -18,7 +18,7 @@ for skill in feature fix remediate upgrade deploy docs lint test-generate review
     f="skills/$skill/SKILL.md"
     [ -f "$f" ] || { echo "FAIL: $f missing"; FAIL=1; continue; }
     section=$(awk '/^## Core Rules/{f=1;next} f&&/^## /{exit} f' "$f")
-    printf '%s\n' "$section" | grep -qF -- 'context/references/output-budget.md' \
+    grep -qF -- 'context/references/output-budget.md' <<< "$section" \
         || { echo "FAIL: $f Core Rules does not cite context/references/output-budget.md"; FAIL=1; }
 done
 

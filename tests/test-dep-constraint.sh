@@ -76,7 +76,7 @@ fi
 if out="$(NO_COMPOSER=1 bash "$SCRIPT" nope/missing "$work" 2>/dev/null)"; then
     echo "FAIL: unknown package must exit non-zero"; fail=1
 fi
-if printf '%s' "$out" | grep -q '[*]'; then
+if grep -q '[*]' <<< "$out"; then
     echo "FAIL: resolver must never emit a wildcard"; fail=1
 fi
 

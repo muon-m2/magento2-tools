@@ -65,12 +65,12 @@ if [ -z "$ENABLED_STATE_RESULT" ]; then
     exit 1
 fi
 
-if ! echo "$ENABLED_STATE_RESULT" | grep -q '^skipped'; then
+if ! grep -q '^skipped' <<< "$ENABLED_STATE_RESULT"; then
     echo "FAIL: expected dependency-enabled-state result=skipped when config.php is missing"
     echo "$ENABLED_STATE_RESULT"
     exit 1
 fi
-if ! echo "$ENABLED_STATE_RESULT" | grep -q 'config.php is missing'; then
+if ! grep -q 'config.php is missing' <<< "$ENABLED_STATE_RESULT"; then
     echo "FAIL: skip note should explain why (config.php is missing)"
     echo "$ENABLED_STATE_RESULT"
     exit 1

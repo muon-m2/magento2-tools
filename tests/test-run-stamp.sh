@@ -58,11 +58,11 @@ done
 
 # Markdown: the block that fills {skill_versions}.
 OUT="$(bash "$CTX/skill-version.sh" fix context)"
-printf '%s\n' "$OUT" | grep -qxF -- "- magento2-tools@$PLUGIN" || fail "no plugin version in: $OUT"
-printf '%s\n' "$OUT" | grep -q 'run ' && fail "a run id outside a run: $OUT"
-M2_RUN_ID="$RUN" bash "$CTX/skill-version.sh" fix context | grep -qxF -- "- run $RUN" || fail "no run id in the version block"
+grep -qxF -- "- magento2-tools@$PLUGIN" <<< "$OUT" || fail "no plugin version in: $OUT"
+grep -q 'run ' <<< "$OUT" && fail "a run id outside a run: $OUT"
+grep -qxF -- "- run $RUN" <<< "$(M2_RUN_ID="$RUN" bash "$CTX/skill-version.sh" fix context)" || fail "no run id in the version block"
 [ "$(M2_RUN_ID="$RUN" bash "$CTX/skill-version.sh" --json fix | grep -c .)" = 1 ] || fail "--json changed"
-M2_RUN_ID="$RUN" bash "$CTX/skill-version.sh" --json fix | grep -q 'magento2-tools\|run' && fail "--json is the shape of skillVersions[]"
+grep -q 'magento2-tools\|run' <<< "$(M2_RUN_ID="$RUN" bash "$CTX/skill-version.sh" --json fix)" && fail "--json is the shape of skillVersions[]"
 for t in fix remediate upgrade release feature; do
     grep -rqF '{skill_versions}' "skills/$t/templates" || fail "$t: no report template with {skill_versions}"
 done

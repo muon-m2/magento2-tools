@@ -89,9 +89,9 @@ fi
 for f in "$CMD_DIR"/*.md; do
     [ -e "$f" ] || continue
     base="$(basename "$f" .md)"
-    printf '%s\n' "$EXPECTED" "$SCRIPTS" | grep -q "^$base:" \
+    grep -q "^$base:" <<< "$(printf '%s\n' "$EXPECTED" "$SCRIPTS")" \
         || { echo "FAIL: unexpected command file $f (not in expected set)"; FAIL=1; }
-    printf '%s' "$base" | grep -qE '^[a-z][a-z0-9-]*$' \
+    grep -qE '^[a-z][a-z0-9-]*$' <<< "$base" \
         || { echo "FAIL: $f filename not lowercase-kebab"; FAIL=1; }
 done
 

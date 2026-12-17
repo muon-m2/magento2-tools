@@ -57,32 +57,32 @@ for f in json.load(sys.stdin): print(f["severity"]+"|"+f["title"])'; }
 t="$(titles)"
 
 for pkg in php php-64bit ext-gd ext-curl lib-libxml composer-plugin-api composer-runtime-api; do
-    if printf '%s\n' "$t" | grep -q "constraint in require: ${pkg}: "; then
+    if grep -q "constraint in require: ${pkg}: " <<< "$t"; then
         fail "platform package $pkg flagged as unbounded"
     else
         ok "platform package $pkg not flagged"
     fi
 done
 for pkg in vendor/star vendor/devbranch; do
-    if printf '%s\n' "$t" | grep -q "^critical|Non-stable/unbounded version constraint in require: ${pkg}: "; then
+    if grep -q "^critical|Non-stable/unbounded version constraint in require: ${pkg}: " <<< "$t"; then
         ok "control $pkg still critical"
     else
         fail "control $pkg no longer flagged"
     fi
 done
-printf '%s\n' "$t" | grep -q "require: vendor/ok:" && fail "bounded ^1.0 flagged" || ok "bounded ^1.0 not flagged"
+grep -q "require: vendor/ok:" <<< "$t" && fail "bounded ^1.0 flagged" || ok "bounded ^1.0 not flagged"
 
-printf '%s\n' "$t" | grep -q '^medium|MFTF functional tests not found' \
+grep -q '^medium|MFTF functional tests not found' <<< "$t" \
     && ok "MFTF missing is medium by default" || fail "MFTF missing not medium by default"
 
 out="$(PRIVATE_PACKAGE=1 TARGET_PATH="$mod" bash "$CHECKER")"
 t="$(titles)"
-printf '%s\n' "$t" | grep -q '^info|MFTF functional tests not found' \
+grep -q '^info|MFTF functional tests not found' <<< "$t" \
     && ok "MFTF missing is info when PRIVATE_PACKAGE=1" || fail "MFTF missing not info when PRIVATE_PACKAGE=1"
 
 out="$(PRIVATE_PACKAGE=0 TARGET_PATH="$mod" bash "$CHECKER")"
 t="$(titles)"
-printf '%s\n' "$t" | grep -q '^medium|MFTF functional tests not found' \
+grep -q '^medium|MFTF functional tests not found' <<< "$t" \
     && ok "MFTF missing is medium when PRIVATE_PACKAGE=0" || fail "MFTF missing not medium when PRIVATE_PACKAGE=0"
 
 # The tiers of references/readiness-scoring.md.
@@ -117,7 +117,7 @@ rc=$?
 mkdir -p "$mod/Test/Mftf/Test"
 out="$(TARGET_PATH="$mod" bash "$CHECKER")"
 t="$(titles)"
-printf '%s\n' "$t" | grep -q 'MFTF functional tests not found' \
+grep -q 'MFTF functional tests not found' <<< "$t" \
     && fail "MFTF flagged though Test/Mftf exists" || ok "MFTF present: no finding"
 
 echo "passed: $PASS, failed: $FAIL"

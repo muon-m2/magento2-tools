@@ -27,22 +27,22 @@ for f in agents/*.md; do
         3) echo "FAIL: $f frontmatter is not closed with '---'"; FAIL=1; continue ;;
     esac
 
-    printf '%s\n' "$fm" | grep -qE '^name: +.+'    || { echo "FAIL: $f missing non-empty name"; FAIL=1; }
-    printf '%s\n' "$fm" | grep -qE '^description:' || { echo "FAIL: $f missing description"; FAIL=1; }
-    printf '%s\n' "$fm" | grep -qE '^tools:'        || { echo "FAIL: $f missing tools"; FAIL=1; }
+    grep -qE '^name: +.+' <<< "$fm"    || { echo "FAIL: $f missing non-empty name"; FAIL=1; }
+    grep -qE '^description:' <<< "$fm" || { echo "FAIL: $f missing description"; FAIL=1; }
+    grep -qE '^tools:' <<< "$fm"        || { echo "FAIL: $f missing tools"; FAIL=1; }
 
     # Cost guardrails: an agent with no model inherits the session model (Opus in practice), and
     # one with no turn cap can run away on a large module — pin both explicitly.
-    printf '%s\n' "$fm" | grep -qE '^model: +(haiku|sonnet|opus|fable|inherit)$' \
+    grep -qE '^model: +(haiku|sonnet|opus|fable|inherit)$' <<< "$fm" \
         || { echo "FAIL: $f must pin model: haiku|sonnet|opus|fable|inherit"; FAIL=1; }
-    printf '%s\n' "$fm" | grep -qE '^maxTurns: +[1-9][0-9]*$' \
+    grep -qE '^maxTurns: +[1-9][0-9]*$' <<< "$fm" \
         || { echo "FAIL: $f must cap maxTurns with a positive integer"; FAIL=1; }
 
     # read-only enforcement: a review/audit agent must not declare a write tool. Scope to the
     # `tools:` declaration (its line + any indented list items), so the YAML-list form is covered.
     if grep -qiE 'review|audit' "$f"; then
         tools_block="$(printf '%s\n' "$fm" | awk '/^tools:/{t=1;print;next} t&&/^[A-Za-z_-]+:/{t=0} t{print}')"
-        if printf '%s\n' "$tools_block" | grep -qE '(Write|Edit|NotebookEdit)'; then
+        if grep -qE '(Write|Edit|NotebookEdit)' <<< "$tools_block"; then
             echo "FAIL: $f is a review/audit agent but declares a write tool"; FAIL=1
         fi
     fi

@@ -48,7 +48,7 @@ for tpl in skills/eav-attribute/templates/eav-add-*-patch.php; do
     # must follow the finally marker.
     finally_line=$(grep -nE '^\s*\}\s*finally\s*\{' "$tpl" | head -1 | cut -d: -f1)
     if [ -n "$finally_line" ]; then
-        if ! tail -n +"$finally_line" "$tpl" | grep -q 'endSetup'; then
+        if ! grep -q 'endSetup' <<< "$(tail -n +"$finally_line" "$tpl")"; then
             echo "FAIL: $tpl finally block does not call endSetup()"
             FAIL=1
         fi

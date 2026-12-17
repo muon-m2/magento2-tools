@@ -79,7 +79,7 @@ for c in d['preflight']['checks']:
         break
 " 2>/dev/null)
 
-if ! echo "$DEP_NOTE" | grep -qi 'cycle'; then
+if ! grep -qi 'cycle' <<< "$DEP_NOTE"; then
     echo "FAIL: dependency-graph note should mention a cycle"
     echo "$DEP_NOTE"
     exit 1

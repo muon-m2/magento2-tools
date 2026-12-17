@@ -66,11 +66,11 @@ S="$(waivers_status dddd4444 2026-09-16)"
 
 # cccc3333 is waived but matches no current finding → stale.
 STALE="$(waivers_stale aaaa1111 bbbb2222)"
-if ! printf '%s' "$STALE" | grep -q cccc3333; then
+if ! grep -q cccc3333 <<< "$STALE"; then
     echo "FAIL: waiver matching no finding was not reported stale (got '$STALE')"
     FAIL=1
 fi
-if printf '%s' "$STALE" | grep -q aaaa1111; then
+if grep -q aaaa1111 <<< "$STALE"; then
     echo "FAIL: a matched waiver was wrongly reported stale"
     FAIL=1
 fi

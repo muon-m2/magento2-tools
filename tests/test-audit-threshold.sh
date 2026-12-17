@@ -33,7 +33,7 @@ gate() { # gate <label> <exit code> <text in the output> <argument…>
     [ "$rc" = "$code" ] || fail "$label: exit $rc, expected $code: $(cat out err)"
     cat out err | grep -F -- "$text" >/dev/null || fail "$label: no '$text' in: $(cat out err)"
     case "$code" in 0|1|3)
-        head -1 out | grep -q "^AUDIT GATE: .*(exit $code)" || fail "$label: first line $(head -1 out)"
+        grep -q "^AUDIT GATE: .*(exit $code)" <<< "$(head -1 out)" || fail "$label: first line $(head -1 out)"
         grep -q '^REPORT: .*, run ' out || fail "$label: the judged report is not named: $(cat out)" ;;
     esac
 }

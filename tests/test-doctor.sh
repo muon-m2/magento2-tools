@@ -93,7 +93,7 @@ run
 has "templates/: 1 replaced" "template"; has "acll.xml is never used: admin-form has no template" "template name"
 has '"nothing" is no skill' "template folder"; has "rules.md is there" "rules"; has 'unknown key "jss"' "theme"
 has ".claude/m2/extra: the plugin does not read this" "unknown entry"
-printf '%s\n' "$OUT" | grep -q '^PROBLEM forged' && fail "a file name forges a line of the page"
+grep -q '^PROBLEM forged' <<< "$OUT" && fail "a file name forges a line of the page"
 if (declare -gA x) 2>/dev/null; then
     has "1 of 2 entries have a wrong fingerprint or verdict" "waivers"; has "1 expired" "waivers"
 fi

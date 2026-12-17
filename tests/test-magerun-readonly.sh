@@ -139,7 +139,7 @@ context '"n98-magerun2"' "host: PATH" ""
 export STUB_MODE=fail; run sys:check; [ "$RC" = 1 ] && grep -q 'database gone' "$WORK/err" || fail "a failure: exit $RC"
 STUB_MODE=text; run --json sys:check; [ "$RC" = 1 ] || fail "no rows: exit $RC"
 STUB_MODE=many; run sys:cron:history; [ "$(printf '%s\n' "$OUT" | wc -l)" -le 61 ] || fail "a long table is printed whole"
-printf '%s' "$OUT" | grep -q '40 more lines' || fail "a cut table does not say so"
+grep -q '40 more lines' <<< "$OUT" || fail "a cut table does not say so"
 STUB_MODE=slow; START=$SECONDS; M2_CHECK_TIMEOUT=1 run sys:check
 [ "$RC" = 1 ] && [ $((SECONDS - START)) -lt 15 ] && grep -q 'within 1 seconds' "$WORK/err" || fail "no time limit (exit $RC)"
 run --list; [ "$RC" = 0 ] && [ "$(printf '%s\n' "$OUT" | wc -l)" -eq 4 ] || fail "--list"

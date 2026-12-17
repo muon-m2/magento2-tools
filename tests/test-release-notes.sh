@@ -32,7 +32,7 @@ rc=0; RELEASE_NOTES_ROOT="$tmp" bash "$H" 9.9.9 >/dev/null 2>&1 || rc=$?
 printf '{\n  "name": "magento2-tools",\n  "version": "9.9.9"\n}\n' > "$tmp/.claude-plugin/plugin.json"
 printf '{\n  "plugins": [ { "name": "magento2-tools", "version": "9.9.9" } ]\n}\n' > "$tmp/.claude-plugin/marketplace.json"
 out="$(RELEASE_NOTES_ROOT="$tmp" bash "$H" 9.9.9 2>/dev/null)" || { echo "FAIL: fixture happy path non-zero"; FAIL=1; }
-printf '%s' "$out" | grep -q 'thing' || { echo "FAIL: fixture body missing expected content"; FAIL=1; }
+grep -q 'thing' <<< "$out" || { echo "FAIL: fixture body missing expected content"; FAIL=1; }
 
 # 5. name-matching: a DIFFERENT plugin entry at the wanted version must NOT satisfy the
 #    magento2-tools check (regression for the multi-plugin marketplace case).

@@ -10,7 +10,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 FAIL=0
 COUNT=0
 for ref in skills/*/references/*.md; do
-    head -n 5 "$ref" | grep -qF 'Part of the `' || continue
+    grep -qF 'Part of the `' <<< "$(head -n 5 "$ref")" || continue
     hdr=$(head -n 5 "$ref" | grep -F 'Part of the `' | head -n 1)
     [[ "$hdr" == *'skill — read at'* ]] || continue
     COUNT=$((COUNT + 1))
@@ -23,7 +23,7 @@ for ref in skills/*/references/*.md; do
     if [[ ! -f "$skill_md" ]]; then echo "FAIL: $skill_md missing for $ref"; FAIL=1; continue; fi
     grep -qF "\`references/$file\`" "$skill_md" \
         || { echo "FAIL: $skill_md does not cite \`references/$file\`"; FAIL=1; }
-    awk '/^## Core Rules/{f=1;next} /^## /{f=0} f' "$skill_md" | grep -qF 'After a context compaction' \
+    grep -qF 'After a context compaction' <<< "$(awk '/^## Core Rules/{f=1;next} /^## /{f=0} f' "$skill_md")" \
         || { echo "FAIL: $skill_md Core Rules lack the 'After a context compaction' bullet (needed by $file)"; FAIL=1; }
 done
 [[ "$COUNT" -gt 0 ]] || { echo "FAIL: no phase references found (header pattern drifted?)"; FAIL=1; }

@@ -6,6 +6,12 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **Test suite:** checks of the form `tool | grep -q` could fail by chance on a busy machine, which stopped the first
+  publishing run of 3.0.0, or pass when they should not. All tests now read the output first, and a test keeps the form out.
+
 ## [3.0.0] — 2026-12-17 — One way of working in every skill
 
 All skills now share one set of flags, approvals and report names. They need fewer tokens, show what a run did, can

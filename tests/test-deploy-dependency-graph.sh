@@ -60,12 +60,12 @@ for c in d['preflight']['checks']:
         break
 " 2>/dev/null)
 
-if ! echo "$DEP_RESULT" | grep -q 'fail'; then
+if ! grep -q 'fail' <<< "$DEP_RESULT"; then
     echo "FAIL: dependency-graph result should be 'fail'"
     echo "$DEP_RESULT"
     exit 1
 fi
-if ! echo "$DEP_RESULT" | grep -q 'Acme_Missing'; then
+if ! grep -q 'Acme_Missing' <<< "$DEP_RESULT"; then
     echo "FAIL: dependency-graph note should mention the missing module Acme_Missing"
     echo "$DEP_RESULT"
     exit 1

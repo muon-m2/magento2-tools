@@ -70,7 +70,7 @@ done
 # Missing browser must now degrade to the curl tier, not vanish. Negated mentions
 # ("does not skip S3-S7") are the CORRECT wording, so exclude them — otherwise the
 # guard fires on the very sentence that documents the fix.
-if grep -iE 'skip S3[-–]S7' "$FI_RUNNER" | grep -qivE "\bnot\b|\bnever\b"; then
+if [ -n "$(grep -iE 'skip S3[-–]S7' "$FI_RUNNER" | grep -ivE "\bnot\b|\bnever\b")" ]; then
     fail "$FI_RUNNER still instructs skipping S3-S7 instead of degrading to the curl tier"
 fi
 
@@ -94,7 +94,7 @@ if [ -f "$RESOLVER" ]; then
     probe_body="$(sed -n '/^probe_headless_browser()/,/^}/p' "$RESOLVER")"
     if [ -z "$probe_body" ]; then
         fail "$RESOLVER has no probe_headless_browser function"
-    elif printf '%s' "$probe_body" | grep -qE "printf '\"(google-chrome|chromium|chromium-browser)\""; then
+    elif grep -qE "printf '\"(google-chrome|chromium|chromium-browser)\"" <<< "$probe_body"; then
         fail "$RESOLVER probe reports a bare Chrome/Chromium binary as a headless browser backend"
     fi
 else
@@ -104,7 +104,7 @@ fi
 if [ -f "$DRIVER" ]; then
     # Strip `//` comment lines first: the file legitimately *discusses* the removed cdp
     # backend, and matching that prose would fire on the very note explaining the fix.
-    if grep -vE '^\s*(//|\*|/\*)' "$DRIVER" | grep -qE 'return\s*\{\s*kind:\s*"cdp"'; then
+    if grep -qE 'return\s*\{\s*kind:\s*"cdp"' <<< "$(grep -vE '^\s*(//|\*|/\*)' "$DRIVER")"; then
         fail "$DRIVER reintroduced the raw-CDP backend that fake-passed smoke suites"
     fi
 else

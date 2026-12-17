@@ -69,12 +69,12 @@ for c in d['preflight']['checks']:
         break
 " 2>/dev/null)
 
-if ! echo "$DEP_NOTE" | grep -q 'Magento_Catalog'; then
+if ! grep -q 'Magento_Catalog' <<< "$DEP_NOTE"; then
     echo "FAIL: dependency-graph note should call out Magento_Catalog as disabled"
     echo "$DEP_NOTE"
     exit 1
 fi
-if ! echo "$DEP_NOTE" | grep -qi 'disabled'; then
+if ! grep -qi 'disabled' <<< "$DEP_NOTE"; then
     echo "FAIL: dependency-graph note should mention 'disabled'"
     echo "$DEP_NOTE"
     exit 1

@@ -65,7 +65,7 @@ M2_RUN_ID="$RUN" INPUT_JSONS=perf.json TARGET_MODULE=Acme_Run TARGET_PATH=p DOCS
 grep -q "\"runId\": \"$RUN\"" run.json && grep -q "\"runId\": \"$RUN\"" .run/findings/history.jsonl || fail "the run id is lost: $(cat err)"
 # The command in SKILL.md that fills SKILL_VERSION of the review findings.
 version="$(sed -n 's/^.*SKILL_VERSION="$(\(bash .*\))".*$/\1/p' "$AUDIT/../SKILL.md" | CLAUDE_PLUGIN_ROOT="$AUDIT/../../.." bash)"
-printf '%s' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' && [ "$(printf '%s\n' "$version" | wc -l)" -eq 1 ] \
+grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version" && [ "$(printf '%s\n' "$version" | wc -l)" -eq 1 ] \
     || fail "SKILL.md passes SKILL_VERSION='$version'"
 
 # --- last and the default baseline ---
@@ -95,8 +95,8 @@ audit 2026-12-05T10:00:00Z perf.json >/dev/null
 want "after a line that was cut off" '0 0 null' new closed notComparable
 trend="$(DOCS_ROOT=.docs bash "$AUDIT/findings-history.sh" trend --module=Acme_Test 2>trend.err)" || fail "trend fails"
 [ "$(printf '%s\n' "$trend" | grep -c '^| 2026-12-0')" = 5 ] || fail "trend: $trend"
-printf '%s\n' "$trend" | grep -qF '| 2026-12-02 10:00 | FAIL | 55 | 0 | 3 | 0 | 0 | 0 | 1 | 1 |' || fail "trend row: $trend"
-printf '%s\n' "$trend" | grep -q '2026-12-03.*incomplete, failed: security' || fail "trend hides the failed scanner"
+grep -qF '| 2026-12-02 10:00 | FAIL | 55 | 0 | 3 | 0 | 0 | 0 | 1 | 1 |' <<< "$trend" || fail "trend row: $trend"
+grep -q '2026-12-03.*incomplete, failed: security' <<< "$trend" || fail "trend hides the failed scanner"
 grep -q '2 unreadable line' trend.err || fail "broken lines are not mentioned: $(cat trend.err)"
 
 # --- waived findings are neither new nor closed ---
