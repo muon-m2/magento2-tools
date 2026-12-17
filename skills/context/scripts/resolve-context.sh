@@ -702,17 +702,21 @@ if command -v php >/dev/null 2>&1; then
         $known = $argv[2];
         $marks = json_decode((string) file_get_contents($argv[3]), true)["detect"]["theme_code"] ?? [];
 
-        $parentOf = static function (string $xml): string {
+        // Theme names come from files of third parties and are printed later. Only a plain code counts,
+        // so that text with a line break cannot pass as a line of our own output.
+        $isCode = static fn (string $c): bool => (bool) preg_match("#\\A[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\z#", $c);
+
+        $parentOf = static function (string $xml) use ($isCode): string {
             if (!is_file($xml)) { return ""; }
             $c = (string) file_get_contents($xml);
-            return preg_match("#<parent>\s*([^<]+?)\s*</parent>#", $c, $m) ? trim($m[1]) : "";
+            return preg_match("#<parent>\s*([^<]+?)\s*</parent>#", $c, $m) && $isCode(trim($m[1])) ? trim($m[1]) : "";
         };
 
         $themes = [];
 
         foreach (glob($root . "/app/design/frontend/*/*/theme.xml") ?: [] as $xml) {
             $path = basename(dirname(dirname($xml))) . "/" . basename(dirname($xml));
-            $themes[$path] = $parentOf($xml);
+            if ($isCode($path)) { $themes[$path] = $parentOf($xml); }
         }
 
         foreach (glob($root . "/vendor/*/*/registration.php") ?: [] as $reg) {
@@ -721,7 +725,7 @@ if command -v php >/dev/null 2>&1; then
             // Matches both the single-line and the multi-line (trailing-comma) call forms.
             if (!preg_match("#[\x27\"]frontend/([^\x27\"]+)[\x27\"]#", $c, $m)) { continue; }
             $path = trim($m[1]);
-            if ($path === "" || isset($themes[$path])) { continue; }
+            if (!$isCode($path) || isset($themes[$path])) { continue; }
             $themes[$path] = $parentOf(dirname($reg) . "/theme.xml");
         }
 
@@ -737,7 +741,7 @@ if command -v php >/dev/null 2>&1; then
         }
         sort($leaves);
 
-        $pick = $known !== "" ? $known : ($leaves[0] ?? "");
+        $pick = $isCode($known) ? $known : ($leaves[0] ?? "");
 
         // Walk the chain over the WHOLE map, so a vendor-packaged ancestor resolves too.
         // The chain itself goes into theme.chain: theme-preset.sh reads the family from it.

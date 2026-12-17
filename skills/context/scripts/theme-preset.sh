@@ -120,6 +120,10 @@ if os.path.isfile(CONTEXT):
     theme, breeze = data.get('frontend'), data.get('breeze') or {}
     chain = data.get('chain') or ([theme] if theme else [])
     unverified = 'unverified' in (data.get('frontend_source') or '')
+    # These names come from theme files of third parties and are printed below.
+    for code in [theme] * (theme is not None) + (chain if isinstance(chain, list) else [chain]):
+        if not (isinstance(code, str) and re.fullmatch(r'[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*', code)):
+            fail(f'{CONTEXT}: not a theme code: {str(code)[:80]!r}')
 elif not FAMILY:
     fail(f'no context at {CONTEXT}. Run the context skill first', 2)
 
