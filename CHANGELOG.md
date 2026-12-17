@@ -26,6 +26,29 @@ Foundations for 3.0.0. Skills take the same arguments and write the same reports
 - **Exit codes:** a script called with missing or invalid input exits 2. Some exited 1 or 64.
 - **docs:** `emit-api-artifacts.sh` exits 3, not 2, when the secret gate blocks an artifact.
 - **deploy:** `execute-plan.sh` fails on a missing plan file. It used to report success with 0 steps.
+- **Scanners** exit 2 with empty output when they cannot run. They used to print `[]`.
+- **Exit code 5** (new) from the report emitters: the report was written, but its post-processing hook
+  failed.
+- **lint:** `apply-fixes.sh` prints only JSON on stdout. Progress goes to stderr.
+
+### Fixed
+- **Wrong container:** without a configured container, any running one with a name such as `*-php` was
+  used, even one of another store, so a deploy could run there. Only a container that mounts this
+  project, or whose Compose project lives in it, is accepted now. Set `M2_PHP_CONTAINER` for others.
+- **False clean scans:** scanners reported no findings when python3 or the target folder was missing,
+  or when the secret scanner crashed. The report now says that the scan did not run.
+- **False closures:** `audit --compare` reported findings as closed when their dimension had failed or
+  had not run again. They are now `skipped`.
+- **secret scan:** `trufflehog` no longer updates itself when the scan starts it. A failed update could
+  remove its binary.
+- **deploy:** the smoke test reads log times without a timezone as UTC, rollback recipes name commands
+  that exist, and temporary files no longer have fixed names in `/tmp`.
+- **admin-form:** the Delete controller accepts only POST and checks the form key. Forms generated
+  earlier still delete on GET; see `admin-listing/references/pairing-with-form.md`.
+- **admin-listing:** `sortOrder` is written where the XML schema allows it.
+- **webapi, module-create:** `getList()` no longer fails with a TypeError. The search results class is
+  now generated.
+- **perf-audit:** the runtime checks keep the caller's context file.
 
 ## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project
 

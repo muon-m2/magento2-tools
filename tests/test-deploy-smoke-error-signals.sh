@@ -22,7 +22,7 @@ echo '<?php return [];' > "$ROOT/app/etc/env.php"
 check() {
     local since="$1" line="$2" want="$3" got
     printf '%s\n' "$line" > "$ROOT/var/log/system.log"
-    (cd "$WORK" && TZ=America/New_York MODULES=Acme_Probe MAGENTO_CLI='' MAGENTO_ROOT="$ROOT" \
+    (cd "$WORK" && TZ=America/Chicago MODULES=Acme_Probe MAGENTO_CLI='' MAGENTO_ROOT="$ROOT" \
         SINCE_TS="$since" BASE_URL=http://127.0.0.1:9 bash "$SCRIPT") > "$WORK/out.json" 2> "$WORK/err"
     got="$(python3 -I -c '
 import json, sys

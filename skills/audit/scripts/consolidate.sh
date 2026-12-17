@@ -116,7 +116,8 @@ for path in sys.argv[1:]:
         'source': os.path.basename(path),
     })
     for e in (doc.get('scanner_errors') or []):
-        scanner_errors.append(e)
+        # Scanner names are script names; compare-findings.sh needs to know whose findings to distrust.
+        scanner_errors.append({'dimension': dimension, **e} if isinstance(e, dict) else e)
     for f in findings:
         if not isinstance(f, dict):
             continue
