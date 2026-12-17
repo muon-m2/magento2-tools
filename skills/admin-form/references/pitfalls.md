@@ -21,12 +21,7 @@ row is a real failure mode (community + core issue tracker [S16]) the templates 
 | **`deleteById`/`getById` fatal** | Repository uses `delete()`/`get()` instead | Verify the real `{Entity}RepositoryInterface` method names |
 | **Commerce features break on Open Source** | Staging/B2B/Page Builder wiring emitted unconditionally | Gate on `{ctx.edition}`. See edition-differences.md |
 
-## The two that cost the most time
-
-1. **Blank form on Edit** — almost always the naming contract or `getData()` shape. Check those two
-   first; they account for the majority of "my form is empty" reports.
-2. **Save writes nulls** — the form posted flat data but the controller unwrapped a non-existent
-   nesting key. Standard UI forms post flat — pass the post straight to `setData()`.
+Check the first two rows first. They cause most "my form is empty" and "save writes nulls" reports.
 
 ## Sources
 - [S16] magento2 issue #22859 (blank form / data provider): https://github.com/magento/magento2/issues/22859

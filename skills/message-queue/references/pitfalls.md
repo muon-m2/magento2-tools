@@ -21,20 +21,15 @@ Keep the PHP topic literal in a single `TOPIC` class const, never inline.
 
 ## 2. Non-idempotent consumer
 
-**Pitfall:** the handler inserts a row / sends an email / charges a card every time it
-receives a message. A broker retry (the worker crashed after doing the work but before
-ack-ing) re-delivers the message and the side effect happens twice.
+**Pitfall:** delivery is *at least once*. A worker that crashes after the work but before the ack gets
+the message again, and the row, the email or the charge happens twice.
 
-**Why it matters:** message delivery is *at-least-once*, not exactly-once. Redelivery is
-normal, not exceptional.
+**Fix:** guard the side effect in the handler:
+- return early when a status flag or `processed_at` says it is done;
+- use a unique key with `INSERT … ON DUPLICATE KEY UPDATE`;
+- give an external call an idempotency token made from the message.
 
-**Fix:** make `process()` idempotent. Guard the side effect on a processed-marker:
-- check a status flag / `processed_at` column and return early if already done;
-- use `INSERT … ON DUPLICATE KEY UPDATE` / a unique constraint;
-- key external calls on an idempotency token derived from the message.
-
-A second delivery of the same message must be a safe no-op — this is exactly what the
-consumer unit test asserts.
+The consumer unit test asserts that a second delivery of the same message is a no-op.
 
 ---
 
@@ -57,19 +52,12 @@ Never let an un-recoverable message block the queue indefinitely.
 
 ## 4. Heavy synchronous work inside the consumer
 
-**Pitfall:** the consumer does the full expensive operation (image processing, a slow
-external API call, a multi-minute report) inline, holding the message and blocking the
-worker for the whole duration.
+**Pitfall:** one message carries a whole slow job (image processing, a multi-minute report). It blocks
+the worker, and a crash in the middle redelivers all of it.
 
-**Why it matters:** the queue exists to *decouple* slow work — but a single oversized unit
-of work per message just moves the bottleneck. It also widens the redelivery window (longer
-work = more chance of a crash mid-processing).
-
-**Fix:** keep each message a small, well-bounded unit of work. Pass an **id** in the
-message and re-load the entity inside the handler; process one entity per message. For
-fan-out, publish many small messages rather than one giant one. Delegate the actual domain
-logic to an injected service the consumer calls — the consumer class only decodes the
-message and dispatches.
+**Fix:** one small unit of work per message. Pass an **id** and re-load the entity in the handler; for
+fan-out publish many small messages. The consumer class only decodes the message and calls the injected
+handler.
 
 ---
 

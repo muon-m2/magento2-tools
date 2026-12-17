@@ -9,6 +9,9 @@ namespace {Vendor}\{Module}\Block\Adminhtml\{Entity}\Edit;
 
 use Magento\Framework\View\Element\UiComponent\Control\ButtonProviderInterface;
 
+/**
+ * "Save" button for the {Entity} edit form.
+ */
 class SaveButton extends GenericButton implements ButtonProviderInterface
 {
     /**

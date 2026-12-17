@@ -9,6 +9,9 @@ namespace {Vendor}\{Module}\Block\Adminhtml\{Entity}\Edit;
 
 use Magento\Framework\View\Element\UiComponent\Control\ButtonProviderInterface;
 
+/**
+ * "Back" button for the {Entity} edit form.
+ */
 class BackButton extends GenericButton implements ButtonProviderInterface
 {
     /**

@@ -47,14 +47,18 @@ PHP
 
 fill() { sed -e 's/{Vendor}/Acme/g; s/{ModuleName}/Blog/g; s/{EntityName}/Post/g; s/{entities}/posts/g' "$1"; }
 
+# Both skills generate the interface and the class from webapi's templates; each has its own di.xml.
+tpl="skills/webapi/templates"
+fill "$tpl/search-results-interface.php" > "$WORK/interface.php"
+fill "$tpl/search-results.php" > "$WORK/class.php"
+for file in search-results-interface.php search-results.php; do
+    grep -qF "\`webapi/templates/$file\`" skills/module-create/references/surfaces.md \
+        || { echo "FAIL: module-create does not generate from webapi's $file"; FAIL=1; }
+done
 for skill in module-create webapi; do
-    tpl="skills/$skill/templates"
-    type="$(fill "$tpl/di.xml" | tr '\n' ' ' \
+    type="$(fill "skills/$skill/templates/di.xml" | tr '\n' ' ' \
         | sed -n 's/.*for="Acme\\Blog\\Api\\Data\\PostSearchResultsInterface"[[:space:]]*type="\([^"]*\)".*/\1/p')"
     [ -n "$type" ] || { echo "FAIL: $skill: di.xml has no SearchResults preference"; FAIL=1; continue; }
-    fill "$tpl/search-results-interface.php" > "$WORK/interface.php"
-    rm -f "$WORK/class.php"
-    [ -f "$tpl/search-results.php" ] && fill "$tpl/search-results.php" > "$WORK/class.php"
     if ! php "$WORK/check.php" "$WORK/framework.php" "$WORK/interface.php" "$WORK/class.php" "$type" > "$WORK/out" 2>&1; then
         echo "FAIL: $skill: $type cannot be returned as PostSearchResultsInterface:"
         head -3 "$WORK/out" | sed 's/^/    /'

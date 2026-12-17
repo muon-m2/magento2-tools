@@ -19,6 +19,7 @@ type {Entity} {
     name: String!
     status: {Entity}Status
     created_at: String
+    updated_at: String
 }
 
 type {Entity}Listing {

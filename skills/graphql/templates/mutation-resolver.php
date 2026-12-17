@@ -36,7 +36,7 @@ class Create{Entity} implements ResolverInterface
      * @param array|null $args
      * @return array
      */
-    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
+    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null): array
     {
         if ($context->getExtensionAttributes()->getIsCustomer() === false) {
             throw new GraphQlAuthorizationException(__('Current customer does not have access'));
@@ -52,8 +52,10 @@ class Create{Entity} implements ResolverInterface
         $saved = $this->repository->save($entity);
 
         return [
-            'id' => $saved->getId(),
+            'id' => $saved->getEntityId(),
             'name' => $saved->getName(),
+            'created_at' => $saved->getCreatedAt(),
+            'updated_at' => $saved->getUpdatedAt(),
         ];
     }
 }

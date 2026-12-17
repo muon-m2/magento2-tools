@@ -251,12 +251,24 @@ done < <(find "$module_path" -type f -name '*.php' -print0)
 # the previous `@[a-zA-Z_]` pattern that flagged every PHPDoc tag (@param, @return, @api)
 # and made every compliant module fail (MC-1).
 forbidden_pattern='ObjectManager::getInstance\(\)|die\(|exit\(|var_dump\(|eval\(|print_r\(|\becho\b|\bprint\b|@[a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*\('
-forbidden_hits=$(grep -RlnE --include='*.php' "$forbidden_pattern" \
-    "$module_path" 2>/dev/null | grep -v '/Test/' || true)
+# Comment lines do not count: `@SuppressWarnings(…)` is a docblock tag that the PHPDoc rules ask for.
+forbidden_hits=$(grep -RnE --include='*.php' "$forbidden_pattern" "$module_path" 2>/dev/null \
+    | grep -vE '^[^:]*:[0-9]+:[[:space:]]*(\*|//|/\*)' | cut -d: -f1 | grep -v '/Test/' | sort -u || true)
 if [[ -n "$forbidden_hits" ]]; then
     fail "Forbidden constructs found: $(echo "$forbidden_hits" | tr '\n' ' ')"
 else
     ok "No forbidden constructs (ObjectManager, die, exit, var_dump, eval, echo, print, @ operator)"
+fi
+
+# Template text that was meant for the generator: a token without a value, or an example block.
+unfilled=$(grep -RnoE --include='*.php' --include='*.phtml' --include='*.xml' --include='*.graphqls' \
+    --include='*.json' --include='*.js' \
+    '(^|[^$])\{(Vendor|Module|ModuleName|Entity|EntityName|entity|entities|vendor_lower|module_lower|route)\}|EXAMPLE custom action' \
+    "$module_path" 2>/dev/null | cut -d: -f1,2 | sort -u || true)
+if [[ -n "$unfilled" ]]; then
+    while IFS= read -r hit; do fail "Unfilled template text: ${hit#"$module_path/"}"; done <<< "$unfilled"
+else
+    ok "No unfilled template text"
 fi
 
 # =============================================================================

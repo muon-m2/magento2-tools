@@ -9,35 +9,36 @@ declare(strict_types=1);
 namespace {Vendor}\{Module}\Controller\Adminhtml\{Entity};
 
 use Magento\Backend\App\Action;
+use Magento\Backend\App\Action\Context;
+use Magento\Backend\Model\View\Result\Forward;
 use Magento\Backend\Model\View\Result\ForwardFactory;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 
+/**
+ * Admin "new {Entity}" controller.
+ */
 class NewAction extends Action implements HttpGetActionInterface
 {
     public const ADMIN_RESOURCE = '{Vendor}_{Module}::{entity}';
 
     /**
-     * @var ForwardFactory
+     * @param \Magento\Backend\App\Action\Context $context
+     * @param \Magento\Backend\Model\View\Result\ForwardFactory $forwardFactory
      */
-    private $resultForwardFactory;
-
-    /**
-     * @param Action\Context $context
-     * @param ForwardFactory $resultForwardFactory
-     */
-    public function __construct(Action\Context $context, ForwardFactory $resultForwardFactory)
-    {
+    public function __construct(
+        Context $context,
+        private readonly ForwardFactory $forwardFactory,
+    ) {
         parent::__construct($context);
-        $this->resultForwardFactory = $resultForwardFactory;
     }
 
     /**
-     * Forward to the edit screen.
+     * Forward to the edit form, which renders empty without an id.
      *
      * @return \Magento\Backend\Model\View\Result\Forward
      */
-    public function execute()
+    public function execute(): Forward
     {
-        return $this->resultForwardFactory->create()->forward('edit');
+        return $this->forwardFactory->create()->forward('edit');
     }
 }

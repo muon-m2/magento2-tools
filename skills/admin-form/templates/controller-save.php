@@ -5,115 +5,97 @@
  *
  * A standard UI form posts FLAT field data — getPostValue() returns [{entity}_id, ...fields].
  * Do NOT unwrap a data/general key. Empty id is normalised to null before save. On failure the
- * input is stashed in the data persistor so the form repopulates.
+ * input is stashed in the data persistor, under the key the form DataProvider reads, so the form
+ * repopulates.
  */
 declare(strict_types=1);
 
 namespace {Vendor}\{Module}\Controller\Adminhtml\{Entity};
 
 use Magento\Backend\App\Action;
+use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\Request\DataPersistorInterface;
+use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Data\Form\FormKey\Validator as FormKeyValidator;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
-use {Vendor}\{Module}\Model\{Entity}Factory;
 use {Vendor}\{Module}\Api\{Entity}RepositoryInterface;
+use {Vendor}\{Module}\Model\{Entity}Factory;
 
+/**
+ * Admin {Entity} save controller.
+ */
 class Save extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = '{Vendor}_{Module}::{entity}';
 
     /**
-     * @var {Entity}RepositoryInterface
-     */
-    private ${entity}Repository;
-
-    /**
-     * @var {Entity}Factory
-     */
-    private ${entity}Factory;
-
-    /**
-     * @var DataPersistorInterface
-     */
-    private $dataPersistor;
-
-    /**
-     * @var FormKeyValidator
-     */
-    private $formKeyValidator;
-
-    /**
-     * @param Action\Context $context
-     * @param {Entity}RepositoryInterface ${entity}Repository
-     * @param {Entity}Factory ${entity}Factory
-     * @param DataPersistorInterface $dataPersistor
-     * @param FormKeyValidator $formKeyValidator
+     * @param \Magento\Backend\App\Action\Context $context
+     * @param \Magento\Framework\Data\Form\FormKey\Validator $formKeyValidator
+     * @param \{Vendor}\{Module}\Api\{Entity}RepositoryInterface $repository
+     * @param \{Vendor}\{Module}\Model\{Entity}Factory $entityFactory
+     * @param \Magento\Framework\App\Request\DataPersistorInterface $dataPersistor
      */
     public function __construct(
-        Action\Context $context,
-        {Entity}RepositoryInterface ${entity}Repository,
-        {Entity}Factory ${entity}Factory,
-        DataPersistorInterface $dataPersistor,
-        FormKeyValidator $formKeyValidator
+        Context $context,
+        private readonly FormKeyValidator $formKeyValidator,
+        private readonly {Entity}RepositoryInterface $repository,
+        private readonly {Entity}Factory $entityFactory,
+        private readonly DataPersistorInterface $dataPersistor,
     ) {
         parent::__construct($context);
-        $this->{entity}Repository = ${entity}Repository;
-        $this->{entity}Factory = ${entity}Factory;
-        $this->dataPersistor = $dataPersistor;
-        $this->formKeyValidator = $formKeyValidator;
     }
 
     /**
      * Persist the submitted form data.
      *
-     * @return \Magento\Backend\Model\View\Result\Redirect
+     * A posted id loads the existing record, so the save updates it instead of inserting a duplicate.
+     * "Save and Continue Edit" posts a `back` parameter and returns to the saved record.
+     *
+     * @return \Magento\Framework\Controller\Result\Redirect
      */
-    public function execute()
+    public function execute(): Redirect
     {
-        /** @var \Magento\Backend\Model\View\Result\Redirect $resultRedirect */
-        $resultRedirect = $this->resultRedirectFactory->create();
+        $redirect = $this->resultRedirectFactory->create();
 
         if (!$this->formKeyValidator->validate($this->getRequest())) {
             $this->messageManager->addErrorMessage(__('Invalid form key. Please try again.'));
-            return $resultRedirect->setPath('*/*/');
+            return $redirect->setPath('*/*/');
         }
 
         $data = $this->getRequest()->getPostValue();
-
         if (!$data) {
-            return $resultRedirect->setPath('*/*/');
+            return $redirect->setPath('*/*/');
         }
 
         $id = (int) ($data['{entity}_id'] ?? 0);
-        if (empty($data['{entity}_id'])) {
-            $data['{entity}_id'] = null;
-        }
+        $data['{entity}_id'] = $id ?: null;
 
         try {
-            $model = $id ? $this->{entity}Repository->getById($id) : $this->{entity}Factory->create();
-            $model->setData($data);
-            $this->{entity}Repository->save($model);
+            /** @var \{Vendor}\{Module}\Model\{Entity} $entity */
+            $entity = $id ? $this->repository->getById($id) : $this->entityFactory->create();
+            $entity->setData($data);
+            $this->repository->save($entity);
 
             $this->messageManager->addSuccessMessage(__('You saved the {Entity}.'));
-            $this->dataPersistor->clear('{vendor_lower}_{entity}');
+            $this->dataPersistor->clear('{vendor_lower}_{module_lower}_{entity}');
 
             if ($this->getRequest()->getParam('back')) {
-                return $resultRedirect->setPath(
-                    '*/*/edit',
-                    ['{entity}_id' => $model->getId(), '_current' => true]
-                );
+                return $redirect->setPath('*/*/edit', ['{entity}_id' => $entity->getId(), '_current' => true]);
             }
 
-            return $resultRedirect->setPath('*/*/');
+            return $redirect->setPath('*/*/');
         } catch (NoSuchEntityException $e) {
             $this->messageManager->addErrorMessage(__('This {Entity} no longer exists.'));
-            return $resultRedirect->setPath('*/*/');
+            return $redirect->setPath('*/*/');
+        } catch (LocalizedException $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
         } catch (\Exception $e) {
             $this->messageManager->addExceptionMessage($e, __('Something went wrong while saving the {Entity}.'));
-            $this->dataPersistor->set('{vendor_lower}_{entity}', $data);
-
-            return $resultRedirect->setPath('*/*/edit', ['{entity}_id' => $id ?: null, '_current' => true]);
         }
+
+        $this->dataPersistor->set('{vendor_lower}_{module_lower}_{entity}', $data);
+        return $redirect->setPath('*/*/edit', ['{entity}_id' => $id ?: null, '_current' => true]);
     }
 }

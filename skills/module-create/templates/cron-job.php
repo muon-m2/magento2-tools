@@ -12,7 +12,7 @@ use Psr\Log\LoggerInterface;
  * Idempotency: this job is safe to retry. Interrupted runs do not produce duplicate
  * work — each record is only processed when its state allows it.
  */
-class {JobName}
+class {CronJobName}
 {
     /**
      * @param \Psr\Log\LoggerInterface $logger
