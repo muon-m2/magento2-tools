@@ -112,6 +112,11 @@ has "the last answer of a gate" "$text" 'Approvals recorded: rca: rejected.'
 silent "an ordinary start" "$(compact_payload "$T" startup)"
 silent "a resumed session" "$(compact_payload "$T" resume)"
 
+has "an approval counts only with the user's answer" "$text" "user's answer in this conversation"
+mv "$P/.docs/runs/$RUN.json" "$tmp/elsewhere.json"; ln -s "$tmp/elsewhere.json" "$P/.docs/runs/$RUN.json"
+silent "a linked manifest is not read" "$(compact_payload "$T")"
+rm "$P/.docs/runs/$RUN.json"; mv "$tmp/elsewhere.json" "$P/.docs/runs/$RUN.json"
+
 echo "where the manifest is"
 ROOT_DIR="custom docs"
 other="$(start upgrade)"

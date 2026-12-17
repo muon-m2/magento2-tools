@@ -75,6 +75,7 @@ deleting the line that printed a secret does not un-leak it.
 | still_open | {N} | Includes every `pending-manual` item above. |
 | waived | {N} | Suppressed by `waivers.yml`; never counted closed. |
 | regressed | {N} | **Introduced by this run.** |
+| not comparable | {N} | Its check did not run, or failed, in the earlier audit. Neither new nor closed. |
 | skipped | {N} | Dimension could not be re-run — never counted closed. |
 
 Verdict: {From} → {To}. Score: {From} → {To}.

@@ -149,5 +149,17 @@ while read -r name _; do
     grep -qF "| \`$name\` |" skills/context/references/doctor.md || fail "doctor.md does not explain $name"
 done <<< "$OUT"
 
+# --- the debug snapshot adds two sections when the context has magerun2, and is unchanged without it
+snapshot() { # snapshot <magerun2 as JSON>
+    mkdir -p "$WORK/snap/bin"; cp "$WORK/magerun-stub" "$WORK/snap/bin/magerun2"
+    printf '{"runner":"","magento_cli":"true","magento_root":".","tools":{"magerun2":%s},"resolution_source":{"tools.magerun2":"path:magerun2"}}' "$1" \
+        > "$WORK/snap/context.json"
+    (cd "$WORK/snap" && PATH="$WORK/host:$PATH" CONTEXT_FILE=context.json bash "$ROOT/skills/debug/scripts/snapshot.sh" 2>&1)
+}
+snapshot '"bin/magerun2"' > "$WORK/with"; snapshot null > "$WORK/without"
+grep -q 'Environment check (magerun2)' "$WORK/with" && grep -q 'Last cron runs (magerun2)' "$WORK/with" \
+    && grep -q 'Cache fallback folder' "$WORK/with" || { fail "the snapshot does not show what magerun2 adds"; cat "$WORK/with"; }
+grep -q magerun2 "$WORK/without" && fail "the snapshot names magerun2 although the context has none"
+
 [ "$FAIL" -eq 0 ] && echo "PASS: magerun2 is found, and only its read-only commands run"
 exit "$FAIL"

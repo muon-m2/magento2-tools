@@ -7,7 +7,7 @@ command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not found"; exit 77;
 
 python3 -I - <<'PY'
 import re, sys
-RECORDS = ['feature', 'fix', 'remediate', 'upgrade', 'release', 'triage', 'module-create', 'review']
+RECORDS = ['feature', 'fix', 'remediate', 'upgrade', 'release', 'triage', 'module-create', 'review', 'deploy']
 RESUMES = ['fix', 'remediate', 'upgrade']
 REF = 'skills/context/references/'
 bad = []

@@ -414,6 +414,9 @@ def waivers(path, scripts):
         note(f'{path}: {expired} expired, so these findings are reported again')
 
 
+RUN = '20260101T000000Z-fix-000000'   # of the sample for run-tracker.sh
+
+
 def hooks(plugin, work):
     section('Hooks')
     folder = os.path.join(plugin, 'hooks')
@@ -434,10 +437,21 @@ def hooks(plugin, work):
 
     prompt = json.dumps({'hook_event_name': 'UserPromptSubmit', 'prompt': '/magento2-tools:review Acme_Demo',
                          'transcript_path': transcript})
+    os.makedirs(os.path.join(shop, '.docs/runs'))
+    with open(os.path.join(shop, '.docs/runs', RUN + '.json'), 'w', encoding='utf-8') as fh:
+        json.dump({'schemaVersion': '1.1', 'runId': RUN, 'skill': 'fix', 'outcome': 'running', 'phases': []}, fh)
+    run_transcript = os.path.join(work, 'run.jsonl')
+    with open(run_transcript, 'w', encoding='utf-8') as fh:
+        fh.write(json.dumps({'type': 'assistant', 'message': {'content': [
+            {'type': 'tool_use', 'id': 't1', 'name': 'Bash', 'input': {
+                'command': f'DOCS_ROOT=.docs bash run-manifest.sh phase {RUN} 1 started'}}]}}) + '\n')
+    compacted = json.dumps({'hook_event_name': 'SessionStart', 'source': 'compact', 'cwd': shop,
+                            'transcript_path': run_transcript})
     samples = {   # input, exit code, text in stdout
         'guard-docs-path.sh': ('blocks reports in the wrong folder', [(write_to('app/code/.docs/a.md'), 2, ''),
                                                                       (write_to('.docs/a.md'), 0, '')]),
         'context-budget.sh': ('warns in a long conversation', [(prompt, 0, 'systemMessage')]),
+        'run-tracker.sh': ('names the open run after a compaction', [(compacted, 0, RUN), (prompt, 0, '')]),
     }
     env = dict(os.environ, CLAUDE_PROJECT_DIR=shop, MAGENTO2_TOOLS_CTX_WARN='1000')
     for name in listed:

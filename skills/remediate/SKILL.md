@@ -188,7 +188,7 @@ are several, the one with `outputKind=audit`. Take the path from the plan. The n
 be a later run.
 
 `audit` re-runs the dimensions that produced the baseline and diffs by fingerprint into
-`closed` / `still_open` / `waived` / `regressed` / `skipped`. **The closure document is
+`closed` / `still_open` / `waived` / `regressed` / `skipped` / `not_comparable`. **The closure document is
 `audit`'s artifact, not this skill's** — exactly one skill owns verdicts and scores. This
 skill links to it.
 

@@ -25,6 +25,8 @@ test after, and roll back on any failure.
 - **Production gating.** Deploys to production require: an explicit `--env=production`
   flag AND an interactive confirmation. `--yes --env=production` is rejected unless
   `--i-know-what-im-doing` is also passed.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Dry run.** `--dry-run` runs Phases 0–2 only, writes the validation report and exits. It asks
   nothing and runs no `setup:upgrade`, cache flush, static-content deploy or maintenance toggle.
 - **Snapshot before high-risk steps.** Every production deploy first asks "snapshot before deploy? (y/n)". The
@@ -85,7 +87,7 @@ these stops the deploy. 2: usage or environment error. "Pending work" in `refere
 
 Build the **deploy plan** as an ordered list of commands. Use the template matching the
 target environment from `references/deploy-plan-templates.md`. Present it with `templates/plan.md`; fill `{skill_versions}`
-with the output of `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh deploy context`.
+with the output of `M2_RUN_ID=<run id> bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh deploy context`.
 Put the output of `pending.sh` under "Pending Work", before the question. Never present UNKNOWN as nothing pending. A
 pending item that no step of the plan covers: say so.
 
@@ -189,7 +191,7 @@ Write to `{output_root}/deployments/deploy-{env}-{timestamp}.md` AND the JSON si
 
 ```
 /deploy --module=<Vendor>_<Module>[,<Vendor>_<Module>…] [--env=local|staging|production] [--strict]
-        [--yes] [--dry-run] [--snapshot [--include-db] [--include-vendor]] [--full] [--docs-root=<path>]
+        [--yes] [--dry-run] [--snapshot [--include-db] [--include-vendor]] [--full] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 Bare `<Vendor>_<Module>` arguments work too. Shared flags, old spellings and the limits of `--yes`:

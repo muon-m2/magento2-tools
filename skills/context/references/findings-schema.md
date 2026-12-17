@@ -177,7 +177,8 @@ fingerprint, plus the two deltas:
 
 | Field | Required | Notes |
 |---|---|---|
-| closure | Yes | `{closed[], still_open[], waived[], regressed[], skipped[]}`, each an array of fingerprints. |
+| closure | Yes | `{closed[], still_open[], waived[], regressed[], skipped[], not_comparable[]}`, each an array of fingerprints. |
+| comparison | Yes | `{same_dimensions, baseline_only[], current_only[], failed_in_baseline[], failed_now[]}`: what the two audits cannot be compared on. |
 | verdict_delta | Yes | `{from, to}` — the release-readiness verdict before and after. |
 | score_delta | Yes | `{from, to}` — the numeric score before and after. |
 
