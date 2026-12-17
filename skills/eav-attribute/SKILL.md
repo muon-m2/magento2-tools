@@ -2,12 +2,9 @@
 name: eav-attribute
 version: 1.3.2
 description: >-
-  Add a Magento 2 EAV attribute (product, customer, customer-address, or category) via
-  an idempotent data patch. Use when the user wants to add a product/customer/category
-  attribute. Handles scope (global/website/store), input type, backend/source/frontend
-  models, indexer registration, form/grid visibility, and admin section assignment.
-  Produces a Setup/Patch/Data/ class that passes magento2-tools:review. For non-EAV or bulk
-  data seeding/migration use magento2-tools:data-migration.
+  Add a product, customer, customer address or category attribute (EAV) to Magento 2 through an
+  idempotent data patch, with scope, input type, source/backend/frontend models and form or grid
+  visibility. For other data seeding or migration use data-migration.
 ---
 
 # Magento 2 EAV Attribute
@@ -35,26 +32,20 @@ indexer integration.
   any backend/source model wiring — plus **idempotency** (patch runs twice → no duplicate, no
   error). Behaviour-bearing source/backend models get a test-first **unit** test (e.g. the source
   model's `toOptionArray()`). See `context/references/tdd-discipline.md`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
-  standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
-  `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`).
 
 ### Phase 1 — Resolve Inputs
 
@@ -80,7 +71,8 @@ Ask for any missing values:
 | Apply to product types            | all     | Restrict to simple, configurable, etc.                                        |
 | Form / grid visibility (customer) | varies  | `is_used_in_grid`, `is_visible_in_grid` etc.                                  |
 
-See `references/entity-types.md`, `references/input-types.md`, `references/scope-rules.md`.
+Read `references/input-types.md` before you settle the input type (it names the required models), `references/entity-types.md`
+for the entity, and `references/scope-rules.md` when the scope is not clear.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -93,8 +85,7 @@ Present the file plan:
 - Optionally: indexer/system attribute registration in `etc/indexer.xml`
 - Optionally: DI binding for source model in `etc/di.xml`
 
-Wait for approval:
-`context/references/approval-gate.md`.
+Wait for approval: `context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -116,11 +107,11 @@ entity-specific template:
 - `templates/eav-add-customer-address-attribute-patch.php`
 - `templates/eav-add-category-attribute-patch.php`
 
-Plus companion templates as needed:
+Plus companion templates as needed, each after its reference:
 
-- `templates/source-model.php`
-- `templates/backend-model.php`
-- `templates/frontend-model.php`
+- `templates/source-model.php` — `references/source-model-patterns.md`
+- `templates/backend-model.php` — `references/backend-model-patterns.md`
+- `templates/frontend-model.php` — `references/frontend-impact.md`, also for listing, sorting, search and layered nav
 
 ### Phase 4 — Verify
 
@@ -129,14 +120,9 @@ Plus companion templates as needed:
   (it failed before 3B); run the affected module's suite to confirm nothing else broke.
 - `composer validate` if composer.json was modified.
 - Verify dependencies in `getDependencies()` reference existing classes.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP
-  files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that
-  already carry it). When adding a `composer.json` `require` entry, resolve a **bounded**
-  constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 
 ### Phase 5 — Report
 
@@ -147,10 +133,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - Next steps: `bin/magento setup:upgrade`, a reindex hint if the attribute is searchable /
   filterable, a cache flush hint
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -158,9 +141,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 /eav-attribute --entity=product --code=acme_color --label="Acme Color" --type=select --module=Acme_Catalog [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -175,54 +156,21 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/eav-attributes/{Vendor}_{Module}-eav-{code}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/eav-attributes/`; otherwise default to
-`{ctx.docs_root}/eav-attributes/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/entity-types.md` — per-entity-type input map.
-- `references/input-types.md` — each input type's required backend/source model.
-- `references/scope-rules.md` — global vs website vs store semantics.
-- `references/source-model-patterns.md` — standard source model implementations.
-- `references/backend-model-patterns.md` — standard backend model implementations.
-- `references/frontend-impact.md` — listing, sorting, search, layered nav.
-- `context/references/tdd-discipline.md` — shared test-first loop applied in Phase 3A
-  (integration patterns: `test-generate/references/integration-patterns.md`).
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/entity-types.md` — Phase 1: per-entity-type input map.
+- `references/input-types.md` — Phase 1: each input type's required backend/source model.
+- `references/scope-rules.md` — Phase 1, unclear scope: global vs website vs store semantics.
+- `references/source-model-patterns.md` — Phase 3, a source model: standard source model implementations.
+- `references/backend-model-patterns.md` — Phase 3, a backend model: standard backend model implementations.
+- `references/frontend-impact.md` — Phase 3, a storefront attribute: listing, sorting, search, layered nav.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/eav-add-product-attribute-patch.php`
-- `templates/eav-add-customer-attribute-patch.php`
-- `templates/eav-add-customer-address-attribute-patch.php`
-- `templates/eav-add-category-attribute-patch.php`
-- `templates/source-model.php`
-- `templates/backend-model.php`
-- `templates/frontend-model.php`
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. This skill's templates use the
-`{Vendor}` / `{Module}` / `{Entity}` convention (both that and the module-create
-`{ModuleName}` / `{EntityName}` convention are registered and accepted). Every token used
-must be in the Registry there — `tests/test-placeholder-tokens.sh` enforces it.
-
-(Near-identical EAV patch templates also exist in `module-create/templates/`
-(`eav-add-*-attribute-patch.php`). They are **not** identical: this skill's copies are the
-canonical ones for EAV work because they add the `getAttribute()` idempotency short-circuit
-and the `try/finally` around `startSetup()/endSetup()`. Prefer this skill's templates; the
-module-create copies are the simpler scaffolding variant. Single-sourcing the two sets is
-tracked as a follow-up.)
+Every file in `templates/` is named in Phase 3. `module-create` uses these same files for a new module.
 
 ## Acceptance Criteria
 

@@ -1,0 +1,396 @@
+[
+  {
+    "id": "perf-audit/n_plus_one",
+    "title": "No query inside a loop",
+    "rule": "Data for a list is loaded once before the loop, not once per item.",
+    "why": "A list of 50 items makes 51 queries, and the number grows with the catalog. On the storefront and in GraphQL lists this is what makes a page slow. In a GraphQL field use BatchResolverInterface.",
+    "covers": [
+      {
+        "ids": [
+          "n_plus_one_repo"
+        ],
+        "rule": "A repository get() or getById() inside foreach."
+      },
+      {
+        "ids": [
+          "n_plus_one_load"
+        ],
+        "rule": "A factory create()->load() inside foreach."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Service/AddExtras.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Service;",
+          "",
+          "class AddExtras",
+          "{",
+          "    public function execute(array $products): void",
+          "    {",
+          "        $ids = array_map(static fn ($product) => $product->getId(), $products);",
+          "        $criteria = $this->criteriaBuilder->addFilter('product_id', $ids, 'in')->create();",
+          "        $extras = [];",
+          "        foreach ($this->extraRepository->getList($criteria)->getItems() as $extra) {",
+          "            $extras[$extra->getProductId()] = $extra;",
+          "        }",
+          "        foreach ($products as $product) {",
+          "            $product->setExtra($extras[$product->getId()] ?? null);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/slow_query",
+    "title": "Queries use an index and have a limit",
+    "rule": "A column in WHERE, JOIN or ORDER BY of a frequent query has an index, and only the needed columns are read.",
+    "why": "Without an index the database reads the whole table. It is fast on the test data and slow after a year of orders.",
+    "examples": [
+      {
+        "file": "etc/db_schema.xml",
+        "code": [
+          "<schema xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <table name=\"acme_export_log\" resource=\"default\" engine=\"innodb\" comment=\"Acme Export Log\">",
+          "        <column xsi:type=\"int\" name=\"log_id\" unsigned=\"true\" nullable=\"false\" identity=\"true\" comment=\"Log ID\"/>",
+          "        <column xsi:type=\"varchar\" name=\"status\" nullable=\"false\" length=\"16\" comment=\"Status\"/>",
+          "        <constraint xsi:type=\"primary\" referenceId=\"PRIMARY\">",
+          "            <column name=\"log_id\"/>",
+          "        </constraint>",
+          "        <index referenceId=\"ACME_EXPORT_LOG_STATUS\" indexType=\"btree\">",
+          "            <column name=\"status\"/>",
+          "        </index>",
+          "    </table>",
+          "</schema>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/cache",
+    "title": "Cached data and bounded collections",
+    "rule": "Collections have a filter and a page size, and the cache types stay enabled in production.",
+    "why": "A collection without bounds loads the whole table into memory. A disabled cache type, or one that is flushed all the time, makes every request do the full work again.",
+    "covers": [
+      {
+        "ids": [
+          "full_collection"
+        ],
+        "rule": "getCollection()->getItems() without a filter or a page size."
+      },
+      {
+        "ids": [
+          "runtime-cache"
+        ],
+        "rule": "Status of the cache types. full_page, block_html and config must be enabled in production."
+      },
+      {
+        "ids": [
+          "runtime-redis"
+        ],
+        "rule": "Redis statistics. On a warm cache hits / (hits + misses) should be high."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Model/NewestItems.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "class NewestItems",
+          "{",
+          "    public function get(): array",
+          "    {",
+          "        return $this->collectionFactory->create()",
+          "            ->addFieldToFilter('is_active', 1)",
+          "            ->setOrder('created_at', 'DESC')",
+          "            ->setPageSize(20)",
+          "            ->getItems();",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/cache-identity",
+    "title": "A cached block names its cache tags",
+    "rule": "A block with cacheable content implements IdentityInterface and returns the tags of every entity it shows. Its cache key has every value that changes the output.",
+    "why": "Without the tag the page cache keeps the old page after the entity is saved. Without the store, currency or customer group in the key, one visitor sees the output of another.",
+    "covers": [
+      {
+        "ids": [
+          "block_no_identity"
+        ],
+        "rule": "A block that extends Template or AbstractBlock without getIdentities()."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Block/Item.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Block;",
+          "",
+          "use Magento\\Catalog\\Model\\Product;",
+          "use Magento\\Framework\\DataObject\\IdentityInterface;",
+          "use Magento\\Framework\\View\\Element\\Template;",
+          "",
+          "class Item extends Template implements IdentityInterface",
+          "{",
+          "    public function getIdentities(): array",
+          "    {",
+          "        return [Product::CACHE_TAG . '_' . (int)$this->getData('product_id')];",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/cache-lifetime",
+    "title": "A heavy block is cached long enough",
+    "rule": "An expensive block sets a cache lifetime, and no block of a public page is marked cacheable=\"false\".",
+    "why": "One block with cacheable=\"false\" takes the whole page out of the full page cache. Content of one customer belongs in private content, loaded after the page.",
+    "examples": [
+      {
+        "file": "view/frontend/layout/acme_catalog_index_index.xml",
+        "code": [
+          "<page xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <body>",
+          "        <referenceContainer name=\"content\">",
+          "            <block class=\"Acme\\Catalog\\Block\\Item\" name=\"acme.item\" template=\"Acme_Catalog::item.phtml\">",
+          "                <arguments>",
+          "                    <argument name=\"cache_lifetime\" xsi:type=\"number\">86400</argument>",
+          "                </arguments>",
+          "            </block>",
+          "        </referenceContainer>",
+          "    </body>",
+          "</page>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/constructor-work",
+    "title": "A constructor only stores its arguments",
+    "rule": "No query, HTTP call or file access in __construct().",
+    "why": "DI builds the object on many requests that never use it, also in the CLI and during di:compile. Do the work in the method that needs it. Inject a heavy dependency as a \\Proxy through di.xml.",
+    "covers": [
+      {
+        "ids": [
+          "constructor_db"
+        ],
+        "rule": "getConnection() in a constructor."
+      },
+      {
+        "ids": [
+          "constructor_http"
+        ],
+        "rule": "An HTTP call in a constructor."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Model/Rates.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Shipping\\Model;",
+          "",
+          "use Magento\\Framework\\App\\ResourceConnection;",
+          "",
+          "class Rates",
+          "{",
+          "    private ?array $rates = null;",
+          "",
+          "    public function __construct(private readonly ResourceConnection $resource)",
+          "    {",
+          "    }",
+          "",
+          "    public function get(): array",
+          "    {",
+          "        if ($this->rates === null) {",
+          "            $connection = $this->resource->getConnection();",
+          "            $this->rates = $connection->fetchPairs(",
+          "                $connection->select()->from($this->resource->getTableName('acme_rate'), ['code', 'price'])",
+          "            );",
+          "        }",
+          "",
+          "        return $this->rates;",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/plugin-hotpath",
+    "title": "Cheap plugins on frequent methods",
+    "rule": "A plugin on a method that runs often is a before or after plugin, does little, and has a sortOrder.",
+    "why": "An around plugin runs the rest of the chain as a callback, which costs time on each call and makes the stack hard to read. It also drops the original when it does not call $proceed.",
+    "covers": [
+      {
+        "ids": [
+          "around_plugin"
+        ],
+        "rule": "A method that starts with `around`. Fine when the original must run conditionally."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Plugin/ProductNamePlugin.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Plugin;",
+          "",
+          "use Magento\\Catalog\\Model\\Product;",
+          "",
+          "class ProductNamePlugin",
+          "{",
+          "    public function afterGetName(Product $subject, ?string $result): ?string",
+          "    {",
+          "        return $result === null ? null : trim($result);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/storefront-http",
+    "title": "No remote call while a page renders",
+    "rule": "Blocks, view models and resolvers make no HTTP call. Data comes from a cache that cron or a queue fills; a call that cannot move has a short timeout and a fallback.",
+    "why": "The page waits for the other server. When that one is slow, all PHP workers wait, and the shop is down.",
+    "covers": [
+      {
+        "ids": [
+          "storefront_curl"
+        ],
+        "rule": "cURL or an HTTP client in a block class."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Model/StockFeed.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Stock\\Model;",
+          "",
+          "class StockFeed",
+          "{",
+          "    public function get(string $sku): ?string",
+          "    {",
+          "        // filled by Acme\\Stock\\Cron\\RefreshFeed",
+          "        return $this->cache->load('acme_stock_' . hash('sha256', $sku)) ?: null;",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/cron-batch",
+    "title": "Cron jobs and consumers work in portions",
+    "rule": "A cron job or consumer reads a limited number of rows per pass and can go on where it stopped.",
+    "why": "Without a limit, the job needs more memory and time each month, until one run overlaps the next or dies half way.",
+    "examples": [
+      {
+        "file": "Cron/ExportOrders.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Cron;",
+          "",
+          "class ExportOrders",
+          "{",
+          "    private const BATCH = 200;",
+          "",
+          "    public function execute(): void",
+          "    {",
+          "        $orders = $this->collectionFactory->create()",
+          "            ->addFieldToFilter('acme_exported', 0)",
+          "            ->setPageSize(self::BATCH);",
+          "        foreach ($orders as $order) {",
+          "            $this->exporter->export($order);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/indexer",
+    "title": "Indexers are valid and update by schedule",
+    "rule": "No index stays `invalid` or `processing`, and indexers run in the mode \"Update by Schedule\".",
+    "why": "In \"Update on Save\" each save in the admin waits for the index. An index that hangs shows customers old prices and stock.",
+    "covers": [
+      {
+        "ids": [
+          "runtime-indexer"
+        ],
+        "rule": "Output of indexer:status. Look for `Reindex required` and a growing schedule backlog."
+      }
+    ],
+    "examples": [
+      {
+        "file": "etc/mview.xml",
+        "code": [
+          "<config>",
+          "    <view id=\"acme_item_index\" class=\"Acme\\Catalog\\Model\\Indexer\\Item\" group=\"indexer\">",
+          "        <subscriptions>",
+          "            <table name=\"acme_item\" entity_column=\"item_id\"/>",
+          "        </subscriptions>",
+          "    </view>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "perf-audit/queue",
+    "title": "Queue consumers run and keep up",
+    "rule": "Every declared consumer is registered and running, and the number of waiting messages does not grow.",
+    "why": "A consumer that does not run shows no error. Messages pile up, and exports or mass updates never happen.",
+    "covers": [
+      {
+        "ids": [
+          "runtime-queue"
+        ],
+        "rule": "Output of queue:consumers:list. Compare it with the queue_consumer.xml files."
+      }
+    ],
+    "examples": [
+      {
+        "file": "app/etc/env.php",
+        "code": [
+          "<?php",
+          "return [",
+          "    'cron_consumers_runner' => [",
+          "        'cron_run' => true,",
+          "        'max_messages' => 1000,",
+          "        'consumers' => [],",
+          "    ],",
+          "];"
+        ]
+      }
+    ]
+  }
+]

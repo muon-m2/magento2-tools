@@ -37,27 +37,22 @@ When two subagents reach contradictory conclusions about the same code location,
 
 ## Subtask Split
 
-- **Architecture/API:** registration, Composer metadata, module dependencies, DI, service contracts, repositories,
-  resource models, declarative schema, setup patches.
-- **Security:** auth, ACL, CSRF, escaping, secrets, tokens, SQL/file/redirect risks, web APIs, GraphQL, public
-  endpoints.
-- **Frontend/admin:** layout XML, PHTML, blocks, view models, email templates, UI components, JS/CSS, admin
-  `system.xml`.
-- **Testing/tooling:** unit/integration/API/MFTF coverage, test quality, static-analysis results, Composer/package
-  warnings.
-- **Performance/operations:** collections, indexes, cron, queues, plugins, observers, cache identities, remote calls,
-  data retention.
+One subtask per dimension: Architecture/API, Security, Frontend/admin, Testing/tooling,
+Performance/operations. `agents/reviewer.md` defines the scope of each and the checklist file it reads. The
+name of the dimension is enough in the brief: do not read the checklists yourself to paste them into it.
 
 ## Claude Code Agent Guidance
 
 Spawn subagents with the `Agent` tool. Prefer the plugin's first-party `subagent_type: 'reviewer'`
-(a read-only Magento reviewer that loads this checklist + the shared severity scale, defined in
-`agents/reviewer.md`) for the Security, Architecture, Frontend, Testing, and Performance
+(a read-only Magento reviewer that loads the checklist of its dimension and the shared severity scale)
+for the Security, Architecture, Frontend, Testing, and Performance
 dimensions — dispatch one per subtask scope. Use `subagent_type: 'explorer'` for bounded evidence
 collection / file inventory when you only need files located, not judged. If `reviewer` is
-unavailable in the session, fall back to `subagent_type: 'claude'`. Pass the module path and subtask
-scope in the prompt, and the path of `.claude/m2/rules.md` when the project has one. Each subagent
-must receive a self-contained brief — it has no access to the parent conversation.
+unavailable in the session, fall back to `subagent_type: 'claude'` and give it the path of the plugin's
+`agents/reviewer.md` to follow. Pass the module path and the dimension in the prompt, whether the run is
+quick or without Tier 3, and the path of `.claude/m2/rules.md` when the project has one. Each subagent
+must receive a self-contained brief — it has no access to the parent conversation. Give it the path
+of the task brief, as "Subagent dispatch" in `context/references/execution-modes.md` describes.
 
 For the **inventory / comprehension step** (understanding the module's execution paths, extension
 points, and cross-module dependencies before judging them), prefer

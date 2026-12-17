@@ -5,7 +5,7 @@
 #   ./scripts/resolve-context.sh [--no-cache]
 #
 # Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
-# Returns a single JSON object matching the schema in SKILL.md.
+# Returns a single JSON object matching references/context-schema.md.
 # Exits 0 on success, even when some fields can't be resolved (those become null).
 
 set -euo pipefail
@@ -114,8 +114,9 @@ M2_FILE=""
 
 # The cache key folds in everything that can change resolution: the lock/json/CLAUDE.md
 # hashes, the optional .claude/m2.json override file, and the M2_* env overrides — so
-# changing any override busts the cache instead of returning a stale result.
-CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-}"
+# changing any override busts the cache instead of returning a stale result. `doc` is the shape of the
+# document: raise it with a new field, so that a cache written by an older plugin version is not used.
+CACHE_KEY="lock:$(hash_file "${LOCK_FILE:-/dev/null}");json:$(hash_file "${JSON_FILE:-/dev/null}");claude:$(hash_file "${CLAUDE_FILE:-/dev/null}");m2:$(hash_file "${M2_FILE:-/dev/null}");env:${M2_MAGENTO_ROOT:-}|${M2_PHP_CONTAINER:-};doc:2"
 
 # --- Cache check ---
 # The cache key busts on content change (lock/json/CLAUDE.md/m2.json hashes + env overrides),
@@ -619,6 +620,8 @@ fi
 # --- Theme ---
 # Probe app/etc/config.php for the active theme before falling back to composer dependency
 # evidence. If nothing is found, leave frontend null and admin null — honest gaps rule.
+# What marks a theme family (package names, theme codes) is data: `detect` in ../themes/<family>.json.
+THEME_PRESETS="${SCRIPT_DIR}/../themes"
 THEME_FRONTEND="null"
 THEME_FRONTEND_SRC=""
 THEME_ADMIN="null"
@@ -665,11 +668,13 @@ fi
 # Hyva-from-composer is evidence of an installed package, not necessarily the active theme.
 # Only set if we still have no frontend evidence.
 if [[ "$THEME_FRONTEND" == "null" && -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
-    has_hyva=$(php -r "
-        \$d = json_decode(file_get_contents('$COMPOSER_JSON'), true);
-        \$r = \$d['require'] ?? [];
-        foreach (\$r as \$k => \$v) { if (strpos(\$k, 'hyva-themes/') === 0) { echo 'yes'; exit; } }
-    " 2>/dev/null)
+    has_hyva=$(php -r '
+        $d = json_decode(file_get_contents($argv[1]), true);
+        $marks = json_decode(file_get_contents($argv[2]), true)["detect"]["packages"];
+        foreach (array_keys($d["require"] ?? []) as $k) {
+            foreach ($marks as $m) { if (strpos((string) $k, $m) === 0) { echo "yes"; exit; } }
+        }
+    ' "$COMPOSER_JSON" "${THEME_PRESETS}/hyva.json" 2>/dev/null || true)
     if [[ "$has_hyva" == "yes" ]]; then
         THEME_FRONTEND="hyva"
         THEME_FRONTEND_SRC="${COMPOSER_JSON}:hyva-themes/* dependency (installed, active-theme unverified)"
@@ -690,22 +695,28 @@ fi
 # The vendor glob is pinned to package roots so a theme.xml buried in some package's test
 # fixtures cannot be mistaken for an installed theme.
 THEME_MAP_JSON="{}"
+THEME_CHAIN_JSON="null"
 if command -v php >/dev/null 2>&1; then
     theme_probe=$(php -r '
         $root = rtrim($argv[1], "/");
         $known = $argv[2];
+        $marks = json_decode((string) file_get_contents($argv[3]), true)["detect"]["theme_code"] ?? [];
 
-        $parentOf = static function (string $xml): string {
+        // Theme names come from files of third parties and are printed later. Only a plain code counts,
+        // so that text with a line break cannot pass as a line of our own output.
+        $isCode = static fn (string $c): bool => (bool) preg_match("#\\A[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\\z#", $c);
+
+        $parentOf = static function (string $xml) use ($isCode): string {
             if (!is_file($xml)) { return ""; }
             $c = (string) file_get_contents($xml);
-            return preg_match("#<parent>\s*([^<]+?)\s*</parent>#", $c, $m) ? trim($m[1]) : "";
+            return preg_match("#<parent>\s*([^<]+?)\s*</parent>#", $c, $m) && $isCode(trim($m[1])) ? trim($m[1]) : "";
         };
 
         $themes = [];
 
         foreach (glob($root . "/app/design/frontend/*/*/theme.xml") ?: [] as $xml) {
             $path = basename(dirname(dirname($xml))) . "/" . basename(dirname($xml));
-            $themes[$path] = $parentOf($xml);
+            if ($isCode($path)) { $themes[$path] = $parentOf($xml); }
         }
 
         foreach (glob($root . "/vendor/*/*/registration.php") ?: [] as $reg) {
@@ -714,7 +725,7 @@ if command -v php >/dev/null 2>&1; then
             // Matches both the single-line and the multi-line (trailing-comma) call forms.
             if (!preg_match("#[\x27\"]frontend/([^\x27\"]+)[\x27\"]#", $c, $m)) { continue; }
             $path = trim($m[1]);
-            if ($path === "" || isset($themes[$path])) { continue; }
+            if (!$isCode($path) || isset($themes[$path])) { continue; }
             $themes[$path] = $parentOf(dirname($reg) . "/theme.xml");
         }
 
@@ -730,16 +741,19 @@ if command -v php >/dev/null 2>&1; then
         }
         sort($leaves);
 
-        $pick = $known !== "" ? $known : ($leaves[0] ?? "");
+        $pick = $isCode($known) ? $known : ($leaves[0] ?? "");
 
         // Walk the chain over the WHOLE map, so a vendor-packaged ancestor resolves too.
+        // The chain itself goes into theme.chain: theme-preset.sh reads the family from it.
         $ancestor = "";
         $cur = $pick;
         $seen = [];
         for ($i = 0; $i < 10; $i++) {
             if ($cur === "" || isset($seen[$cur])) { break; }
             $seen[$cur] = true;
-            if (stripos($cur, "breeze") !== false) { $ancestor = $cur; break; }
+            foreach ($marks as $m) {
+                if ($ancestor === "" && stripos($cur, $m) !== false) { $ancestor = $cur; }
+            }
             $cur = $themes[$cur] ?? "";
         }
 
@@ -748,12 +762,14 @@ if command -v php >/dev/null 2>&1; then
             "ancestor" => $ancestor,
             "leaves" => count($leaves),
             "discovered" => count($themes),
+            "chain" => array_keys($seen),
             "map" => $themes,
         ]);
-    ' "$MAGENTO_ROOT" "$([[ "$THEME_FRONTEND" == "null" ]] && echo "" || echo "$THEME_FRONTEND")" 2>/dev/null || echo "")
+    ' "$MAGENTO_ROOT" "$([[ "$THEME_FRONTEND" == "null" ]] && echo "" || echo "$THEME_FRONTEND")" "${THEME_PRESETS}/breeze.json" 2>/dev/null || echo "")
 
     if [[ -n "$theme_probe" ]]; then
         THEME_MAP_JSON="$theme_probe"
+        THEME_CHAIN_JSON=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo json_encode(($d["chain"] ?? []) ?: null, JSON_UNESCAPED_SLASHES);' 2>/dev/null)
         fs_pick=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo $d["pick"] ?? "";' 2>/dev/null)
         fs_leaves=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo (int)($d["leaves"] ?? 0);' 2>/dev/null)
         fs_found=$(printf '%s' "$theme_probe" | php -r '$d=json_decode(stream_get_contents(STDIN),true); echo (int)($d["discovered"] ?? 0);' 2>/dev/null)
@@ -786,12 +802,13 @@ if [[ -f "$COMPOSER_JSON" ]] && command -v php >/dev/null 2>&1; then
     BREEZE_PACKAGES_JSON=$(php -r '
         $d = json_decode(file_get_contents($argv[1]), true);
         $r = (is_array($d) && isset($d["require"]) && is_array($d["require"])) ? $d["require"] : [];
+        $marks = json_decode((string) file_get_contents($argv[2]), true)["detect"]["packages"] ?? [];
         $hit = [];
-        foreach ($r as $k => $v) {
-            if (preg_match("#^swissup/(breeze-|module-breeze)#", (string) $k)) { $hit[] = $k; }
+        foreach (array_keys($r) as $k) {
+            foreach ($marks as $m) { if (strpos((string) $k, $m) === 0) { $hit[] = $k; break; } }
         }
-        echo json_encode(array_values($hit));
-    ' "$COMPOSER_JSON" 2>/dev/null || echo "[]")
+        echo json_encode($hit);
+    ' "$COMPOSER_JSON" "${THEME_PRESETS}/breeze.json" 2>/dev/null || echo "[]")
     [[ -z "$BREEZE_PACKAGES_JSON" ]] && BREEZE_PACKAGES_JSON="[]"
     if [[ "$BREEZE_PACKAGES_JSON" != "[]" ]]; then
         BREEZE_INSTALLED="true"
@@ -974,6 +991,7 @@ cat > "$CACHE_TMP" <<EOF
   "theme": {
     "frontend": $(json_or_null "$THEME_FRONTEND"),
     "frontend_source": $(json_or_null "$THEME_FRONTEND_SRC"),
+    "chain": ${THEME_CHAIN_JSON:-null},
     "adminhtml": $(json_or_null "$THEME_ADMIN"),
     "adminhtml_source": $(json_or_null "$THEME_ADMIN_SRC"),
     "breeze": {

@@ -1,62 +1,41 @@
 # DI Graph Walk
 
-## Files to Read
-
-DI configuration lives in these files (per module + Magento core):
-
-```
-etc/di.xml                     # Global
-etc/frontend/di.xml            # Frontend area
-etc/adminhtml/di.xml           # Admin area
-etc/webapi_rest/di.xml         # REST API area
-etc/webapi_soap/di.xml         # SOAP API area
-etc/graphql/di.xml             # GraphQL area
-```
-
-Read all of them for a complete picture; area-specific files override the global one.
-
-## Resolving an Interface
-
-For `Magento\Catalog\Api\ProductRepositoryInterface`:
-
-1. Search every `di.xml` for `<preference for="Magento\Catalog\Api\ProductRepositoryInterface">`.
-2. Multiple matches: the latest-loaded module wins. Magento's module loading order is
-   defined by `<sequence>` blocks in `module.xml`.
-3. Report all preferences found, with the winning one marked.
-
-## Finding Plugins
-
-For `Magento\Catalog\Model\Product`:
+How to read the answer of `wiring-query.sh`, and what it does not cover.
 
 ```bash
-grep -rE '<type\s+name="Magento\\Catalog\\Model\\Product">' src/app/code/*/etc vendor/*/*/etc 2>/dev/null
+bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh" --class='Magento\Catalog\Api\ProductRepositoryInterface'
 ```
 
-Within each match, look for `<plugin name="..." type="..." sortOrder="..."/>`.
+It covers every `di.xml` of Magento core, Composer packages and `app/code`, also in `src/` and in linked packages.
 
-Sort plugins by `sortOrder` (ascending); within the same sortOrder, by alphabetical
-plugin name.
+## Areas
 
-For each plugin, find the actual method bindings:
+`etc/di.xml` is `global`. `etc/frontend`, `etc/adminhtml`, `etc/webapi_rest`, `etc/webapi_soap`, `etc/graphql` and
+`etc/crontab` hold the `di.xml` of one area, which goes on top of the global one. So the answer can differ per area.
+
+## Preferences
+
+Every declaration is listed in load order. The last enabled module wins, for each area on its own: its line says `used`,
+the others `overridden by`. The load order follows `<sequence>` in `module.xml`.
+
+## Plugins
+
+Sorted by `sortOrder`. A later module can change or disable a plugin by its name: then a `=>` line gives the result per
+area. The plugin's methods are in its PHP class:
 
 - `beforeFoo()` → fires before `Foo`
 - `aroundFoo()` → wraps `Foo`
 - `afterFoo()` → fires after `Foo`
 
-## Finding Arguments
+## Arguments
 
-For a constructor argument binding:
+`constructor arguments set` lists the `<argument>` values from every `di.xml`. With several for one name the last-loaded
+module wins; an array is merged item by item.
 
-```xml
-<type name="Magento\Catalog\Model\Product">
-    <arguments>
-        <argument name="someService" xsi:type="object">My\Replacement\Service</argument>
-    </arguments>
-</type>
-```
+## Not covered
 
-The argument override may be in any di.xml. Find all of them; the winner is again the
-last-loaded module.
+Plugins declared on a parent class or an interface, and PHP that uses a class by itself (`new`, type hints). Query the
+parent and interface names too.
 
 ## Output Format
 
@@ -97,6 +76,6 @@ been recompiled — note the limitation in the output.
 
 - "Why is this class being instantiated?" — walk preferences for the interface and any
   parent interfaces.
-- "Why is this plugin running?" — search every di.xml for the plugin's class name.
-- "Why is this NOT working?" — check `disabled="true"` on the plugin or
-  `<preference>` declarations elsewhere.
+- "Why is this plugin running?" — query the plugin's own class: `is a plugin on` names its targets.
+- "Why is this NOT working?" — look for `disabled` in the `=>` line, `(module disabled)`, or a preference that is
+  `overridden by` another module.

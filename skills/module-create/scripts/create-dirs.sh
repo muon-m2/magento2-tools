@@ -217,7 +217,9 @@ fi
 # =============================================================================
 if has_surface "queue"; then
     mkdir -p "${MODULE_PATH}/Model/Consumer"
-    say "  ✓ queue (Model/Consumer/)"
+    mkdir -p "${MODULE_PATH}/Api/Data"
+    mkdir -p "${MODULE_PATH}/Service"
+    say "  ✓ queue (Model/Consumer/, Api/Data/, Service/)"
 fi
 
 # =============================================================================

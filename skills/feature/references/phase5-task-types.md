@@ -2,9 +2,18 @@
 
 Part of the `feature` skill — read at Phase 5 start (the Per-task completion protocol stays in SKILL.md).
 
+## Files
+
+Read a file when its phase starts, and no other reference of this skill. `references/core-rules-detail.md` is for
+an edge case of a Core Rule.
+
+| Phase | Always | Only when |
+|-------|--------|-----------|
+| 5 | — | tasks run in parallel: `references/task-breakdown-guide.md` §"Parallel Execution" · TDD on: `references/tdd-mode.md` · per-task commits on: `references/per-task-commits.md` |
+
 ## Environment context (resolve once, before Phase 5 tool steps)
 
-**Invoke the `context` skill** — it is the single source of truth for `{ctx.vendor}`,
+**Use the context summary already in this conversation, else invoke `context`** — the single source of truth for `{ctx.vendor}`,
 `{ctx.runner}`, `{ctx.magento_cli}`, `{ctx.composer}`, `{ctx.tools.*}`, edition, versions, and
 the active theme. Do **not** hand-roll a runner/tool probe here (that duplicated the hub and
 drifted from it — FI-3). The same applies to the Phase 1 vendor lookup: prefer `{ctx.vendor}`,
@@ -135,94 +144,23 @@ Inline fallback (when the skill is absent):
 → run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled) —
 whether the T* task was delegated to `test-generate` or done inline.
 
-## EAV attribute tasks (E*)
+## Generator tasks (E*, G*, I*, C*, L*, Q*)
 
-When the blueprint declares EAV attributes, generate an E* task per attribute and delegate
-to `eav-attribute`:
+One task per row that the blueprint declares. Delegate to the skill with
+`--module={Vendor}_{Module} --docs-root=.docs/{FeatureName}` plus the arguments below.
 
-```
-Skill: eav-attribute
-Args: --entity=product --code={code} --label="{Label}" --type={input_type} --module={Vendor}_{Module} --docs-root=.docs/{FeatureName}
-```
+| Type | When the blueprint | Skill | More arguments | It produces |
+|------|--------------------|-------|----------------|-------------|
+| `E*` | declares EAV attributes: one task per attribute | `eav-attribute` | `--entity=product --code={code} --label="{Label}" --type={input_type}` | `Setup/Patch/Data/Add{Code}Attribute.php`, companion models when needed, a brief report |
+| `G*` | declares a GraphQL surface with non-trivial design (batch loaders, auth, schema migration): one task per resolver group. Simple surfaces keep using `module-create`'s graphql templates | `graphql` | `--operation={query\|mutation} --auth={customer\|admin\|anonymous}` | schema, resolver, batch loader if applicable, DI, unit tests |
+| `I*` | wires a plugin, observer or preference onto existing code | `extension-point` | `--mode={plugin\|observer\|preference}` | the interception class, `di.xml` wiring, a unit test |
+| `C*` | requires admin store configuration | `system-config` | — | `system.xml`, `config.xml`, `acl.xml`, a typed config reader class |
+| `L*` | adds a CLI command or cron job | `cli-command` | `--mode={command\|cron}` | the command class, `di.xml` registration, `crontab.xml` for cron |
+| `Q*` | adds an async message-queue surface | `message-queue` | `--topic={topic.name}` | topic DTO, publisher, consumer, `communication.xml`, `queue_topology.xml`, `queue_publisher.xml`, `queue_consumer.xml`, `di.xml` |
 
-The skill produces the `Setup/Patch/Data/Add{Code}Attribute.php` patch, companion models
-when needed, and a brief report. After E* completes, an R* review task runs on the
-affected module.
+After an `E*` task an `R*` review task runs on the affected module.
 
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
-
-## GraphQL surface tasks (G*)
-
-When the blueprint declares a GraphQL surface with non-trivial design (batch loaders, auth,
-schema migration), generate a G* task per resolver group and delegate to `graphql`:
-
-```
-Skill: graphql
-Args: --module={Vendor}_{Module} --operation={query|mutation} --auth={customer|admin|anonymous} --docs-root=.docs/{FeatureName}
-```
-
-The skill produces schema, resolver, batch loader (if applicable), DI, and unit tests.
-Simple GraphQL surfaces continue to use `module-create`'s graphql templates.
-
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
-
-## Extension point tasks (I*)
-
-When the blueprint wires an extension point (plugin, observer, or preference) onto existing code,
-generate an I* task and delegate to `extension-point`:
-
-```
-Skill: extension-point
-Args: --module={Vendor}_{Module} --mode={plugin|observer|preference} --docs-root=.docs/{FeatureName}
-```
-
-The skill produces the interception class, `di.xml` wiring, and a unit test.
-
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
-
-## System configuration tasks (C*)
-
-When the blueprint requires admin store configuration (system.xml fields + typed config reader),
-generate a C* task and delegate to `system-config`:
-
-```
-Skill: system-config
-Args: --module={Vendor}_{Module} --docs-root=.docs/{FeatureName}
-```
-
-The skill produces `system.xml`, `config.xml`, `acl.xml`, and a typed config reader class.
-
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
-
-## CLI command / cron tasks (L*)
-
-When the blueprint adds a CLI command or cron job, generate an L* task and delegate to
-`cli-command`:
-
-```
-Skill: cli-command
-Args: --module={Vendor}_{Module} --mode={command|cron} --docs-root=.docs/{FeatureName}
-```
-
-The skill produces the command class, `di.xml` registration, and (for cron) `crontab.xml`.
-
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
-
-## Message-queue tasks (Q*)
-
-When the blueprint adds an async message-queue surface, generate a Q* task and delegate to
-`message-queue`:
-
-```
-Skill: message-queue
-Args: --module={Vendor}_{Module} --topic={topic.name} --docs-root=.docs/{FeatureName}
-```
-
-The skill produces the topic DTO, publisher, consumer, and all five queue XML files
-(`communication.xml`, `queue_topology.xml`, `queue_publisher.xml`, `queue_consumer.xml`,
-`di.xml`).
-
-→ run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
+→ after each one, run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
 
 ## Validate task (V*)
 

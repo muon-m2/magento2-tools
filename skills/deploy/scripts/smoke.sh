@@ -30,11 +30,7 @@ m2_handle_help "$@"
 
 m2_require MODULES
 BASE_URL="${BASE_URL:-http://localhost}"
-CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
-
-if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(m2_context_get magento_cli)"
-fi
+m2_context_default MAGENTO_CLI
 
 declare -a RESULTS
 

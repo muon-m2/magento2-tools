@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# test-routing-discriminators.sh — pin the routing disambiguation. Each disambiguated skill's
-# `description` frontmatter must reference the sibling skill(s) it defers to, so a future reword
-# can't silently drop a routing guard. Scoped to the description block (not the whole file).
+# test-routing-discriminators.sh — pin the routing disambiguation. Each skill's `description`
+# frontmatter must name the sibling skill(s) it defers to, so a future reword can't silently drop a
+# routing guard. Siblings are named without the `magento2-tools:` prefix. A name that is also a common
+# word (fix, review, audit, release, security) is pinned with the words around it. Scoped to the
+# description block (not the whole file).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -26,36 +28,57 @@ check() { # skill ref...
     if [ -z "$d" ]; then
         echo "FAIL: $skill — could not extract description frontmatter"; FAIL=1; return
     fi
+    d="$(printf '%s' "$d" | tr -s ' \n' ' ')"
     for ref in "$@"; do
-        printf '%s' "$d" | grep -qF "$ref" \
-            || { echo "FAIL: $skill description must reference '$ref'"; FAIL=1; }
+        # whole words only: `fix` must not be found in `fixes`, nor `review` in `preview`
+        python3 -I -c 'import re,sys; sys.exit(not re.search(r"(?<![\w-])" + re.escape(sys.argv[2]) + r"(?![\w-])", sys.argv[1]))' \
+            "$d" "$ref" \
+            || { echo "FAIL: $skill description must name '$ref'"; FAIL=1; }
     done
+    CHECKED="$CHECKED $skill"
 }
+CHECKED=" context"   # a library skill: the other skills call it, no sibling competes with it
 
-check cli-command magento2-tools:module-create
-check message-queue magento2-tools:module-create
-check feature magento2-tools:admin-form magento2-tools:graphql magento2-tools:eav-attribute
-check system-config magento2-tools:module-create magento2-tools:admin-form
-check module-create magento2-tools:admin-form magento2-tools:graphql magento2-tools:eav-attribute
-check extension-point magento2-tools:module-create magento2-tools:feature
-check review magento2-tools:security magento2-tools:perf-audit magento2-tools:audit
-check security magento2-tools:review
-check debug magento2-tools:perf-audit
-check perf-audit magento2-tools:debug
-check eav-attribute magento2-tools:data-migration
-check data-migration magento2-tools:eav-attribute
-check lint magento2-tools:review
-check indexer magento2-tools:module-create magento2-tools:perf-audit
-check marketplace magento2-tools:security magento2-tools:release
-check a11y-audit magento2-tools:frontend magento2-tools:review
-check frontend magento2-tools:breeze-theme magento2-tools:breeze-adapt magento2-tools:widget
-check widget magento2-tools:module-create magento2-tools:frontend magento2-tools:breeze-adapt
-check breeze-theme magento2-tools:frontend
-check breeze-adapt magento2-tools:extension-point magento2-tools:breeze-compat
-check breeze-compat magento2-tools:review magento2-tools:breeze-adapt
-check audit magento2-tools:review magento2-tools:security magento2-tools:perf-audit magento2-tools:feature
-check triage magento2-tools:audit magento2-tools:remediate magento2-tools:review magento2-tools:fix
-check remediate magento2-tools:triage magento2-tools:audit magento2-tools:fix magento2-tools:feature
+check a11y-audit "use frontend" "quality: review"
+check admin-form "use admin-listing"
+check admin-listing "use admin-form"
+check audit perf-audit a11y-audit breeze-compat "runs review, security" "use feature"
+check breeze-adapt breeze-compat extension-point
+check breeze-compat breeze-adapt "quality: review"
+check breeze-theme "themes: frontend"
+check cli-command module-create
+check data-migration eav-attribute
+check debug "use fix" perf-audit
+check deploy "use release"
+check docs "use review"
+check eav-attribute data-migration
+check extension-point module-create "surfaces: feature"
+check feature admin-form graphql eav-attribute cli-command
+check fix "report: remediate" "looking: debug"
+check frontend breeze-theme breeze-adapt "use widget"
+check graphql webapi module-create
+check i18n "use docs"
+check indexer module-create perf-audit
+check lint "use review"
+check marketplace "scan: security" "publish: release"
+check message-queue module-create cli-command
+check module-create admin-form graphql eav-attribute "feature: feature"
+check perf-audit "queries: debug"
+check release "use deploy" "readiness: marketplace"
+check remediate "bug: fix" "behaviour: feature" "only: triage" "findings: audit"
+check review "audit: audit" "secrets: security" perf-audit
+check security "review: review"
+check system-config module-create admin-form
+check test-generate "belongs to fix"
+check triage "use remediate" "bug: fix" "findings: audit or review"
+check upgrade "only: lint"
+check webapi "use graphql" module-create
+check widget module-create frontend breeze-adapt
+
+for f in skills/*/SKILL.md; do
+    s="$(basename "$(dirname "$f")")"
+    case " $CHECKED " in *" $s "*) ;; *) echo "FAIL: $s has no routing boundary pinned here"; FAIL=1 ;; esac
+done
 
 [ "$FAIL" -eq 0 ] || { echo "RESULT: FAIL"; exit 1; }
 echo "routing discriminators: all cross-references present"

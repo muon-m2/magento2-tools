@@ -3,7 +3,7 @@
 Part of the `module-create` skill — read at Step 4 (Generate implementation files).
 
 - Work surface by surface in the order from the "Generate surfaces in order" Core Rule.
-- Use the matching template from `templates/` as the structural base for each file type.
+- Use the template that `references/surfaces.md` names for a file as its structural base.
 - Apply `references/naming-conventions.md` to all identifiers: classes, interfaces, tables,
   config paths, ACL IDs, route handles, event names.
 - Apply `references/composer-metadata.md` rules to `composer.json` — including the `authors` block.
@@ -50,7 +50,7 @@ Part of the `module-create` skill — read at Step 4 (Generate implementation fi
     - Well-formed XML with correct `xsi:noNamespaceSchemaLocation` per file type.
     - `etc/module.xml`: no `setup_version`; `<sequence>` only for concrete load-order dependencies.
     - `etc/acl.xml`: root resource `{Vendor}_{ModuleName}::main`; child `{Vendor}_{ModuleName}::config`
-      when admin config surface is declared.
+      when admin config surface is declared, `::view` and `::manage` when REST routes use them.
     - `etc/adminhtml/system.xml`: every `<section>` protected by
       `<resource>{Vendor}_{ModuleName}::config</resource>`.
 - For `.phtml` templates: all output through `$escaper->escapeHtml(__('…'))` or the appropriate

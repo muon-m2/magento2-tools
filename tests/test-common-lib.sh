@@ -59,7 +59,22 @@ run 'm2_context_get vendor'; [ "$(cat "$WORK/out")" = Acme ] || fail "vendor: $(
 run 'm2_context_get theme'; rc=$?
 [ "$rc" -eq 0 ] && [ ! -s "$WORK/out" ] || fail "a null key must print nothing and succeed"
 run 'm2_context_get tools'; [ "$(cat "$WORK/out")" = '{"phpcs": "x"}' ] || fail "tools: $(cat "$WORK/out")"
+
+# m2_context_default: a value from outside wins; no context, no key and no value all leave it empty.
+echo '{"vendor":"Acme","theme":null,"runner":"docker compose exec -T php"}' > "$WORK/ctx.json"
+run 'm2_context_default RUNNER; echo "[$RUNNER]"'
+[ "$(cat "$WORK/out")" = "[docker compose exec -T php]" ] || fail "default from the context: $(cat "$WORK/out")"
+RUNNER=mine run 'm2_context_default RUNNER; echo "[$RUNNER]"'
+[ "$(cat "$WORK/out")" = "[mine]" ] || fail "the context replaced a given value: $(cat "$WORK/out")"
+run 'm2_context_default V vendor; m2_context_default THEME; echo "[$V][$THEME]"'
+[ "$(cat "$WORK/out")" = "[Acme][]" ] || fail "named key or null key: $(cat "$WORK/out")"
+CONTEXT_FILE="$WORK/none.json" run 'm2_context_default RUNNER; echo "[$RUNNER]"'; rc=$?
+[ "$rc" -eq 0 ] && [ "$(cat "$WORK/out")" = "[]" ] && [ ! -s "$WORK/err" ] \
+    || fail "no context must leave the variable empty and say nothing (rc=$rc): $(cat "$WORK/out" "$WORK/err")"
+
 echo '{broken' > "$WORK/ctx.json"
+run 'm2_context_default RUNNER; echo "[$RUNNER]"'
+[ "$(cat "$WORK/out")" = "[]" ] && grep -q 'not readable JSON' "$WORK/err" || fail "a broken context must be reported"
 run 'm2_context_get vendor'; [ $? -eq 1 ] || fail "broken JSON must fail"
 CONTEXT_FILE="$WORK/none.json" run 'm2_context_get vendor'; [ $? -eq 1 ] || fail "a missing context must fail"
 unset CONTEXT_FILE

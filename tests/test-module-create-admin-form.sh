@@ -23,14 +23,31 @@ TOKENS = {
 problems = []
 
 
+surfaces = open(f'{SKILL}/references/surfaces.md', encoding='utf-8').read()
+section = re.search(r'^## Admin UI\n(.*?)^---$', surfaces, re.M | re.S).group(1)
+
+# The owners' templates use names that a new module does not: surfaces.md lists what to write instead.
+# Apply exactly that table, so a name it forgets shows up below as a broken page.
+RENAMES = re.findall(r'^\| `([^`]+)` \| `([^`]+)` \|$', section, re.M)
+if len(RENAMES) < 4:
+    sys.exit(f'FAIL: the rename table of the Admin UI surface has {len(RENAMES)} rows')
+TOKENS['{Module}'] = TOKENS['{ModuleName}']
+TOKENS['{Entity}'] = TOKENS['{EntityName}']
+
+
 def fill(text):
+    for old, new in RENAMES:
+        text = text.replace(old, new)
     for token, value in TOKENS.items():
         text = text.replace(token, value)
     return text
 
 
-surfaces = open(f'{SKILL}/references/surfaces.md', encoding='utf-8').read()
-section = re.search(r'^## Admin UI\n(.*?)^---$', surfaces, re.M | re.S).group(1)
+def target_path(target):
+    for token, value in TOKENS.items():
+        target = target.replace(token, value)
+    return target
+
 
 # "- `target`[ (note)] — `[skill/]templates/x`[ (adapt)]", possibly wrapped over two lines.
 module = {}
@@ -39,7 +56,7 @@ for target, tpl in re.findall(r'^- `([^`]+)`[^`]*?—\s+`([^`]+)`', section, re.
     if not os.path.isfile(path):
         problems.append(f'surfaces.md maps {target} to missing template {path}')
         continue
-    module[fill(target)] = fill(open(path, encoding='utf-8').read())
+    module[target_path(target)] = fill(open(path, encoding='utf-8').read())
 
 ui = {p: t for p, t in module.items() if '/ui_component/' in p}
 if len(ui) != 2:
@@ -61,7 +78,7 @@ for path, text in module.items():
         sibling = os.path.join(os.path.dirname(path), parent + '.php')
         if sibling not in module:
             problems.append(f'{path} extends {parent}, but no {sibling} is generated')
-    if path.startswith(('Block/', 'Ui/')) or path.endswith(('NewAction.php', 'MassDelete.php')):
+    if path.startswith(('Block/', 'Ui/', 'Model/', 'Controller/')):
         ns = 'Acme\\Blog\\' + os.path.dirname(path).replace('/', '\\')
         cls = os.path.basename(path)[:-4]
         if f'namespace {ns};' not in text or not re.search(rf'^class {cls}\b', text, re.M):
@@ -69,6 +86,7 @@ for path, text in module.items():
 
 # 3. Every controller URL the surface links to has a controller.
 for path, text in module.items():
+    text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
     actions = re.findall(r'\*/\*/(\w+)', text) + re.findall(r"'acme_blog/post/(\w+)'", text)
     for action in sorted(set(actions)):
         cls = 'NewAction' if action == 'new' else action[0].upper() + action[1:]
@@ -90,6 +108,8 @@ def same_param(suffix, pattern):
 
 same_param('Edit/GenericButton.php', r"getParam\('(\w+)'\)")
 same_param('Edit/DeleteButton.php', r"delete', \['(\w+)' =>")
+same_param('Post/Edit.php', r"getParam\('(\w+)'\)")
+same_param('Post/Delete.php', r"getParam\('(\w+)'\)")
 same_param('PostActions.php', r"URL_\w+, \['(\w+)' =>")
 same_param('Post/Save.php', r"edit', \['(\w+)' =>")
 
@@ -127,7 +147,7 @@ for name in sorted(os.listdir(f'{SKILL}/templates')):
 save = module['Controller/Adminhtml/Post/Save.php']
 if not re.search(r"dataPersistor->set\([^;]+;\s*return \$redirect->setPath\('\*/\*/edit'", save):
     problems.append('a failed save does not return to the edit form')
-provider = next((t for p, t in module.items() if p.endswith('PostFormDataProvider.php')), '')
+provider = next((t for p, t in module.items() if p == 'Model/Post/DataProvider.php'), '')
 if not re.search(r"\? \$id : ''\]", provider):
     problems.append("the form data provider does not key a failed new record by ''")
 
@@ -148,6 +168,25 @@ for cls in ('NewAction', 'Edit', 'Save', 'Delete', 'MassDelete'):
 model = open(f'{SKILL}/templates/model-entity.php', encoding='utf-8').read()
 if '$entityId === null ? null : (int) $entityId' not in model:
     problems.append('model-entity.php setEntityId() turns null into 0')
+
+# 10. One ACL resource, one route and one persistor key for the whole page. The menu, the controllers and
+#     the grid come from two skills that name them differently.
+acl_ids = set(re.findall(r'<resource id="(Acme_Blog::\w+)"', module['etc/acl.xml']))
+menu_ids = set(re.findall(r'<add id="(Acme_Blog::\w+)"', module['etc/adminhtml/menu.xml']))
+route = re.search(r'<route id="(\w+)"', module['etc/adminhtml/routes.xml']).group(1)
+for path, text in module.items():
+    for res in re.findall(r"ADMIN_RESOURCE = '([^']+)'|<aclResource>([^<]+)<|resource=\"([^\"]+)\"", text):
+        if ''.join(res) not in acl_ids:
+            problems.append(f'{path} needs the ACL resource {"".join(res)}, which acl.xml does not declare')
+    for menu in re.findall(r"setActiveMenu\('([^']+)'\)", text):
+        if menu not in menu_ids:
+            problems.append(f'{path} activates the menu item {menu}, which menu.xml does not have')
+    for url in re.findall(r"""['"](\\w+)/post/\\w+['"]""", text):
+        if url != route:
+            problems.append(f'{path} links to the route {url}, the module has {route}')
+keys = set(re.findall(r"dataPersistor->\w+\('([^']+)'", save + provider))
+if keys != {'acme_blog_post'}:
+    problems.append(f'Save and the form data provider use the persistor keys {sorted(keys)}')
 
 if problems:
     print('FAIL: module-create admin_ui surface is incomplete')

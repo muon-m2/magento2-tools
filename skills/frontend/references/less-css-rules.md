@@ -50,16 +50,13 @@ In `developer` mode, LESS is compiled on demand (slow first load).
 
 ## Hyva (Tailwind)
 
-Hyva does not use LESS. Custom styles go in `view/frontend/tailwind/tailwind-source.css`
-using `@apply`:
+Files and build command: the `CSS` lines of `theme-preset.sh`. A rule in a module's `tailwind-source.css`:
 
 ```css
 .{vendor-lower}-{module-lower}-cta {
     @apply bg-primary text-white px-4 py-2 rounded hover:bg-primary-darker;
 }
 ```
-
-Then run `npm run build` in the theme directory to compile Tailwind.
 
 ## Common Mistakes
 

@@ -10,7 +10,7 @@ use Magento\Framework\Api\ExtensibleDataInterface;
  * {EntityName} data interface — the DTO the Web API serializes to/from JSON.
  *
  * Field-name constants double as the JSON keys. Typed getters/setters are what the Web API
- * reflection layer reads to build the request/response schema. See references/service-contracts.md.
+ * reflection layer reads to build the request/response schema.
  *
  * @api
  */

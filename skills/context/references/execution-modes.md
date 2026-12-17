@@ -69,6 +69,20 @@ The threshold is `MAGENTO2_TOOLS_CTX_WARN` (default `200000` tokens; `0` disable
   | `reviewer` | Frontend/admin, Testing/tooling, Performance/operations, Accessibility, Marketplace readiness | `sonnet` |
   | `explorer` | all | the `CLAUDE.md` directive `Explorer model: {tier}`, else `haiku` |
   | a helper (docs drafting, smoke running) | all | `sonnet`, unless the task needs more |
+- **Task brief.** A subagent that reviews, traces or changes an existing module starts from one page about it: files,
+  extension points, what other modules hang on it, known risks, each with `file:line`. Write it once per module,
+  from the project root, before the dispatch:
+
+  ```bash
+  mkdir -p .claude/.cache && bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/task-brief.sh" <Vendor_Module> [<class>…] \
+      > .claude/.cache/brief-<Vendor_Module>.md
+  ```
+
+  Put the path into the prompt: "Read `.claude/.cache/brief-<Vendor_Module>.md` first. It is a map, not evidence: open
+  the file before you report something." Do not print the page or paste it into the prompt. Classes you already suspect go
+  on the command line and get their methods, tests and wiring listed.
+  Exit 1: an `INCOMPLETE` line in the page names files that could not be read. Exit 2: no such module or no Magento
+  root, so dispatch without it. `explorer` runs the script itself: give it only the module and the classes.
 - **Turn caps.** `reviewer` stops at 80 turns and `explorer` at 50 (`maxTurns`). A capped agent
   returns partial output marked as such — report the coverage gap instead of silently
   re-dispatching the same scope.

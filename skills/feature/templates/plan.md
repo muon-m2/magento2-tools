@@ -77,7 +77,9 @@ graph LR
     S9 -- Yes / iter==5 --> HALT([Halt: ask user])
 ```
 
-<!-- Expand or replace with the actual task graph for this feature. -->
+<!-- Expand or replace with the actual task graph for this feature.
+When a task is marked [x] below, put a check mark in front of its ID in the node's label:
+M1[✅ M1: Create …]. Change nothing else in the line. -->
 
 ---
 
@@ -87,7 +89,7 @@ graph LR
 (Type, Target, Depends on, Included changes, Risks, Acceptance criteria) live ONLY in
 `tasks.md` (≤ 5 tasks) or `tasks/` (> 5 tasks), written alongside this plan for review before
 approval — never duplicated here. See `templates/task-record.md`.
-Mark each task [x] immediately after it completes, before starting the next task, per
+Mark each task [x], and its node in the graph above ✅, immediately after it completes, before starting the next task, per
 SKILL.md Phase 5 "Per-task completion protocol". This section drives resume — an unchecked
 completed task makes a resumed run redo work. -->
 

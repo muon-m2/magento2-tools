@@ -2,6 +2,16 @@
 
 Part of the `feature` skill — read at Phase 7 start.
 
+## Files
+
+Read a file when its phase starts, and no other reference of this skill. `references/core-rules-detail.md` is for
+an edge case of a Core Rule.
+
+| Phase | Always | Only when |
+|-------|--------|-----------|
+| 7A | `references/documentation-guide.md` | — |
+| 7B | `references/final-report-format.md` | a tradeoff was met: its entry in `references/tradeoffs-catalog.md` |
+
 Phase 7 is split into two sub-phases: **7A** (documentation — required) and **7B** (final report).
 **Phase 7B may not start until Phase 7A's documentation set is written to disk and current.** The
 report is the genuine last step; documentation is produced — and verified complete — before it.
@@ -74,14 +84,15 @@ is **mandatory** in `feature` and `extend` modes, **reduced** in `hotfix` mode, 
     - Modules Implemented (table)
     - Public API Index
     - Configuration Guide
-    - Tradeoffs (load `references/tradeoffs-catalog.md` and document applicable ones)
+    - Tradeoffs: list the headings with `grep -n '^##' ${CLAUDE_SKILL_DIR}/references/tradeoffs-catalog.md`, read
+      only the entries of the decisions this feature met, and the last section for the format
     - Deviations from Blueprint
     - Test Coverage Summary
     - Known Limitations
     - Recommended Next Steps
     - Smoke Test Results (per `references/final-report-format.md` §10 — omit in `spike` mode)
 4. Update the blueprint status line to `Status: Complete` in `.docs/{FeatureName}/blueprint.md`.
-   Update the plan status and mark all remaining checkboxes `[x]` in `.docs/{FeatureName}/plan.md`.
+   Update the plan status, mark all remaining checkboxes `[x]` and their graph nodes ✅ in `.docs/{FeatureName}/plan.md`.
 5. Save the report to `.docs/{FeatureName}/report.md`.
 6. Link the Phase 7A documentation set from the report (in Recommended Next Steps or an artifacts
    list): `spec.md`, the developer and user guides, `api-examples/` (when present), and the

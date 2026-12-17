@@ -60,20 +60,5 @@ Use these canonical examples to calibrate severity consistently. When a finding 
 | Positive: all PHTML output passes through `$escaper` | Confirms correct escaping practice |
 | Positive: all admin routes declare `ADMIN_RESOURCE` | Confirms ACL coverage |
 
-## Adjustment Rules
-
-- **Raise one level** when: the vulnerable path is reachable without authentication, the affected data includes PII or payment info, or the defect is in a hot path that cannot be disabled.
-- **Lower one level** when: the affected surface requires admin credentials, the issue is theoretical with no confirmed user-controlled input, or the module is internal/not customer-facing.
-- **Never lower below Medium** for any confirmed XSS, CSRF, or SQL injection, regardless of perceived exploitability.
-
-## Suspected but Unconfirmed Vulnerabilities
-
-When a pattern looks risky but the full attack path cannot be traced through static analysis alone (e.g., a
-`getParam()` value passes through multiple service layers before reaching a query):
-
-- Report as **Medium** with a `[Needs verification]` flag.
-- State exactly what is suspicious and which part of the call chain could not be confirmed.
-- Do not escalate to High without tracing the user-controlled value to the sink.
-- Do not suppress to Info if the pattern matches a known dangerous API (raw SQL, `exec`, `unserialize`, `eval`).
-- Suggest a specific manual verification step: e.g., "trace `$customerId` from `getParam('id')` through
-  `OrderService::load()` to confirm whether it reaches the raw query on line 47."
+The rules for raising or lowering a level, and for a suspected but unconfirmed vulnerability, are in
+`context/references/severity.md`.

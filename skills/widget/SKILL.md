@@ -2,12 +2,10 @@
 name: widget
 version: 1.0.1
 description: >-
-  Scaffold a Magento 2 CMS widget on an existing module: `etc/widget.xml`, a block with typed
-  parameters and a cache key, a `.phtml` template, and tests. Use for 'add a widget', 'create a
-  widget.xml', 'make X insertable from Content → Widgets, the WYSIWYG editor, or a widget directive
-  in CMS content'. NOT for jQuery-UI `$.widget` / Breeze JS widgets: use magento2-tools:frontend
-  (RequireJS / Knockout / Alpine) or magento2-tools:breeze-adapt. For a new module use
-  magento2-tools:module-create first.
+  Add a Magento 2 CMS widget (etc/widget.xml, block with parameters, template, tests) to an
+  existing module. Use for 'add a widget', or to insert X from Content > Widgets, the WYSIWYG
+  editor or a widget directive. Not for JS widgets: frontend or breeze-adapt. New module:
+  module-create.
 ---
 
 # Magento 2 CMS Widget Scaffold
@@ -25,76 +23,55 @@ template, and the tests that prove the parameter contract.
   underscore-separated, where `{vendor_lower}` / `{module_lower}` are the snake_case forms
   from `context/references/naming.md` (`OrderExport` → `order_export`) and `{widget}` is
   the snake_case widget class name **minus a duplicated leading `{module_lower}_`**:
-  `Acme_Promo` + `PromoBanner` → `acme_promo_banner`; `Acme_Promo` + `Countdown` →
-  `acme_promo_countdown`. The id is an `xs:ID` in the merged widget config of every
-  module on the instance, so the vendor + module prefix is what keeps it collision-free.
+  `Acme_Promo` + `PromoBanner` → `acme_promo_banner`. The id must be unique in the whole store.
 - **The block contract.** The class extends `Magento\Framework\View\Element\Template` and
-  implements `Magento\Widget\Block\BlockInterface` (the marker the widget filter checks
-  before rendering; a block without it renders as an empty string). `$_template` holds the
-  fully-qualified path `{Vendor}_{Module}::widget/{template_name}.phtml` so it resolves
-  through theme overrides and Hyvä compatibility modules.
-- **Every parameter arrives as a string.** Widget instances inject parameters through a
-  generated layout update (`<action method="setData">`), directives pass them as attribute
-  strings, and multiselects arrive comma-joined. The block owns **typed accessors** with
+  implements `Magento\Widget\Block\BlockInterface`; without it the widget renders as an empty string. `$_template` holds
+  the fully-qualified path `{Vendor}_{Module}::widget/{template_name}.phtml`.
+- **Every parameter arrives as a string,** a multiselect comma-joined. The block owns **typed accessors** with
   defaults and coercion (`getTitle(): string`, `getItemsCount(): int`,
   `isShowTitle(): bool`); templates never read raw `getData()`.
 - **Parameter-aware cache key.** Override `getCacheKeyInfo()` to append every parameter
-  value to `parent::getCacheKeyInfo()`. Block-HTML caching only activates when
-  `cache_lifetime` is set, but a widget that forgets this serves one instance's cached
-  fragment for every other instance the moment someone enables it.
+  value to `parent::getCacheKeyInfo()`. Otherwise, once `cache_lifetime` is set, all instances show the same fragment.
 - **No business logic in the block.** Data loading (products, CMS entities, API calls)
   belongs in a constructor-injected service or ViewModel the block delegates to. Tests mock
   the delegate. A widget that renders persisted entities also implements
   `Magento\Framework\DataObject\IdentityInterface` so full-page cache invalidates on save.
 - **Theme-neutral template.** Plain PHP + semantic HTML, `$escaper` on every output, no
-  jQuery / Knockout / RequireJS / `data-mage-init` assumptions — the same file renders under
-  Luma, Hyvä (Tailwind classes need the module registered for scanning), and Breeze.
+  jQuery / Knockout / RequireJS / `data-mage-init`: the same file renders under Luma, Hyvä and Breeze.
   JS behaviour is a separate task for `frontend` or `breeze-adapt`.
 - **`<containers>` ↔ `template` parameter contract.** Each `<container>/<template value>`
   must equal an `<option name>` of the `template` select parameter; otherwise that
   container offers no template in the widget-instance form. Omit `<containers>` entirely
   to allow every layout container.
 - **Selects need a source.** `select` / `multiselect` parameters declare either inline
-  `<options>` (`selected="true"` = the form default — the scaffold's Yes/No `show_title`
-  works this way and needs no extra module) or `source_model="..."` (an
-  `OptionSourceInterface`; no declarable default, and a source from another module —
-  `Magento\Config\Model\Config\Source\Yesno` is `Magento_Config`'s — is a dependency to
-  declare like any other). `<value>` on a `text` parameter is its form default.
+  `<options>` (`selected="true"` = the form default) or `source_model="..."` (an `OptionSourceInterface`, without a
+  declarable default). `<value>` on a `text` parameter is its form default.
 - **Declare every dependency.** `etc/module.xml` gains
   `<sequence><module name="Magento_Widget"/></sequence>` and `composer.json` gains a
   **bounded** `magento/module-widget` requirement; every other module whose class
   `widget.xml` names (a source model, a chooser block, `Magento_CatalogWidget` for
-  `conditions`) is declared the same way. Widget declarations are read from the merged
-  `widget.xml` config, so after any edit run
+  `conditions`) is declared the same way. After any edit of `widget.xml` run
   `{ctx.magento_cli} cache:clean config block_html full_page layout`; a changed sequence
   additionally needs `{ctx.magento_cli} setup:upgrade`.
 - **Email compatibility is opt-in.** `is_email_compatible="true"` lists the widget in the
   email-template editor; such widgets must emit inline-styled, JS-free HTML with absolute
   URLs. Default is `false`.
-- **PHPCS / coding style.** Generated PHP follows PER-CS 3.0 as the baseline with the
-  Magento 2 coding standard taking precedence; `--standard=Magento2` is the gate.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
   `declare(strict_types=1)` on every file; no `final` on any class.
-  See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 - **After a context compaction,** re-read the reference for the phase in progress before continuing.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (or run
-`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`); capture the
-JSON as `{ctx}`. Abort if `{ctx.magento_root}` is unresolved.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort if `{ctx.magento_root}` is unresolved.
 
 **Hard stop if the target module does not exist.** Check
 `{ctx.magento_root}/app/code/{Vendor}/{Module}/registration.php`. If absent, offer
@@ -125,8 +102,7 @@ parameters, containers and the data source are collected conversationally.
 | Placeholder image | none | Optional `{Vendor}_{Module}::images/widget/{widget_id}.png` shown in the WYSIWYG editor; the default Magento placeholder is used when absent |
 | Data source | none | Optional service / repository the block delegates to; when set, the block also implements `IdentityInterface` |
 
-See `${CLAUDE_SKILL_DIR}/references/widget-anatomy.md` and
-`${CLAUDE_SKILL_DIR}/references/parameter-types.md`.
+Read `references/parameter-types.md` when a parameter is not from the template set.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -140,8 +116,7 @@ Present every file to create or modify. Typical file set:
 - `Test/Unit/Block/Widget/{WidgetName}Test.php`
 - `Test/Integration/Widget/{WidgetName}DeclarationTest.php`
 
-Wait for approval:
-`context/references/approval-gate.md`.
+Wait for approval: `context/references/approval-gate.md`.
 
 ### Phase 3 — Test First, then Generate
 
@@ -159,14 +134,9 @@ Wait for approval:
 - Run the Phase 3A unit test again and confirm it now **passes** (it failed before 3B);
   run the integration test where the framework is available; run the module suite to
   confirm nothing else broke.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying
-  PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files
-  that already carry it). When adding a `composer.json` `require` entry, resolve a
-  **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh magento/module-widget` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Run `review --diff` (gate: zero Critical/High findings).
 - Consult `${CLAUDE_SKILL_DIR}/references/pitfalls.md` before declaring Phase 4 done.
 
@@ -188,10 +158,7 @@ Save the run report (shape: `context/references/run-report.md`) to
   utility classes; Breeze active → any JS behaviour goes through `breeze-adapt`;
   `theme.frontend` null → "active theme unknown"
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -203,9 +170,7 @@ Save the run report (shape: `context/references/run-report.md`) to
   [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below. Parameters beyond
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs. Parameters beyond
 the template set are collected conversationally in Phase 1.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
@@ -224,29 +189,16 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/widgets/{Vendor}_{Module}-widget-{widget_id}-{date}.md
 ```
 
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see `context/references/artifact-layout.md`). When set,
-write the run report under `<path>/widgets/`; otherwise default to `{ctx.docs_root}/widgets/`,
-anchored at the project root, never under `{ctx.magento_root}`, `app/code`, or a module dir.
-`feature` passes this so a feature run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-| Reference | Read when |
-|---|---|
-| `${CLAUDE_SKILL_DIR}/references/phase3-generate.md` | Phase 3 (tests, then generate) |
-| `${CLAUDE_SKILL_DIR}/references/widget-anatomy.md` | `widget.xml` structure, parameter delivery, container/template contract, cache-clean + schema validation |
-| `${CLAUDE_SKILL_DIR}/references/parameter-types.md` | choosing parameter `xsi:type`, options vs `source_model`, defaults, `depends` |
-| `${CLAUDE_SKILL_DIR}/references/pitfalls.md` | Phases 3–4 (generation pitfalls; before declaring Phase 4 done) |
-| `context/references/naming.md` | naming conventions |
-| `context/references/tdd-discipline.md` | Phase 3 RED/GREEN loop and integration-test fallback |
-| `context/references/php-coding-style.md` | PER-CS + Magento coding style |
-| `context/references/placeholder-schema.md` | token registry |
-| `context/references/theme-detection.md` | `theme.frontend` / `theme.breeze` resolution (`null` is not Luma) |
-
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the no-unrelated-module-scanning rule.
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/parameter-types.md` — Phase 1: `xsi:type`, options or `source_model`, defaults, `depends`.
+- `references/phase3-generate.md` — Phase 3.
+- `references/widget-anatomy.md` — Phase 3: `widget.xml` structure, container/template contract; Phase 4: schema check.
+- `references/pitfalls.md` — end of Phase 4.
+- `context/references/tdd-discipline.md` — Phase 3, when an integration test cannot run.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
@@ -258,17 +210,11 @@ anchored at the project root, never under `{ctx.magento_root}`, `app/code`, or a
 - `templates/test-widget-declaration-integration.php` →
   `Test/Integration/Widget/{WidgetName}DeclarationTest.php`
 
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. Every token used must be in the
-registry — `tests/test-placeholder-tokens.sh` enforces it.
-
 ## Acceptance Criteria
 
 - All generated files pass `php -l` / `xmllint --noout`; `etc/widget.xml` validates
   against `widget.xsd` where a Magento root is available.
-- Widget id follows `{vendor_lower}_{module_lower}_{widget}` — the vendor + module prefix
-  is what rules out collisions; the integration test's class-type assertion would expose
-  one anyway.
+- Widget id follows `{vendor_lower}_{module_lower}_{widget}`.
 - `etc/module.xml` sequences `Magento_Widget` (and every module whose class `widget.xml`
   names); `composer.json` requires them with bounded constraints.
 - The block extends `Template`, implements `BlockInterface`, sets a fully-qualified

@@ -95,4 +95,3 @@ define([], function () {
 
 - Forgetting `'use strict'` — Magento style.
 - Not returning the public API from the factory — module exports nothing.
-- Hard-coupling to jQuery in Hyva theme — Hyva doesn't bundle jQuery.

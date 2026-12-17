@@ -12,6 +12,9 @@ namespace {Vendor}\{Module}\Block\Adminhtml\{Entity}\Edit;
 
 use Magento\Framework\View\Element\UiComponent\Control\ButtonProviderInterface;
 
+/**
+ * "Delete" button for the {Entity} edit form, hidden on the New screen.
+ */
 class DeleteButton extends GenericButton implements ButtonProviderInterface
 {
     /**
@@ -31,7 +34,7 @@ class DeleteButton extends GenericButton implements ButtonProviderInterface
             'class' => 'delete',
             'on_click' => sprintf(
                 "deleteConfirm('%s', '%s', {\"data\": {}})",
-                __('Are you sure you want to delete this?'),
+                __('Are you sure you want to delete this {Entity}?'),
                 $this->getUrl('*/*/delete', ['{entity}_id' => $entityId])
             ),
             'sort_order' => 20,

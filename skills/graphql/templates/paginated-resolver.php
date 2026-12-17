@@ -37,7 +37,7 @@ class List{Entity} implements ResolverInterface
      * @param array|null $args
      * @return array
      */
-    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
+    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null): array
     {
         $currentPage = (int) ($args['currentPage'] ?? 1);
         $pageSize = (int) ($args['pageSize'] ?? 20);
@@ -61,8 +61,10 @@ class List{Entity} implements ResolverInterface
         $items = [];
         foreach ($result->getItems() as $entity) {
             $items[] = [
-                'id' => $entity->getId(),
+                'id' => $entity->getEntityId(),
                 'name' => $entity->getName(),
+                'created_at' => $entity->getCreatedAt(),
+                'updated_at' => $entity->getUpdatedAt(),
             ];
         }
 

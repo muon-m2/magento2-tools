@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # test-fix-routing-matrix.sh — the routing matrix may not drift from the findings schema.
 #
-# For every (producer, category) pair declared in findings-schema.md's "Per-Skill Category
-# Vocabulary", fix-routing.md must name an owner, and every owner it names must be a skill
+# For every (producer, category) pair declared under "Per-Skill Category Vocabulary" in
+# finding-shape.md and findings-schema.md, fix-routing.md must name an owner, and every owner it names must be a skill
 # that exists on disk (or one of the sanctioned pseudo-owners).
 #
-# The expectations are DERIVED from findings-schema.md, so adding a category there without a
-# routing row fails the suite instead of silently becoming unroutable at runtime.
+# The expectations are DERIVED from those two files, so adding a category there without a
+# routing row fails the suite instead of silently becoming unroutable at runtime. A category that only a
+# checklist names is the same gap one step earlier, so every "category: `x`" of a checklist must be declared.
 set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -19,7 +20,7 @@ import re
 import subprocess
 import sys
 
-SCHEMA = "skills/context/references/findings-schema.md"
+SCHEMAS = ("skills/context/references/finding-shape.md", "skills/context/references/findings-schema.md")
 MATRIX = "skills/context/references/fix-routing.md"
 
 # Owners that are deliberately not a skill directory:
@@ -28,10 +29,12 @@ MATRIX = "skills/context/references/fix-routing.md"
 #   unrouted — the explicit "no row matched" bucket
 PSEUDO = {"inline", "none", "unrouted"}
 
-schema = open(SCHEMA, encoding="utf-8").read()
-vocab = re.search(r"## Per-Skill Category Vocabulary(.*?)\n## ", schema, re.S)
-if not vocab:
-    sys.exit("FAIL: could not find the Per-Skill Category Vocabulary section in " + SCHEMA)
+blocks = []
+for path in SCHEMAS:
+    vocab = re.search(r"## Per-Skill Category Vocabulary(.*?)(?:\n## |\Z)", open(path, encoding="utf-8").read(), re.S)
+    if not vocab:
+        sys.exit("FAIL: could not find the Per-Skill Category Vocabulary section in " + path)
+    blocks += re.split(r"\n### ", vocab.group(1))[1:]
 
 # Each "### <producer>" heading is followed by `category` tokens separated by "|".
 # Harvest only the FIRST backticked token of each pipe-separated term: the parenthetical
@@ -39,7 +42,7 @@ if not vocab:
 # `subcategory` and `lint/references/surface-invariants.md`), and those are not categories.
 TERM = re.compile(r"^`([a-z][a-z0-9_-]*)`")
 pairs = []
-for block in re.split(r"\n### ", vocab.group(1))[1:]:
+for block in blocks:
     lines = block.splitlines()
     producer = lines[0].strip()
     body = "\n".join(lines[1:])
@@ -49,10 +52,39 @@ for block in re.split(r"\n### ", vocab.group(1))[1:]:
             pairs.append((producer, m.group(1)))
 
 if not pairs:
-    sys.exit("FAIL: parsed zero (producer, category) pairs from " + SCHEMA)
+    sys.exit("FAIL: parsed zero (producer, category) pairs from " + " and ".join(SCHEMAS))
+
+# "(category: `x`)" in a heading and the "`x`" column of a table, in the references of a producer.
+declared = {}
+for producer, category in pairs:
+    declared.setdefault(producer, set()).add(category)
+checked = 0
+checklists = []
+for producer in declared:
+    folder = os.path.join("skills", producer, "references")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if name.endswith(".md"):
+            checklists.append((producer, os.path.join(folder, name)))
+problems = []
+for producer, path in checklists:
+    text = open(path, encoding="utf-8").read()
+    named = set(re.findall(r"\(category: `([a-z0-9_-]+)`\)", text))
+    column = None
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else None
+        if cells is None:
+            column = None
+        elif column is None:
+            column = next((i for i, c in enumerate(cells) if c.lower() == "category"), -1)
+        elif 0 <= column < len(cells) and re.fullmatch(r"`[a-z0-9_-]+`", cells[column]):
+            named.add(cells[column].strip("`"))
+    checked += len(named)
+    for category in sorted(named - declared[producer]):
+        problems.append(f"{path}: category '{category}' is not in the vocabulary of {producer}")
+if not checked:
+    sys.exit("FAIL: no checklist names a category any more; adjust this test to their new form")
 
 skills = {d for d in os.listdir("skills") if os.path.isdir(os.path.join("skills", d))}
-problems = []
 
 for producer, category in sorted(set(pairs)):
     out = subprocess.run(
@@ -66,7 +98,7 @@ for producer, category in sorted(set(pairs)):
     owner = out.stdout.split("\t")[0].strip()
     if owner == "unrouted":
         problems.append(
-            f"{producer}/{category}: declared in findings-schema.md but has no row in fix-routing.md"
+            f"{producer}/{category}: declared in the schema files but has no row in fix-routing.md"
         )
     elif owner not in skills and owner not in PSEUDO:
         problems.append(f"{producer}/{category}: owner '{owner}' is not a skill on disk")

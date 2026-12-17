@@ -1,0 +1,638 @@
+[
+  {
+    "id": "lint/style",
+    "title": "Magento coding standard",
+    "rule": "The code passes `phpcs --standard=Magento2`. PER-CS 3.0 applies where the Magento standard says nothing.",
+    "why": "The Marketplace runs the same standard, and many sniffs catch real defects, not only layout. Suppress a sniff only for one line, with a reason behind `--`.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/ItemLoader.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "use Magento\\Framework\\Filesystem\\Driver\\File;",
+          "",
+          "class ItemLoader",
+          "{",
+          "    /**",
+          "     * @param \\Magento\\Framework\\Filesystem\\Driver\\File $file",
+          "     */",
+          "    public function __construct(private readonly File $file)",
+          "    {",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/complexity",
+    "title": "Size and complexity of classes and methods",
+    "rule": "A method does one thing and stays below the limits of PHPMD: branches, length, parameters, coupling.",
+    "why": "A method with many branches needs as many tests, and a class with many dependencies changes for many reasons. Both hide defects.",
+    "tool": "phpmd",
+    "examples": [
+      {
+        "file": "Service/PlaceOrder.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Service;",
+          "",
+          "class PlaceOrder",
+          "{",
+          "    public function execute(OrderRequest $request): void",
+          "    {",
+          "        $this->validator->validate($request);",
+          "        $order = $this->orderFactory->fromRequest($request);",
+          "        $this->repository->save($order);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/type",
+    "title": "Types that PHPStan can prove",
+    "rule": "Every call, argument and return value fits the declared types.",
+    "why": "A wrong type is a TypeError in production on the path no test walks. When most errors say \"unknown class\", PHPStan ran without the autoloader of the project: give it a config before you read them.",
+    "tool": "phpstan",
+    "examples": [
+      {
+        "file": "Model/Name.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "class Name",
+          "{",
+          "    public function get(?string $name): string",
+          "    {",
+          "        return $name ?? '';",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/refactoring",
+    "title": "Rector proposal",
+    "rule": "The code uses the form that Rector proposes for the target PHP and Magento version.",
+    "why": "It is a proposal from a dry run, not a defect. Only the rules tagged safe-auto-apply keep the behaviour by design; read the diff of any other.",
+    "tool": "rector",
+    "examples": [
+      {
+        "file": "Model/Config.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "use Magento\\Framework\\App\\Config\\ScopeConfigInterface;",
+          "",
+          "class Config",
+          "{",
+          "    public function __construct(private readonly ScopeConfigInterface $scopeConfig)",
+          "    {",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/dead-code",
+    "title": "Code that nothing reaches",
+    "rule": "No unused private methods, parameters, variables or imports.",
+    "why": "Dead code is read, tested and upgraded for nothing. Check di.xml, layout XML, events.xml and templates first: Magento calls classes by name from there.",
+    "examples": [
+      {
+        "file": "Model/Total.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Model;",
+          "",
+          "class Total",
+          "{",
+          "    /**",
+          "     * @param float[] $prices",
+          "     */",
+          "    public function sum(array $prices): float",
+          "    {",
+          "        return (float)array_sum($prices);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-01",
+    "title": "A queue topic has a publisher",
+    "rule": "Every topic in communication.xml has a <publisher> in a queue_publisher.xml, of this module or of another one.",
+    "why": "PublisherInterface maps the topic to a connection when it publishes and throws when there is no mapping. The first publish in production fails. Tests that mock the publisher stay green.",
+    "examples": [
+      {
+        "file": "etc/queue_publisher.xml",
+        "code": [
+          "<config>",
+          "    <publisher topic=\"acme.order.export\">",
+          "        <connection name=\"db\" exchange=\"magento-db\"/>",
+          "    </publisher>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-02",
+    "title": "A queue topic is bound to a queue",
+    "rule": "Every topic has a <binding> in queue_topology.xml.",
+    "why": "Without a binding nothing routes the message to a queue: the publish succeeds and the payload is dropped without a message. With the `db` connection too, because the driver collects the target queues from the bindings.",
+    "examples": [
+      {
+        "file": "etc/queue_topology.xml",
+        "code": [
+          "<config>",
+          "    <exchange name=\"magento-db\" type=\"topic\" connection=\"db\">",
+          "        <binding id=\"acmeOrderExport\" topic=\"acme.order.export\"",
+          "                 destinationType=\"queue\" destination=\"acme.order.export\"/>",
+          "    </exchange>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-03",
+    "title": "A consumer listens on a queue that exists",
+    "rule": "The `queue` of a consumer is the destination of a binding.",
+    "why": "The consumer starts, waits on a queue that nothing fills, and looks healthy in queue:consumers:list.",
+    "examples": [
+      {
+        "file": "etc/queue_consumer.xml",
+        "code": [
+          "<config>",
+          "    <!-- the same name as destination=\"…\" in queue_topology.xml -->",
+          "    <consumer name=\"acme.order.export\" queue=\"acme.order.export\" connection=\"db\"",
+          "              handler=\"Acme\\Order\\Model\\Queue\\ExportConsumer::process\"/>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-04",
+    "title": "A cache type is registered",
+    "rule": "The TYPE_IDENTIFIER of a class that extends TagScope is declared in cache.xml.",
+    "why": "FrontendPool throws \"Cache frontend … is not recognized\" when DI first builds the class. Tests that mock it never get there. Without cache.xml the type is also missing in cache:status, so nobody can flush it.",
+    "examples": [
+      {
+        "file": "etc/cache.xml",
+        "code": [
+          "<config>",
+          "    <type name=\"acme_feed\" translate=\"label,description\" instance=\"Acme\\Feed\\Model\\Cache\\Type\\Feed\">",
+          "        <label>Acme Feed</label>",
+          "        <description>Generated feed data</description>",
+          "    </type>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-05",
+    "title": "A cache type is injected under the interface it implements",
+    "rule": "A parameter that receives a TagScope cache type is typed Magento\\Framework\\Cache\\FrontendInterface, not Magento\\Framework\\App\\CacheInterface.",
+    "why": "TagScope implements only the first one, so DI ends in a TypeError. The two differ in the arguments of save() and clean(): check the calls when you change the type.",
+    "examples": [
+      {
+        "file": "Model/FeedCache.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Cache\\FrontendInterface;",
+          "",
+          "class FeedCache",
+          "{",
+          "    public function __construct(private readonly FrontendInterface $cache)",
+          "    {",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-06",
+    "title": "A grid collection is a SearchResult",
+    "rule": "A class in the `collections` argument of the UI component CollectionFactory provides SearchResultInterface, as a rule by extending DataProvider\\SearchResult.",
+    "why": "The generic data provider calls getSearchCriteria(), getTotalCount() and others on it. A plain entity collection has none of them, and the grid dies when it renders. XSD and di:compile both pass.",
+    "examples": [
+      {
+        "file": "Model/ResourceModel/Item/Grid/Collection.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model\\ResourceModel\\Item\\Grid;",
+          "",
+          "use Magento\\Framework\\View\\Element\\UiComponent\\DataProvider\\SearchResult;",
+          "",
+          "class Collection extends SearchResult",
+          "{",
+          "}"
+        ]
+      },
+      {
+        "file": "etc/di.xml",
+        "code": [
+          "<config xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <type name=\"Acme\\Catalog\\Model\\ResourceModel\\Item\\Grid\\Collection\">",
+          "        <arguments>",
+          "            <argument name=\"mainTable\" xsi:type=\"string\">acme_item</argument>",
+          "            <argument name=\"resourceModel\" xsi:type=\"string\">Acme\\Catalog\\Model\\ResourceModel\\Item</argument>",
+          "        </arguments>",
+          "    </type>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-07",
+    "title": "A form declares its template",
+    "rule": "The root <argument name=\"data\"> of a UI component form has the item `template`.",
+    "why": "Without it the admin form shows a loader that never ends. XSD and di:compile pass, so only opening the page shows it. A form that inherits through `extends` gets the item from its parent.",
+    "examples": [
+      {
+        "file": "view/adminhtml/ui_component/acme_item_form.xml",
+        "code": [
+          "<form xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <argument name=\"data\" xsi:type=\"array\">",
+          "        <item name=\"js_config\" xsi:type=\"array\">",
+          "            <item name=\"provider\" xsi:type=\"string\">acme_item_form.acme_item_form_data_source</item>",
+          "        </item>",
+          "        <item name=\"template\" xsi:type=\"string\">templates/form/collapsible</item>",
+          "    </argument>",
+          "</form>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-08",
+    "title": "dynamicRows does not repeat its name",
+    "rule": "A <dynamicRows> does not set a <dataScope> equal to its own name.",
+    "why": "The component adds its name to the scope of the parent itself. Repeated, the field binds to `rows.rows`: the grid renders, but existing rows do not load and changes are not saved.",
+    "examples": [
+      {
+        "file": "view/adminhtml/ui_component/acme_item_form.xml",
+        "code": [
+          "<form>",
+          "    <fieldset name=\"general\">",
+          "        <dynamicRows name=\"rows\">",
+          "            <settings>",
+          "                <addButtonLabel translate=\"true\">Add Row</addButtonLabel>",
+          "                <componentType>dynamicRows</componentType>",
+          "            </settings>",
+          "        </dynamicRows>",
+          "    </fieldset>",
+          "</form>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-09",
+    "title": "A foreign ACL resource keeps its parent",
+    "rule": "An acl.xml that repeats a resource of another module repeats the whole chain of parents as the owner declares it.",
+    "why": "Acl\\Builder merges every acl.xml into one tree. The same id under two parents raises \"Resource id … already exists in the ACL\" during the admin login, so nobody can log in. The storefront stays healthy and /admin still answers, so a smoke test looks green. That is why this rule is critical. Only the module that owns the prefix of the id decides the parent.",
+    "examples": [
+      {
+        "file": "etc/acl.xml",
+        "code": [
+          "<config>",
+          "    <acl>",
+          "        <resources>",
+          "            <resource id=\"Magento_Backend::admin\">",
+          "                <resource id=\"Magento_Backend::stores\">",
+          "                    <resource id=\"Magento_Backend::stores_settings\">",
+          "                        <resource id=\"Magento_Config::config\">",
+          "                            <resource id=\"Acme_Order::config\" title=\"Acme Order Section\"/>",
+          "                        </resource>",
+          "                    </resource>",
+          "                </resource>",
+          "            </resource>",
+          "        </resources>",
+          "    </acl>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-10",
+    "title": "Grid collections are registered globally",
+    "rule": "The `collections` argument of the UI component CollectionFactory is set in etc/di.xml, never in an area di.xml.",
+    "why": "Its items merge across modules only in the global file. In an area file the array of one module replaces the others, so core grids such as Customers lose their data source. The failure shows in an unrelated module.",
+    "examples": [
+      {
+        "file": "etc/di.xml",
+        "code": [
+          "<config xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <type name=\"Magento\\Framework\\View\\Element\\UiComponent\\DataProvider\\CollectionFactory\">",
+          "        <arguments>",
+          "            <argument name=\"collections\" xsi:type=\"array\">",
+          "                <item name=\"acme_item_listing_data_source\" xsi:type=\"string\">Acme\\Catalog\\Model\\ResourceModel\\Item\\Grid\\Collection</item>",
+          "            </argument>",
+          "        </arguments>",
+          "    </type>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-11",
+    "title": "A URL finds its controller class",
+    "rule": "Every URL that the module builds for its own route matches a controller class. An underscore in a path segment is a namespace separator, not a word boundary.",
+    "why": "ActionList turns `login/authenticate_post` into Controller\\Login\\Authenticate\\Post. When only AuthenticatePost exists, the request ends as a 404 without a log entry. The lookup ignores upper and lower case; only the shape of the segment counts. A reserved word gets a suffix: store/switch looks for SwitchAction.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/login.phtml",
+        "code": [
+          "<?php",
+          "/** @var \\Magento\\Framework\\View\\Element\\Template $block */",
+          "/** @var \\Magento\\Framework\\Escaper $escaper */",
+          "// Controller\\Login\\AuthenticatePost",
+          "?>",
+          "<form method=\"post\" action=\"<?= $escaper->escapeUrl($block->getUrl('acme/login/authenticatePost')) ?>\">",
+          "    <?= $block->getBlockHtml('formkey') ?>",
+          "</form>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/surface/SI-12",
+    "title": "Every ACL parent exists",
+    "rule": "Each parent id in acl.xml is declared by some module.",
+    "why": "Below an unknown parent the resources never appear under Roles > Resources, and a system.xml section or a controller that names them denies access without a message.",
+    "examples": [
+      {
+        "file": "etc/acl.xml",
+        "code": [
+          "<config>",
+          "    <acl>",
+          "        <resources>",
+          "            <resource id=\"Magento_Backend::admin\">",
+          "                <resource id=\"Magento_Sales::sales\">",
+          "                    <resource id=\"Acme_Order::exports\" title=\"Order Exports\" sortOrder=\"50\"/>",
+          "                </resource>",
+          "            </resource>",
+          "        </resources>",
+          "    </acl>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.Security.InsecureFunction",
+    "title": "Insecure PHP functions",
+    "rule": "No eval, exec, system, passthru, shell_exec, proc_open, unserialize, serialize, md5, mt_rand or assert.",
+    "why": "They run commands or code, turn input into objects, or are too weak for security use.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/Token.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Serialize\\Serializer\\Json;",
+          "",
+          "class Token",
+          "{",
+          "    public function __construct(private readonly Json $json)",
+          "    {",
+          "    }",
+          "",
+          "    public function build(int $id): string",
+          "    {",
+          "        return $this->json->serialize(['id' => $id, 'nonce' => bin2hex(random_bytes(16))]);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.Security.LanguageConstruct",
+    "title": "echo, print, exit and backticks in a class",
+    "rule": "A class returns its output through a result object and never ends the request itself. `DirectOutput` is this sniff for echo and print.",
+    "why": "Direct output goes around escaping, the response object and the page cache. exit skips the shutdown of the application.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Controller/Export/Index.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Export;",
+          "",
+          "use Magento\\Framework\\App\\Action\\HttpGetActionInterface;",
+          "use Magento\\Framework\\Controller\\Result\\Json;",
+          "use Magento\\Framework\\Controller\\Result\\JsonFactory;",
+          "",
+          "class Index implements HttpGetActionInterface",
+          "{",
+          "    public function __construct(private readonly JsonFactory $jsonFactory)",
+          "    {",
+          "    }",
+          "",
+          "    public function execute(): Json",
+          "    {",
+          "        return $this->jsonFactory->create()->setData(['ok' => true]);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.Security.Superglobal",
+    "title": "Direct use of $_GET, $_POST and the like",
+    "rule": "Request data comes from RequestInterface, never from a superglobal.",
+    "why": "A superglobal goes around the request object that tests, plugins and the router work with, and it hides where the input enters.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/Filter.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model;",
+          "",
+          "use Magento\\Framework\\App\\RequestInterface;",
+          "",
+          "class Filter",
+          "{",
+          "    public function __construct(private readonly RequestInterface $request)",
+          "    {",
+          "    }",
+          "",
+          "    public function getId(): int",
+          "    {",
+          "        return (int)$this->request->getParam('id');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.SQL.RawQuery",
+    "title": "SQL written as a string",
+    "rule": "Queries are built with the select object and bound values.",
+    "why": "A value put into the string is an SQL injection, and the string knows nothing of the table prefix. A hit on a constant statement in a resource model can be a false positive.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/ResourceModel/Item.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Catalog\\Model\\ResourceModel;",
+          "",
+          "use Magento\\Framework\\App\\ResourceConnection;",
+          "",
+          "class Item",
+          "{",
+          "    public function __construct(private readonly ResourceConnection $resource)",
+          "    {",
+          "    }",
+          "",
+          "    public function getIdByCode(string $code): int",
+          "    {",
+          "        $connection = $this->resource->getConnection();",
+          "        $select = $connection->select()",
+          "            ->from($this->resource->getTableName('acme_item'), 'item_id')",
+          "            ->where('code = ?', $code);",
+          "",
+          "        return (int)$connection->fetchOne($select);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.Functions.DiscouragedFunction",
+    "title": "PHP functions with a Magento replacement",
+    "rule": "File, cURL, dynamic-call and similar functions are replaced by the framework class that the message names.",
+    "why": "The framework classes throw on failure, work with the file system permissions of Magento and can be mocked. A justified use gets `// phpcs:ignore` with the reason on the line.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/Reader.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Filesystem\\Driver\\File;",
+          "",
+          "class Reader",
+          "{",
+          "    public function __construct(private readonly File $file)",
+          "    {",
+          "    }",
+          "",
+          "    public function read(string $path): string",
+          "    {",
+          "        return $this->file->fileGetContents($path);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.Legacy",
+    "title": "Magento 1 and removed APIs",
+    "rule": "No Mage:: calls, install or upgrade scripts, obsolete XML nodes or classes that Magento 2 removed.",
+    "why": "They are dead or go away with the next minor version.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "etc/db_schema.xml",
+        "code": [
+          "<!-- replaces Setup/InstallSchema.php and Setup/UpgradeSchema.php -->",
+          "<schema xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">",
+          "    <table name=\"acme_item\" resource=\"default\" engine=\"innodb\" comment=\"Acme Item\">",
+          "        <column xsi:type=\"int\" name=\"item_id\" unsigned=\"true\" nullable=\"false\" identity=\"true\" comment=\"Item ID\"/>",
+          "        <constraint xsi:type=\"primary\" referenceId=\"PRIMARY\">",
+          "            <column name=\"item_id\"/>",
+          "        </constraint>",
+          "    </table>",
+          "</schema>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lint/style/Magento2.CodeAnalysis.EmptyBlock",
+    "title": "Empty blocks",
+    "rule": "No empty catch, if, foreach or other block.",
+    "why": "An empty catch hides the failure from the log and from the person who looks for it.",
+    "tool": "phpcs",
+    "examples": [
+      {
+        "file": "Model/Sync.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Exception\\LocalizedException;",
+          "",
+          "class Sync",
+          "{",
+          "    public function run(): void",
+          "    {",
+          "        try {",
+          "            $this->client->push();",
+          "        } catch (LocalizedException $e) {",
+          "            $this->logger->warning('Feed push failed', ['exception' => $e]);",
+          "        }",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  }
+]

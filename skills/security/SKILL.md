@@ -2,12 +2,9 @@
 name: security
 version: 2.1.1
 description: >-
-  Site-wide and per-module security audit for Magento 2. Use for a security review, pre-release
-  security check, dependency CVE or secret-leakage audit, or Marketplace EQP scan. Produces
-  severity-ranked findings (Markdown, JSON, SARIF) from a live composer audit, Adobe patch-state
-  verdicts, secret scanning, EQP static rules, and cross-module patterns. Cross-module,
-  dependency-level, repo-wide depth; for per-module security findings within a general quality
-  review use magento2-tools:review.
+  Security audit of a Magento 2 site or module: dependency CVEs (composer audit), Adobe patch
+  state, leaked secrets, Marketplace EQP rules, cross-module patterns. Use for a security review
+  or pre-release security check. Security as part of a general code review: review.
 ---
 
 # Magento 2 Security Audit
@@ -33,18 +30,19 @@ Deep security audit beyond what `review` does. Adds:
   and Adobe's own `vendor/bin/patch-status`; when either source is unavailable the run
   says so in `scanner_errors` ("advisories were NOT checked") instead of silently
   passing. Offline runs therefore cover secrets/EQP/patterns only — stated in the report.
-- **JSON + SARIF always.** Output the shared findings schema (see
-  `context/references/findings-schema.md`). SARIF for GitHub Code Scanning.
+- **JSON + SARIF always.** Output the shared findings schema; the Phase 7 script writes it. SARIF for GitHub Code Scanning.
 - **Tool-agnostic.** Falls back to regex-based secret detection when `gitleaks` /
   `trufflehog` are unavailable.
 - **Severity calibrated to PCI/GDPR impact.** A finding that elevates PCI scope or
   exposes PII is Critical or High by default.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture Magento version, PHP version, edition, and
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture Magento version, PHP version, edition, and
 `{ctx.runner}` — the runner is not optional here, see Phase 2.
 
 ### Phase 1 — Scope
@@ -101,7 +99,7 @@ Two traps worth knowing when reading the output:
 | Hardcoded passwords | Pattern match `define('PASSWORD'...)` |
 
 Tooling: prefer `gitleaks` or `trufflehog` if available; fall back to regex pack from
-`references/secret-patterns.md`. Script: `${CLAUDE_SKILL_DIR}/scripts/secret-scan.sh`.
+`references/secret-patterns.md`. The Phase 7 script runs all of this.
 
 ### Phase 4 — Magento Static Pattern Pass
 
@@ -132,7 +130,7 @@ If `phpcs` / the `Magento2` standard is not installed, skip this phase and repor
 
 ### Phase 6 — Cross-Module Pattern Pass
 
-Cross-cutting checks — see `${CLAUDE_SKILL_DIR}/scripts/cross-module-scan.sh`.
+Cross-cutting checks, run by the Phase 7 script.
 
 | Check | Pattern |
 |-------|---------|
@@ -143,21 +141,20 @@ Cross-cutting checks — see `${CLAUDE_SKILL_DIR}/scripts/cross-module-scan.sh`.
 
 ### Phase 7 — Report
 
-The skill produces **two automation artifacts** and **one LLM deliverable**:
+1. **JSON and SARIF**, by the script. It runs the advisory, secret and cross-module scanners itself:
 
-1. **JSON** (automated). Built by `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh`, which aggregates the
-   scanners and invokes the shared `context/scripts/emit-findings.sh` pipeline with
-   `SKILL_NAME=security` and `OUTPUT_KIND=security`. Run
-   `build-findings.sh` with `DOCS_ROOT=<output_root>` (the resolved `--docs-root` value,
-   or `.docs` by default) so the JSON/SARIF land under `{output_root}/audits/`, and with
-   `RUNNER={ctx.runner}` so the advisory scanner can reach `vendor/bin/patch-status`
-   (Phase 2 — without it, Adobe patch-state verdicts are unavailable and the run says so
-   in `scanner_errors`).
-2. **SARIF** (automated). The same `build-findings.sh` invocation also produces
-   SARIF via the shared `context/scripts/emit-findings.sh` pipeline. No separate caller step is
-   required.
-3. **Markdown summary** (LLM deliverable, NOT automated). The Markdown report is
-   written by the skill in the conversation, with these sections:
+   ```bash
+   TARGET_MODULE=<Vendor_Module|site> TARGET_PATH=<path> SCOPE=<module|site|vendor> \
+   SCAN_ROOT={ctx.module_dir} COMPOSER_LOCK={ctx.magento_root}/composer.lock \
+   RUNNER="{ctx.runner}" DOCS_ROOT=<output_root> \
+   bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
+   ```
+
+   It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
+   output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
+   read the message.
+   Without `RUNNER` the Adobe patch-state verdicts are missing, and `scanner_errors` says so (Phase 2).
+2. **Markdown**, written by you under the printed base name, for people to read next to the JSON:
    - Magento + PHP + edition + dependencies summary
    - Critical/High findings (top of report)
    - Per-module breakdown
@@ -168,20 +165,15 @@ The skill produces **two automation artifacts** and **one LLM deliverable**:
    - EQP findings
    - Cross-module findings
    - Skipped checks and `scanner_errors`
-   The Markdown is saved as `{output_root}/audits/{Vendor}_{Module}-security-{date}.md`
-   (module scope; site/vendor scope: `security-{scope}-{date}.md`) by the LLM, not
-   by a script, under the base name that `build-findings.sh` prints. It is intended as a human-readable narrative on top of the JSON/SARIF
-   artifacts.
 
 ## Execution Mode
 
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
-**Security** and `model: "opus"`, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+Default: **auto**: `agents` when the context-budget hook attached a note, else `inline`. Flags, the user's words and
+`{ctx.execution_mode}` come first, in that order.
+
+In `agents` mode the judgement passes go to the read-only `reviewer` agent with the dimension **Security** and
+`model: "opus"`, and this skill owns synthesis; read `context/references/execution-modes.md` before you dispatch. The
+scanner scripts run as scripts in both modes. Name the mode in the report.
 
 ## Severity Calibration
 
@@ -202,36 +194,20 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Outputs
 
-Module scope (basename uses the underscore module name, e.g. `Acme_OrderExport`):
 ```
-{output_root}/audits/{Vendor}_{Module}-security-{date}.json    # automation artifact (build-findings.sh)
-{output_root}/audits/{Vendor}_{Module}-security-{date}.sarif   # automation artifact (build-findings.sh)
-{output_root}/audits/{Vendor}_{Module}-security-{date}.md      # LLM deliverable, written in Phase 7
+{output_root}/audits/{Vendor}_{Module}-security-{date}.{json,sarif,md}   # module
+{output_root}/audits/security-{scope}-{date}.{json,sarif,md}             # site or vendor
 ```
-Site/vendor scope:
-```
-{output_root}/audits/security-{scope}-{date}.json
-{output_root}/audits/security-{scope}-{date}.sarif
-{output_root}/audits/security-{scope}-{date}.md
-```
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
-recipe in `context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/audits/`; otherwise they default
-to `{ctx.docs_root}/audits/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/security-checklist.md` — full audit catalogue.
-- `references/secret-patterns.md` — provider-specific secret patterns + regex pack.
-- `references/eqp-rules.md` — Marketplace EQP rule map.
-- `references/pci-context.md` — when findings are PCI-scope-elevating.
-- `references/severity-security.md` — calibration anchors (shared scale + security adds).
+- `references/security-checklist.md` — Phase 4: the full catalogue.
+- `references/secret-patterns.md` — Phase 3, only when you judge a regex hit: the patterns by provider.
+- `references/eqp-rules.md` — Phase 5: PHPCS sniff to severity.
+- `references/pci-context.md` — only when a finding touches payment or card data.
+- `references/severity-security.md` — Phase 7: severity anchors.
+- `context/references/finding-shape.md` — only when you write findings of your own (manual or agent pass).
 
 ## Scripts
 
@@ -240,7 +216,7 @@ pass this to collect a run's artifacts under one folder.
   patch-state verdicts from `vendor/bin/patch-status`. Honours `RUNNER` and
   `PATCH_STATUS` (Phase 2). Degrades loudly into `scanner_errors` when offline.
 - `${CLAUDE_SKILL_DIR}/scripts/cross-module-scan.sh` — di.xml + composer.json graph walker.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — assemble per-phase findings into a single JSON array.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs the three above and saves JSON and SARIF (Phase 7).
 
 ## Acceptance Criteria
 

@@ -3,7 +3,7 @@
 ## Required Methods
 
 ```php
-final class MyPatch implements DataPatchInterface
+class MyPatch implements DataPatchInterface
 {
     public function apply(): self { /* do the work */ return $this; }
 

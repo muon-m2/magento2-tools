@@ -94,9 +94,28 @@ Optional files for what `m2.json` cannot express. Commit them.
 |------|--------|
 | `.claude/m2/rules.md` | House rules in prose. Generators follow them and `review` checks them |
 | `.claude/m2/templates/{skill}/{file}` | Used in place of the plugin template with the same file name |
+| `.claude/m2/themes/{family}.json`, `{Vendor}_{Theme}.json` | Corrects what the plugin knows about your storefront theme, such as its build command. See below |
 | `.claude/m2/waivers.yml` | Waivers, see [Waivers](#waivers--docsfindingswaiversyml) |
 
 They change what is generated or checked. They never skip an approval or a security check.
+
+### Theme facts
+
+`frontend`, `breeze-theme` and `a11y-audit` work from a small preset for the theme family: `luma`, `hyva`, `breeze`, or
+`custom` for a theme on none of these bases. Put a file in `.claude/m2/themes/` to correct or extend it:
+
+```json
+{
+  "family": "hyva",
+  "css": { "build": ["npm --prefix app/design/frontend/Acme/store/web/tailwind run build"] },
+  "avoid+": ["Magewire: not installed in this project"]
+}
+```
+
+`hyva.json` applies to every Hyva theme, `Acme_store.json` only to the active theme `Acme/store`. `family` is for the
+second kind, when the plugin does not recognise the base of your theme. A list replaces the preset's list; with `+`
+after its name it is added. A file with a mistake stops the skill with the reason. All keys:
+[theme-detection.md](../skills/context/references/theme-detection.md#theme-presets).
 
 ## `CLAUDE.md` hints
 

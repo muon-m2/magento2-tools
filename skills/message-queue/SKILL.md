@@ -2,11 +2,9 @@
 name: message-queue
 version: 1.1.3
 description: >-
-  Scaffold a full async message-queue surface on an existing module — communication.xml
-  topic, queue_topology/publisher/consumer.xml bindings, a typed message DTO, a publisher,
-  and an idempotent consumer/handler. Use for 'process X asynchronously' / 'add a queue
-  consumer'. Goes beyond magento2-tools:module-create's queue stub. For a new module use
-  `magento2-tools:module-create` first.
+  Add an async message queue to an existing Magento 2 module: topic, queue XML, typed message,
+  publisher, idempotent consumer. Use for 'process X asynchronously', 'add a queue consumer'.
+  Scheduled jobs: cli-command. New module: module-create.
 ---
 
 # Magento 2 Message Queue
@@ -46,28 +44,20 @@ resolves, and bakes in idempotency + poison-message handling. For a brand-new mo
 - **Never hardcode an infinite loop.** Document `--max-messages` and `max_idle_time`
   guidance for `queue:consumers:start`; rely on the `consumers_runner` cron rather than a
   hand-rolled `while (true)`. See `${CLAUDE_SKILL_DIR}/references/consumer-runtime.md`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
-  coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
-  gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (or run
-`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`); capture the
-JSON as `{ctx}`. Abort if `{ctx.magento_root}` is unresolved.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort if `{ctx.magento_root}` is unresolved.
 
 **Hard stop if the target module does not exist.** Offer `module-create` and do
 not scaffold a queue surface into a non-existent module.
@@ -88,8 +78,7 @@ Ask for any missing values in one batch.
 | Queue name | (ask) | `{vendor_lower}.{module_lower}.{queue}`, e.g. `acme.orders.export` |
 | Exchange name | `magento` (db) / (ask, AMQP) | AMQP only; `db` connection uses the implicit `magento` exchange |
 
-See `${CLAUDE_SKILL_DIR}/references/mq-architecture.md` and
-`${CLAUDE_SKILL_DIR}/references/message-dto.md`.
+Read `references/mq-architecture.md` first, and `references/message-dto.md` before you plan the message fields.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -155,14 +144,9 @@ The SAME topic string must appear in `communication.xml`, `queue_topology.xml`,
 - Run the Phase 3A test with `{ctx.runner} vendor/bin/phpunit` and confirm it now
   **passes** (it failed before 3B); run the module suite to confirm nothing else broke.
 - Run `review --diff` (gate: zero Critical/High findings).
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP
-  files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that
-  already carry it). When adding a `composer.json` `require` entry, resolve a **bounded**
-  constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Consult `${CLAUDE_SKILL_DIR}/references/pitfalls.md` before declaring Phase 4 done —
   verify the topic/queue/consumer names are byte-identical across all wiring points.
 
@@ -174,13 +158,10 @@ Save the run report (shape: `context/references/run-report.md`) to
 - Topic name, queue name, consumer name, connection
 - Test path + red→green evidence
 - Next steps: `bin/magento setup:upgrade` + `bin/magento cache:flush` commands
-- How to run the consumer: `bin/magento queue:consumers:start {ConsumerName} --max-messages=1000`
+- How to run the consumer (read `references/consumer-runtime.md` for a production setup): `bin/magento queue:consumers:start {ConsumerName} --max-messages=1000`
 - How to verify wiring: `bin/magento queue:consumers:list`
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -190,9 +171,7 @@ Save the run report (shape: `context/references/run-report.md`) to
   --queue=acme.orders.export --connection=db [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -213,35 +192,20 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/message-queues/{Vendor}_{Module}-queue-{topic}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/message-queues/`; otherwise default to
-`{ctx.docs_root}/message-queues/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `${CLAUDE_SKILL_DIR}/references/mq-architecture.md` — how the topic ↔ topology
+- `${CLAUDE_SKILL_DIR}/references/mq-architecture.md` — Phase 1: how the topic ↔ topology
   exchange/binding ↔ publisher ↔ consumer ↔ queue fit together; `db` vs `amqp`.
-- `${CLAUDE_SKILL_DIR}/references/message-dto.md` — the typed message DTO (interface +
+- `${CLAUDE_SKILL_DIR}/references/message-dto.md` — Phase 1: the typed message DTO (interface +
   impl + `di.xml` preference), serialization, why not arrays.
-- `${CLAUDE_SKILL_DIR}/references/consumer-runtime.md` — `queue:consumers:start`,
+- `${CLAUDE_SKILL_DIR}/references/consumer-runtime.md` — Phase 5, how to run the consumer: `queue:consumers:start`,
   `queue:consumers:list`, the `consumers_runner` cron, `--max-messages`, `max_idle_time`.
-- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — idempotency, poison messages / DLQ, no
+- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — end of Phase 4: idempotency, poison messages / DLQ, no
   heavy synchronous work, serialization mismatch, topic/queue name drift across the XML.
 - `context/references/naming.md` — topic/queue/consumer naming conventions.
-- `context/references/tdd-discipline.md` — shared test-first RED/GREEN loop.
-- `context/references/php-coding-style.md` — PER-CS + Magento coding style.
-- `context/references/placeholder-schema.md` — token registry.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
@@ -255,10 +219,6 @@ run's reports collect under its folder.
 - `templates/publisher.php` → `Model/{PublisherName}.php`
 - `templates/consumer.php` → `Model/Consumer/{ConsumerName}.php`
 - `templates/test-consumer-unit.php` → `Test/Unit/Model/Consumer/{ConsumerName}Test.php`
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. Every token used must be in the
-Registry there — `tests/test-placeholder-tokens.sh` enforces it.
 
 ## Acceptance Criteria
 

@@ -2,11 +2,9 @@
 name: graphql
 version: 1.0.6
 description: >-
-  Schema-first generator for Magento 2 GraphQL surfaces. Use when the user wants to
-  add a GraphQL query, mutation, type, or batch loader. Generates schema.graphqls,
-  resolvers, batch resolvers, auth checks, and tests. Goes beyond magento2-tools:module-create's
-  graphql surface by handling batch loading patterns, auth/store-scope correctly, and
-  schema migration.
+  Add a Magento 2 GraphQL query, mutation, type or batch loader, schema first: schema.graphqls,
+  resolvers, auth and store scope, schema migration, tests. For REST use webapi; for a whole new
+  module use module-create.
 ---
 
 # Magento 2 GraphQL Create
@@ -28,26 +26,20 @@ Schema-first GraphQL generation. Produces:
   header via `ContextInterface`.
 - **Append, don't replace.** When `etc/schema.graphqls` exists, append new types/fields
   rather than rewriting.
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2 coding
-  standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the gate. See
-  `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`).
 
 ### Phase 1 — Schema Plan
 
@@ -60,7 +52,8 @@ Ask the user:
 - Inputs: which fields the operation accepts
 - Backing service: existing service contract, or new
 
-Produce the schema fragment. See `references/schema-patterns.md`.
+Read `references/schema-patterns.md`, then produce the schema fragment. When the schema already has the type or field, read
+`references/schema-migration.md` too.
 
 ### Phase 2 — Resolver Plan (APPROVAL GATE)
 
@@ -70,11 +63,16 @@ For each operation, decide:
   N+1 (e.g. `products.reviews { ... }` returning reviews per product).
 - **Paginated resolver** — `getList` with `SearchCriteria` + `currentPage`/`pageSize`.
 
+If the choice is not clear, read `references/n-plus-one-prevention.md`.
+
 Present the schema fragment, each resolver with its type, auth and store scope, and the files to
 create or append to. State the justification of every anonymous mutation. Then wait for approval:
 `context/references/approval-gate.md`.
 
 ### Phase 3 — Generate
+
+Read `references/resolver-patterns.md` first, `references/auth-patterns.md` unless the operation is anonymous, and
+`references/store-scope.md` unless it is global.
 
 - Append schema to existing `etc/schema.graphqls` (create file if absent).
 - Generate resolver class(es) under `Model/Resolver/`.
@@ -87,14 +85,9 @@ create or append to. State the justification of every anonymous mutation. Then w
 - `xmllint --noout` on `etc/graphql/di.xml`.
 - `php -l` on each resolver.
 - Schema validity: parse via Magento's schema parser if CLI is available.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying PHP
-  files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files that
-  already carry it). When adding a `composer.json` `require` entry, resolve a **bounded**
-  constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 
 ### Phase 5 — Report
 
@@ -108,10 +101,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 
 `{slug}` is the operation name, e.g. `customer-reviews`.
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -121,9 +111,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 
 Interactive flow drives the rest.
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -138,29 +126,17 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/graphql/{Vendor}_{Module}-graphql-{slug}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/graphql/`; otherwise default to
-`{ctx.docs_root}/graphql/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/schema-patterns.md` — query, mutation, input, interface, union patterns.
-- `references/resolver-patterns.md` — standard + batch + paginated resolver patterns.
-- `references/auth-patterns.md` — @doc(category="store"), auth-check helpers.
-- `references/store-scope.md` — per-store handling in resolvers.
-- `references/schema-migration.md` — non-breaking vs breaking schema changes.
-- `references/n-plus-one-prevention.md` — when to use batch resolver vs eager-load.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `references/schema-patterns.md` — Phase 1: query, mutation, input, interface, union patterns.
+- `references/resolver-patterns.md` — Phase 3: standard + batch + paginated resolver patterns.
+- `references/auth-patterns.md` — Phase 3, customer or admin auth: the checks, and who owns a record that is loaded by id.
+- `references/store-scope.md` — Phase 3, store scope: per-store handling in resolvers.
+- `references/schema-migration.md` — Phase 1, changing a schema: non-breaking vs breaking schema changes.
+- `references/n-plus-one-prevention.md` — Phase 2, unclear resolver type: when to use batch resolver vs eager-load.
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 

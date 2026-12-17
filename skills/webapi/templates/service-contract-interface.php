@@ -38,7 +38,7 @@ interface {EntityName}RepositoryInterface
      * Get list of {entities} matching the given SearchCriteria.
      *
      * The SearchCriteria carries filters, sort orders, and pagination — the Web API builds it
-     * from the request query string (searchCriteria[...]). See references/search-criteria.md.
+     * from the request query string (searchCriteria[...]).
      *
      * @param \Magento\Framework\Api\SearchCriteriaInterface $searchCriteria
      * @return \{Vendor}\{ModuleName}\Api\Data\{EntityName}SearchResultsInterface

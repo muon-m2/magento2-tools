@@ -1,61 +1,41 @@
-# Source of Truth for Code Generation
+# Source of Truth: Doubtful Cases
 
-Consumed by every skill in this pack that **generates** code or files. Read this when a generator
-must decide *where* a convention, shape, or wiring comes from. Read-only audit/review skills do not
-use this file — they scan `app/code` by design.
+For skills that **generate** code or files, when it is unclear whether a module may be read or an official page
+fetched. The order of the sources and the rule against scanning are in `shared-rules.md`, "Source of truth"; read that
+first. Read-only audit and review skills do not use this file: they scan `app/code` by design.
 
-## Source-of-Truth hierarchy
+## Is this scanning?
 
-To generate any file, consult these sources in order and stop at the first that answers:
+It is when the code you open is not the target and you want to see "how it's usually done": conventions, entity
+shapes, naming, wiring. "Let me look at a similar module" is banned.
+Neighbouring modules appear nowhere in the list of sources.
 
-1. **Skill templates** (`templates/`) — the structural base for every file type the skill emits.
-2. **Shared references** — `naming.md`, `php-coding-style.md`, `creation-checklist.md`,
-   `surfaces.md`, `phpdoc-rules.md`, and the skill's own `references/`.
-3. **Baked-in Magento 2 knowledge** — framework classes and contracts (`AbstractModel`,
-   `AbstractDb`, `SearchCriteria`, service-contract and declarative-schema patterns, XSD shapes).
-4. **Official Magento/Adobe developer documentation** — live-fetched *only when* a framework
-   contract or best-practice is still genuinely uncertain after 1–3 (see "Live-doc fetch" below).
+When the templates and references leave the question open, use what you know of the framework: classes and contracts
+such as `AbstractModel`, `AbstractDb`, `SearchCriteria`, service contracts, declarative schema, XSD shapes.
 
-Project overrides come before all of these, when the files exist: `.claude/m2/rules.md` for house
-rules and `.claude/m2/templates/{skill}/{file}` in place of the plugin template of that name. Check
-for both once, before generating. Their limits are in `cli-contract.md`.
+## Allowed reads
 
-Unrelated local modules appear **nowhere** in this list.
+- **The target**, examples: the module under `--mode=augment`, or the class or entity to which `extension-point`,
+  `webapi`, `graphql`, an admin form or grid, `breeze-adapt`, `docs` or `test-generate` attaches. It *is* the feature under
+  development, so read what you need of it.
+- **A declared dependency:** named by the user, in `<sequence>` of `etc/module.xml`, or in `require` of `composer.json`.
+  Open the contract only: the interface, the plugin target's method, the extension-attribute interface. Do not browse
+  the rest for patterns.
+- **The vendor prefix:** `vendor-resolution.md` owns that lookup. It reads directory names, never files.
 
-## Prohibition
+## Fetching an official page
 
-Do **not** read, `grep`, `find`, or "study" other modules under `app/code`, `vendor/*`, or Magento
-core to infer conventions, entity shapes, naming, wiring, or "how it's usually done" for the code
-being generated. Neighbouring modules may be deprecated, WIP, under debugging, or third-party —
-they are not a source of truth for new code. "Let me look at a similar module" is banned.
+- Not a step of every run. Do it when a *framework* contract or best practice is still open after the other sources.
+- It confirms a fact: an interface signature, a config or XSD convention, a declarative-schema rule. It never shows
+  how another extension solved something, so never a code host or the repository of an extension.
+- No WebFetch, offline or blocked: note "docs unreachable" in the report. That is no reason to scan local modules.
 
-## Allowed reads (the "directly related" exceptions)
+## Project overrides
 
-Reading local code is permitted **only** here:
+What a file in `.claude/m2/` may not change is in `cli-contract.md`, "Project overrides".
 
-- **The target of the operation** — the module being augmented (`--mode=augment`), or the existing
-  class/entity a surface attaches to (extension-point, webapi, graphql, adminhtml form/listing,
-  breeze-module-adapt, docs-generate, test-generate). This *is* the feature under development.
-- **A module the new code explicitly depends on** — named by the user, or declared via
-  `etc/module.xml` `<sequence>` / composer `require`. Read **only the specific contract** the new
-  code must satisfy (the `Api/` interface, the event name, the plugin target's method signature,
-  the extension-attribute interface). Do not browse it for patterns.
-- **Vendor-name detection** — immediate directory *names* under `app/code` only (unchanged; owned
-  by `vendor-resolution.md`).
+## Report line
 
-## Live-doc fetch protocol
-
-- **Trigger:** after templates + references + baked knowledge, a *framework* contract or
-  best-practice remains genuinely uncertain. Not a per-run step.
-- **Allowlist (only these hosts):** `developer.adobe.com` (Adobe Commerce / Magento developer
-  docs) and `devdocs.magento.com` (archived DevDocs). Never a code host or another extension's repo.
-- **Purpose limit:** confirm a *framework fact* (interface signature, config/XSD convention,
-  declarative-schema rule) — never "how another extension implemented X."
-- **Graceful degradation:** if WebFetch is unavailable/offline/blocked, fall back to baked
-  knowledge and proceed, noting "docs unreachable." Never fall back to scanning local modules.
-
-## Report affirmation
-
-A generator's final report states one line so the model self-audits:
+The final report of a generator has one line, so that the model checks itself:
 
 > `Sources: templates + references[ + docs]; no unrelated modules scanned.`

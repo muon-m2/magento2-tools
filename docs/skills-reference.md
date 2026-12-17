@@ -52,8 +52,9 @@ rarely invoked directly.
   **test-first (TDD) discipline** (`references/tdd-discipline.md` — the red → green →
   refactor loop and the behaviour/boilerplate line, consumed by `fix`,
   `feature`, `data-migration`, and `eav-attribute`).
-- **Scripts:** `scripts/resolve-context.sh` (emit JSON without an LLM pass),
-  `scripts/probe-tools.sh`.
+- **Scripts:** `scripts/context-summary.sh` (resolve and print the values), `scripts/resolve-context.sh`
+  (the whole JSON, for scripts), `scripts/wiring-query.sh` (who touches a class, event, table, route, layout
+  handle or topic), `scripts/task-brief.sh` (one page about a module for a subagent), `scripts/probe-tools.sh`.
 
 ---
 
@@ -307,7 +308,8 @@ emitters owned by the `context` hub.
 
 - **Invocation:** *"review Acme_Checkout"*; `--diff[=<ref>]` (default `origin/main`)
   for changed-files-only; `--quick` for a Tier-1 pass; `--format=json|sarif`;
-  `--no-tier-3`.
+  `--no-tier-3`. `--explain=<rule-id>` reviews nothing: it explains one rule, for example
+  `--explain=SI-07` or `--explain=security/csrf`, with an example and the skill that fixes it.
 - **Modes:** full (default for *audit*/*release-readiness*/*comprehensive*), quick
   (<20 PHP files, no API/route surfaces), diff. Subagents in `agents` mode.
 - **Phases:** scope identification (aborts if module identity unresolvable) →

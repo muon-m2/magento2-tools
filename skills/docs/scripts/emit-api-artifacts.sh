@@ -288,7 +288,7 @@ SEARCH_CRITERIA_PARAMS = [
 ]
 
 # ---------------------------------------------------------------------------
-# Error model (references/doc-structure.md — REST Error Model)
+# Error model (references/doc-api-reference.md — REST Error Model)
 # ---------------------------------------------------------------------------
 THROW_STATUS = {
     'NoSuchEntityException': '404',

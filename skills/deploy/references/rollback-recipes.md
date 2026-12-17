@@ -26,6 +26,11 @@ rm -rf generated/metadata/{Vendor}_{Module}*
 
 Likely cause: failing data/schema patch or schema declaration conflict.
 
+Old code plus another `setup:upgrade` does not bring the database back. Applied data patches stay recorded in
+`patch_list`: they are neither run again nor reverted, unless a patch implements `PatchRevertableInterface` and
+the module is uninstalled. A column or table that declarative schema dropped is gone. Only a dump from before
+the deploy restores either.
+
 1. Read the exact failure from stdout/stderr.
 2. Identify the failing patch class (usually visible in the trace).
 3. If `--snapshot` was set, revert the code, then restore the files and, when there is a

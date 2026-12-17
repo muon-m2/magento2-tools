@@ -64,7 +64,7 @@ counter-patch.
 When a previously-applied patch needs reversing, write a new patch that undoes it:
 
 ```php
-final class RevertMisguidedSeed implements DataPatchInterface
+class RevertMisguidedSeed implements DataPatchInterface
 {
     public function apply(): self
     {

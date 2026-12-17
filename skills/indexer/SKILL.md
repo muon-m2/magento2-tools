@@ -2,12 +2,9 @@
 name: indexer
 version: 1.1.2
 description: >-
-  Scaffold a custom Magento 2 indexer + materialized view (mview) on an existing
-  module — `indexer.xml`, `mview.xml` subscriptions, an `ActionInterface` indexer
-  (executeFull/executeList/executeRow) + Mview `ActionInterface` (execute), delegating
-  to a batched action class. Use for 'add a custom index'. For a new module use
-  `magento2-tools:module-create`; to review/diagnose existing indexer performance use
-  `magento2-tools:perf-audit`.
+  Add a custom Magento 2 indexer with a materialized view (indexer.xml, mview.xml subscriptions,
+  batched full and partial reindex) to an existing module. Use for 'add a custom index'. Slow or
+  stuck indexers: perf-audit. New module: module-create.
 ---
 
 # Magento 2 Indexer / Mview Scaffold
@@ -58,25 +55,19 @@ logic.
   Magento 2 coding standard taking precedence; `--standard=Magento2` is the gate.
   `declare(strict_types=1)` on every file; no `final` on any class.
   See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (or run
-`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`); capture the
-JSON as `{ctx}`. Abort if `{ctx.magento_root}` is unresolved.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort if `{ctx.magento_root}` is unresolved.
 
 **Hard stop if the target module does not exist.** Check
 `{ctx.magento_root}/app/code/{Vendor}/{Module}/registration.php`. If absent, offer
@@ -98,8 +89,7 @@ Ask for any missing values in one batch.
 | Entity id column | (ask) | Column in the source table holding the entity PK, e.g. `product_id` |
 | Target index table | (ask) | Destination table the action writes to, e.g. `acme_catalog_productstock_index` |
 
-See `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md` and
-`${CLAUDE_SKILL_DIR}/references/mview-subscriptions.md`.
+Read `references/indexer-anatomy.md`, and `references/mview-subscriptions.md` before you choose the source tables.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -146,24 +136,15 @@ pass, using the templates:
 - `${CLAUDE_SKILL_DIR}/templates/indexer-action.php`
 - `${CLAUDE_SKILL_DIR}/templates/test-indexer-unit.php`
 
-See `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md`,
-`${CLAUDE_SKILL_DIR}/references/mview-subscriptions.md`, and
-`${CLAUDE_SKILL_DIR}/references/pitfalls.md`.
-
 ### Phase 4 — Verify
 
 - `php -l` on every generated `.php` file.
 - `xmllint --noout` on every generated `.xml` file.
 - Run the Phase 3A tests with `{ctx.runner} vendor/bin/phpunit` and confirm they now
   **pass** (they failed before 3B); run the module suite to confirm nothing else broke.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying
-  PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files
-  that already carry it). When adding a `composer.json` `require` entry, resolve a
-  **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Run `review --diff` (gate: zero Critical/High findings).
 - Consult `${CLAUDE_SKILL_DIR}/references/pitfalls.md` before declaring Phase 4 done.
 
@@ -179,10 +160,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - How to check status: `bin/magento indexer:status`
 - How to switch mode: `bin/magento indexer:set-mode [realtime|schedule] {indexer_id}`
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -193,9 +171,7 @@ Save the run report (shape: `context/references/run-report.md`) to
   --target-table=acme_catalog_productstock_index [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -211,35 +187,20 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/indexers/{Vendor}_{Module}-indexer-{indexer_id}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/indexers/`; otherwise default to
-`{ctx.docs_root}/indexers/`. `feature` passes this so a feature run's
-reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md` — `indexer.xml` structure, the two
+- `${CLAUDE_SKILL_DIR}/references/indexer-anatomy.md` — Phase 1: `indexer.xml` structure, the two
   ActionInterfaces and their methods, the indexer→action delegation pattern,
   `indexer:reindex`/`indexer:status`/`indexer:set-mode`.
-- `${CLAUDE_SKILL_DIR}/references/mview-subscriptions.md` — `mview.xml` structure,
+- `${CLAUDE_SKILL_DIR}/references/mview-subscriptions.md` — Phase 1: `mview.xml` structure,
   subscriptions, choosing the source table and entity_column, the `indexer` mview group.
-- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — full vs partial reindex, batching,
+- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — end of Phase 4: full vs partial reindex, batching,
   idempotency, `executeRow` overhead, realtime vs schedule mode, dimensions caveat,
   changelog table growth.
 - `context/references/naming.md` — naming conventions.
-- `context/references/tdd-discipline.md` — shared test-first RED/GREEN loop.
-- `context/references/php-coding-style.md` — PER-CS + Magento coding style.
-- `context/references/placeholder-schema.md` — token registry.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
@@ -248,10 +209,6 @@ reports collect under its folder.
 - `templates/indexer-class.php` → `Model/Indexer/{IndexerName}.php`
 - `templates/indexer-action.php` → `Model/Indexer/{IndexerName}Action.php`
 - `templates/test-indexer-unit.php` → `Test/Unit/Model/Indexer/{IndexerName}Test.php`
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. Every token used must be in the
-registry — `tests/test-placeholder-tokens.sh` enforces it.
 
 ## Acceptance Criteria
 

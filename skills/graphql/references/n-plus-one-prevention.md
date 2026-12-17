@@ -38,7 +38,7 @@ public function resolve(ContextInterface $context, Field $field, array $requests
     // 3. Group by parent
     $byProduct = [];
     foreach ($reviews as $r) {
-        $byProduct[$r->getProductId()][] = ['id' => $r->getId(), 'text' => $r->getText()];
+        $byProduct[$r->getProductId()][] = ['id' => $r->getEntityId(), 'text' => $r->getText()];
     }
 
     // 4. Build response keyed by request

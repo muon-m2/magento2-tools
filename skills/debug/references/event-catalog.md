@@ -50,10 +50,8 @@ A curated list of high-traffic events likely to be the target of a `trace` query
 ## How to Find Observers
 
 ```bash
-grep -rE '<event\s+name="{event_name}"' src/app/code/*/etc vendor/*/*/etc 2>/dev/null
+bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/wiring-query.sh" --event={event_name}
 ```
-
-Or via `${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh --event={event_name}`.
 
 ## Performance Hot Spots
 

@@ -2,12 +2,9 @@
 name: marketplace
 version: 1.2.1
 description: >-
-  Assess an existing Magento 2 module's readiness for Adobe Marketplace / EQP submission —
-  composer metadata completeness, license headers, MFTF test presence, version-constraint sanity,
-  support docs, packaging, and EQP static rules — and emit a tiered, scored readiness report
-  (Markdown + JSON + SARIF). Read-only. For the deep CVE/secret/EQP security scan use
-  `magento2-tools:security`; to actually version/tag/publish a release use
-  `magento2-tools:release`.
+  Check a Magento 2 module's readiness for Adobe Marketplace / EQP submission: composer metadata,
+  license headers, MFTF tests, version constraints, support docs, packaging. Read-only, scored
+  report. CVE or secret scan: security. To tag or publish: release.
 ---
 
 # Magento 2 Marketplace Prep
@@ -34,12 +31,14 @@ modifies code, never packages or uploads anything. Submission remains the vendor
   requires 0 blockers. See `references/readiness-scoring.md`.
 - **Honest gaps.** A missing tool or file is reported as a finding; it is never invented as
   present.
+- **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
+  it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context`. Capture `{ctx}`. Hard-stop if the target module directory does
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Hard-stop if the target module directory does
 not exist.
 
 ### Phase 1 — Scope
@@ -51,7 +50,7 @@ composer.json or the directory tree (first custom module found).
 
 Run **two** complementary checks:
 
-1. **Marketplace-specific checks** (`${CLAUDE_SKILL_DIR}/scripts/check-readiness.sh`).
+1. **Marketplace-specific checks** (`${CLAUDE_SKILL_DIR}/scripts/check-readiness.sh <module-path>`, prints a JSON array).
    Covers: composer metadata completeness, LICENSE file, license headers in PHP files,
    `registration.php` + `etc/module.xml` presence and consistency, MFTF test presence,
    README / user-docs presence, packaging hygiene, and no dev version constraints.
@@ -65,27 +64,20 @@ Run **two** complementary checks:
 
 ### Phase 3 — Report
 
-Produce three deliverables:
+1. **JSON and SARIF**, by the script. It runs `check-readiness.sh` itself and merges the EQP findings of Phase 2.2 from
+   `EQP_FINDINGS_FILE`, a JSON array; leave the variable out when that sub-check was skipped:
 
-1. **Markdown readiness report** (LLM deliverable, NOT automated). Written after item 2, under the base
-   name the script prints:
-   `{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.md`.
-   Sections: module identity + summary, readiness score + verdict, blockers, warnings, info,
-   EQP static summary, skipped checks / scanner errors, recommended next steps.
+   ```bash
+   TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> EQP_FINDINGS_FILE=<eqp.json> DOCS_ROOT=<output_root> \
+   bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh > /dev/null
+   ```
 
-2. **JSON + SARIF** (automated via `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh`). The
-   automated basename uses the underscore module name (e.g. `Acme_OrderExport` →
-   `Acme_OrderExport-readiness-{date}`):
-   ```
-   {output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.json   # OUTPUT_KIND=marketplace
-   {output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.sarif
-   ```
-   The script aggregates findings from check-readiness.sh — plus the delegated
-   `security` EQP findings when `EQP_FINDINGS_FILE` is provided (Phase 2.2)
-   — and invokes the shared `context/scripts/emit-findings.sh` pipeline with
-   `OUTPUT_KIND=marketplace`. Run `build-findings.sh` with `DOCS_ROOT=<output_root>`
-   (the resolved `--docs-root` value, or `.docs` by default) so both artifacts land
-   under `{output_root}/marketplace/`.
+   It saves the `.json` and the `.sarif` file and prints the path on stderr: `INFO: emit-json: wrote {path}`. Standard
+   output repeats the whole JSON, so it is dropped here. Exit 0: saved, findings or not. Any other code: no usable report,
+   read the message.
+   Exit 5: the report has no score and verdict.
+2. **Markdown**, written by you under the printed base name. Sections: module identity + summary, readiness score +
+   verdict, blockers, warnings, info, EQP static summary, skipped checks / scanner errors, recommended next steps.
 
 ## Marketplace-Specific Checks (check-readiness.sh)
 
@@ -111,13 +103,12 @@ Produce three deliverables:
 
 ## Execution Mode
 
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with the dimension
-**Marketplace readiness** and `model: "sonnet"`, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+Default: **auto**: `agents` when the context-budget hook attached a note, else `inline`. Flags, the user's words and
+`{ctx.execution_mode}` come first, in that order.
+
+In `agents` mode the judgement passes go to the read-only `reviewer` agent with the dimension **Marketplace readiness** and
+`model: "sonnet"`, and this skill owns synthesis; read `context/references/execution-modes.md` before you dispatch. The
+scanner scripts run as scripts in both modes. Name the mode in the report.
 
 ## Severity Calibration
 
@@ -140,39 +131,26 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 
 ## Outputs
 
-One module per run (basename uses the underscore module name, e.g. `Acme_OrderExport`):
+One module per run:
 ```
-{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.md     # LLM deliverable (Phase 3)
-{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.json   # automated (build-findings.sh)
-{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.sarif  # automated (build-findings.sh)
+{output_root}/marketplace/{Vendor}_{Module}-readiness-{date}.{json,sarif,md}
 ```
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`); see the `--docs-root`/`DOCS_ROOT`
-recipe in `context/references/artifact-layout.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/marketplace/`; otherwise they default
-to `{ctx.docs_root}/marketplace/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `references/eqp-checklist.md` — full EQP submission checklist (cross-references
+- `references/eqp-checklist.md` — Phase 2: the full EQP checklist (cross-references
   `security/references/eqp-rules.md` for static code rules).
-- `references/readiness-scoring.md` — severities, the EQP tier tag, score formula, verdict.
-- `references/packaging.md` — composer package structure, exclusions, validation.
+- `references/readiness-scoring.md` — Phase 3: severities, the EQP tier tag, score formula, verdict.
+- `context/references/finding-shape.md` — only when you write findings of your own (agent pass).
+- `references/packaging.md` — only for a packaging finding: package structure, exclusions, validation.
 
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/check-readiness.sh` — runs all marketplace-specific
-  read-only checks and outputs a findings JSON array conforming to
-  `context/references/findings-schema.md`.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates check-readiness output and
-  emits via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
-  `OUTPUT_KIND=marketplace`, `SKILL_NAME=marketplace`. The readiness
-  score/verdict is injected by `scripts/compute-readiness-score.sh` (POST_JSON_HOOK).
+  read-only checks and outputs a findings JSON array.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — runs it, saves JSON and SARIF, and adds the
+  score and verdict with `scripts/compute-readiness-score.sh`.
 
 ## Acceptance Criteria
 

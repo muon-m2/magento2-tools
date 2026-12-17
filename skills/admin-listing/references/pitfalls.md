@@ -6,7 +6,7 @@ mode the templates are built to avoid.
 
 | Symptom | Root cause | Fix |
 |---------|-----------|-----|
-| **Empty grid** (toolbar renders, zero rows) | The five-place **naming contract** disagrees — any one of the five `{LISTING}` / `{SOURCE}` strings is misspelled or inconsistent | Make js_config provider / deps dep / dataSource name / dataProvider name / columns spinner all agree exactly; confirm file name = `{LISTING}.xml`. Run `scripts/verify-listing.sh`. See `references/listing-xml-anatomy.md` |
+| **Empty grid** (toolbar renders, zero rows) | The five-place **naming contract** disagrees — any one of the five `{LISTING}` / `{SOURCE}` strings is misspelled or inconsistent | Make js_config provider / deps dep / dataSource name / dataProvider name / columns spinner all agree exactly; confirm file name = `{LISTING}.xml`. Compare by eye: `scripts/verify-listing.sh` checks syntax only. See `references/listing-xml-anatomy.md` |
 | **Empty grid (SearchResult path)** | `di.xml` collections map key does not exactly equal `{SOURCE}` | Make the `<item name="…">` value byte-identical to `{SOURCE}`. See `references/grid-collection.md` |
 | **Mass actions inert** | `selectionsColumn` missing — checkboxes never render | Add `<selectionsColumn name="ids"><settings><indexField>{entity}_id</indexField></settings></selectionsColumn>` as the first child of `<columns>`. See `references/mass-actions.md` |
 | **Broken edit/delete URLs** | `actionsColumn indexField` does not match the primary key column in the data | Set `<indexField>` in `<actionsColumn>` to the same field as `primaryFieldName` in `<dataProvider>` |
@@ -17,14 +17,7 @@ mode the templates are built to avoid.
 | **Mass actions affect 0 records** | Selected rows not resolved via `Filter::getCollection()` | Inject `Magento\Ui\Component\MassAction\Filter` and call `$this->filter->getCollection(...)` — do not read POST ids manually |
 | **Commerce-only features on Open Source** | Grid features dependent on `Magento_Staging` or Commerce-tier modules emitted unconditionally | Gate on `{ctx.edition}`. See `references/edition-differences.md` |
 
-## The two that cost the most time
-
-1. **Empty grid** — almost always the five-place naming contract or the SearchResult `di.xml` map
-   key. Check those two first; they account for the majority of "my grid is empty" reports. Run
-   `scripts/verify-listing.sh` after generation to catch them immediately.
-2. **Inert mass actions** — almost always a missing `selectionsColumn`. The toolbar renders and
-   no error appears; the only visible symptom is that checkboxes are absent. Add the column and
-   the mass actions work instantly.
+Check the first three rows first. They cause most "my grid is empty" and "mass actions do nothing" reports.
 
 ## Sources
 - [S1] Adobe — Listing component: https://developer.adobe.com/commerce/frontend-core/ui-components/components/listing-grid/

@@ -6,9 +6,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not found"; exit 77; }
 FAIL=0
 
-DS=skills/docs/references/doc-structure.md
-grep -q 'docs/screenshots/' "$DS" || { echo "FAIL: doc-structure.md does not use docs/screenshots/"; FAIL=1; }
-grep -q 'docs/images/' "$DS" && { echo "FAIL: doc-structure.md still references the old docs/images/ path"; FAIL=1; }
+DS=skills/docs/references/doc-user-guide.md
+grep -q 'docs/screenshots/' "$DS" || { echo "FAIL: $DS does not use docs/screenshots/"; FAIL=1; }
+grep -rn 'docs/images/' skills/docs/references && { echo "FAIL: the docs references still name the old docs/images/ path"; FAIL=1; }
 
 python3 - <<'PY' || FAIL=1
 import glob, os, re, sys

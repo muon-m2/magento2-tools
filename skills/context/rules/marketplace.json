@@ -1,0 +1,328 @@
+[
+  {
+    "id": "marketplace/metadata",
+    "title": "composer.json for the Marketplace",
+    "rule": "composer.json describes the package completely, with bounded constraints.",
+    "why": "The Marketplace reads the package type, the version and the constraints from this file and rejects a package where they are missing. Composer needs them to install the module next to others.",
+    "covers": [
+      {
+        "ids": [
+          "composer-missing",
+          "M1"
+        ],
+        "rule": "composer.json is present."
+      },
+      {
+        "ids": [
+          "composer-invalid"
+        ],
+        "rule": "composer.json is valid JSON."
+      },
+      {
+        "ids": [
+          "name-pattern",
+          "M2"
+        ],
+        "rule": "`name` is {vendor}/module-{name}, lower case with hyphens."
+      },
+      {
+        "ids": [
+          "type-invalid",
+          "M3"
+        ],
+        "rule": "`type` is magento2-module."
+      },
+      {
+        "ids": [
+          "version-missing",
+          "M4"
+        ],
+        "rule": "`version` holds a semantic version."
+      },
+      {
+        "ids": [
+          "license-missing",
+          "M5"
+        ],
+        "rule": "`license` is set and matches the LICENSE file."
+      },
+      {
+        "ids": [
+          "framework-missing",
+          "M6"
+        ],
+        "rule": "`require` has magento/framework with a constraint."
+      },
+      {
+        "ids": [
+          "php-constraint-missing",
+          "M7"
+        ],
+        "rule": "`require` has `php` and lists the versions that the supported Magento releases allow. Keep it bounded: \">=8.3\" also claims versions that do not exist yet."
+      },
+      {
+        "ids": [
+          "autoload-missing",
+          "M8"
+        ],
+        "rule": "`autoload` maps the namespace with PSR-4."
+      },
+      {
+        "ids": [
+          "unstable-constraint",
+          "M9"
+        ],
+        "rule": "No \"*\", \"dev-…\" or \"@dev\" in `require`. \"1.0.*\" is fine, and so is \"*\" for ext-… packages."
+      },
+      {
+        "ids": [
+          "description-missing",
+          "M10"
+        ],
+        "rule": "`description` says what the module does. The listing shows it."
+      },
+      {
+        "ids": [
+          "authors-missing",
+          "M11"
+        ],
+        "rule": "`authors` has at least one entry."
+      },
+      {
+        "ids": [
+          "M12"
+        ],
+        "rule": "`keywords` is set, so that people find the module."
+      }
+    ],
+    "examples": [
+      {
+        "file": "composer.json",
+        "code": [
+          "{",
+          "    \"name\": \"acme/module-order-export\",",
+          "    \"description\": \"Exports orders to a remote system.\",",
+          "    \"type\": \"magento2-module\",",
+          "    \"version\": \"1.0.0\",",
+          "    \"license\": \"OSL-3.0\",",
+          "    \"authors\": [{\"name\": \"Acme Corp\", \"email\": \"extensions@acme.example.com\"}],",
+          "    \"keywords\": [\"magento2\", \"order\", \"export\"],",
+          "    \"require\": {",
+          "        \"php\": \"~8.3.0||~8.4.0||~8.5.0\",",
+          "        \"magento/framework\": \">=103.0 <104\"",
+          "    },",
+          "    \"autoload\": {",
+          "        \"files\": [\"registration.php\"],",
+          "        \"psr-4\": {\"Acme\\\\OrderExport\\\\\": \"\"}",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marketplace/documentation",
+    "title": "License and documentation files",
+    "rule": "The package has a license file, a license header in each PHP file, a README and a change log.",
+    "why": "Without a license nobody may use the code, and the submission is rejected. Reviewers and buyers start with the README.",
+    "covers": [
+      {
+        "ids": [
+          "license-file-missing",
+          "L1"
+        ],
+        "rule": "LICENSE, LICENSE.txt or LICENSE.md is in the module root."
+      },
+      {
+        "ids": [
+          "L2"
+        ],
+        "rule": "The license is an OSI-approved one, or an own end user license for a paid module."
+      },
+      {
+        "ids": [
+          "license-header-missing",
+          "L3"
+        ],
+        "rule": "Each PHP file outside Test/ starts with a copyright and license comment. context/scripts/add-license-headers.sh adds it."
+      },
+      {
+        "ids": [
+          "L4"
+        ],
+        "rule": "The LICENSE file and `license` in composer.json name the same license."
+      },
+      {
+        "ids": [
+          "readme-missing",
+          "D1"
+        ],
+        "rule": "README.md is present."
+      },
+      {
+        "ids": [
+          "D2"
+        ],
+        "rule": "The README explains the installation."
+      },
+      {
+        "ids": [
+          "D3"
+        ],
+        "rule": "The README explains configuration and use."
+      },
+      {
+        "ids": [
+          "D4"
+        ],
+        "rule": "CHANGELOG.md or release notes are present."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Model/Config.php",
+        "code": [
+          "<?php",
+          "/**",
+          " * Copyright © Acme. All rights reserved.",
+          " * See LICENSE.txt for license details.",
+          " */",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\OrderExport\\Model;",
+          "",
+          "class Config",
+          "{",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marketplace/packaging",
+    "title": "Module files and a clean package",
+    "rule": "registration.php and etc/module.xml declare the same module, and the package holds no development files.",
+    "why": "Without both files, or with two different names, Magento does not install the module. Stray files make the package larger and can carry secrets, above all .env.",
+    "covers": [
+      {
+        "ids": [
+          "registration-missing",
+          "S1"
+        ],
+        "rule": "registration.php is present."
+      },
+      {
+        "ids": [
+          "module-xml-missing",
+          "S2"
+        ],
+        "rule": "etc/module.xml is present."
+      },
+      {
+        "ids": [
+          "name-mismatch",
+          "S3"
+        ],
+        "rule": "registration.php and etc/module.xml use the same module name."
+      },
+      {
+        "ids": [
+          "S4"
+        ],
+        "rule": "etc/module.xml has no `setup_version`. Declarative schema and patches replaced it."
+      },
+      {
+        "ids": [
+          "dev-artifacts",
+          "P1"
+        ],
+        "rule": "No .DS_Store, Thumbs.db, .env, node_modules, .vagrant or nbproject in the module."
+      },
+      {
+        "ids": [
+          "gitignore-missing",
+          "P2"
+        ],
+        "rule": ".gitignore keeps such files out."
+      },
+      {
+        "ids": [
+          "P3"
+        ],
+        "rule": "`archive.exclude` in composer.json leaves tests and development files out of the package."
+      }
+    ],
+    "examples": [
+      {
+        "file": "registration.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "use Magento\\Framework\\Component\\ComponentRegistrar;",
+          "",
+          "ComponentRegistrar::register(ComponentRegistrar::MODULE, 'Acme_OrderExport', __DIR__);"
+        ]
+      },
+      {
+        "file": "etc/module.xml",
+        "code": [
+          "<config>",
+          "    <module name=\"Acme_OrderExport\">",
+          "        <sequence>",
+          "            <module name=\"Magento_Sales\"/>",
+          "        </sequence>",
+          "    </module>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marketplace/testing",
+    "title": "Tests in the package",
+    "rule": "The module has functional tests under Test/Mftf/ and unit or integration tests.",
+    "why": "The Marketplace looks at functional coverage. For a private package missing MFTF tests are reported for information only.",
+    "covers": [
+      {
+        "ids": [
+          "mftf-missing",
+          "T1"
+        ],
+        "rule": "Test/Mftf/ has at least one test."
+      },
+      {
+        "ids": [
+          "T2"
+        ],
+        "rule": "Test/Unit/ or Test/Integration/ has tests."
+      }
+    ],
+    "examples": [
+      {
+        "file": "Test/Mftf/Test/AdminOpenOrderExportTest.xml",
+        "code": [
+          "<tests>",
+          "    <test name=\"AdminOpenOrderExportTest\">",
+          "        <annotations>",
+          "            <features value=\"OrderExport\"/>",
+          "            <stories value=\"Open the export page\"/>",
+          "            <title value=\"Admin opens the order export page\"/>",
+          "            <description value=\"The page opens and shows its title\"/>",
+          "            <severity value=\"MAJOR\"/>",
+          "            <group value=\"acme\"/>",
+          "        </annotations>",
+          "        <actionGroup ref=\"AdminLoginActionGroup\" stepKey=\"login\"/>",
+          "        <amOnPage url=\"admin/acme_order/export\" stepKey=\"openPage\"/>",
+          "        <see userInput=\"Order Export\" stepKey=\"seeTitle\"/>",
+          "    </test>",
+          "</tests>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "marketplace/eqp",
+    "same_as": "lint/style"
+  }
+]

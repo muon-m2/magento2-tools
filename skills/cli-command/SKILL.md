@@ -2,11 +2,9 @@
 name: cli-command
 version: 1.1.2
 description: >-
-  Scaffold a `bin/magento` console command (Symfony Command + commandList registration +
-  arguments/options/exit-codes) or a cron job (crontab.xml + job class, fixed or
-  config-path schedule) on an existing module. Use for 'add a CLI command' / 'add a
-  scheduled job'. Business logic belongs in a service the command/job calls. For a new
-  module use `magento2-tools:module-create` first.
+  Add a `bin/magento` console command (arguments, options, exit codes) or a cron job (crontab.xml,
+  fixed or configurable schedule) to an existing Magento 2 module. Use for 'add a CLI command',
+  'add a scheduled job'. New module: module-create.
 ---
 
 # Magento 2 CLI Command / Cron Job
@@ -40,28 +38,20 @@ module. Two modes:
 - **Schedule variants:** use `<schedule>` for a literal cron expression
   (`*/5 * * * *`); use `<config_path>` to read the expression from admin config (pair
   with `system-config` to add the field). Default cron group is `default`.
-- **Coding style.** Generated PHP follows PER-CS 3.0 as the baseline, with the Magento 2
-  coding standard taking precedence on any conflict; `--standard=Magento2` PHPCS is the
-  gate. See `context/references/php-coding-style.md`.
-- **Source of truth.** Read `context/references/source-of-truth.md` before generating. Generate from
-  project overrides in `.claude/m2/` → templates → shared references → baked-in Magento 2 knowledge
-  → official Magento/Adobe docs (live-fetched only when uncertain). Do NOT read, grep, or "study"
-  other modules under `app/code`/`vendor/*`/Magento core to infer conventions, entity shapes,
-  naming, or wiring. Narrow exceptions: the target module/class of this operation, and the specific
-  contract of a module this code explicitly depends on. Name the sources and each override used in
-  the report.
-- **Dry run.** With `--dry-run`, run the phases up to the first write to the project without asking
-  for approval, then print the file list, with the diff for each file that would be merged or
-  changed, and the commands a real run would start. Stop there: no project file written, no
-  license-header script, no `review`, `docs` or other skill call.
+- **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
+- **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
+  do not read them. Open a reference at the phase that names it, not before.
+- **Source of truth.** Generate from the templates and references, with the overrides in `.claude/m2/` first. Never
+  read other modules under `app/code`, `vendor/` or Magento core to learn how something is done. Only the target
+  and the contract of a declared dependency may be read.
+- **Dry run.** `--dry-run` asks for no approval, writes no project file and calls no other skill. It prints the files
+  with their diffs, and the commands.
 
 ## Workflow
 
 ### Phase 0 — Context Resolution
 
-Invoke `context` (or run
-`${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-context.sh`); capture the
-JSON as `{ctx}`. Abort if `{ctx.magento_root}` is unresolved.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Abort if `{ctx.magento_root}` is unresolved.
 
 **Hard stop if the target module does not exist.** Offer `module-create` and
 do not scaffold into a non-existent module.
@@ -93,8 +83,7 @@ Ask for any missing values in one batch.
 | Cron group | `default` | Group id in `crontab.xml`; `default` covers most use cases |
 | Service FQCN | (ask) | The injected service class this cron job delegates to |
 
-See `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md` and
-`${CLAUDE_SKILL_DIR}/references/cron-anatomy.md`.
+For a command read `references/console-command-anatomy.md`, for a cron job `references/cron-anatomy.md`. Not both.
 
 ### Phase 2 — Plan (APPROVAL GATE)
 
@@ -143,24 +132,15 @@ pass, using the templates:
 - `${CLAUDE_SKILL_DIR}/templates/test-command-unit.php`
 - `${CLAUDE_SKILL_DIR}/templates/test-cron-unit.php`
 
-See `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md`,
-`${CLAUDE_SKILL_DIR}/references/cron-anatomy.md`, and
-`${CLAUDE_SKILL_DIR}/references/pitfalls.md`.
-
 ### Phase 4 — Verify
 
 - `php -l` on every generated `.php` file.
 - `xmllint --noout` on every generated `.xml` file.
 - Run the Phase 3A tests with `{ctx.runner} vendor/bin/phpunit` and confirm they now
   **pass** (they failed before 3B); run the module suite to confirm nothing else broke.
-- **Apply the shared module-hygiene baseline (required).** After generating or modifying
-  PHP files, run
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`
-  to stamp the standard copyright header onto every new `.php` (idempotent — it skips files
-  that already carry it). When adding a `composer.json` `require` entry, resolve a
-  **bounded** constraint via
-  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/resolve-dep-constraint.sh <vendor/package>` —
-  never `"*"`. See `context/references/module-hygiene.md`.
+- Stamp the license header on new PHP files:
+  `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/add-license-headers.sh {ctx.magento_root}/app/code/{Vendor}/{Module} {Vendor}`.
+  A new `composer.json` requirement gets a bounded version, never `"*"` (`shared-rules.md`).
 - Run `review --diff` (gate: zero Critical/High findings).
 - Consult `${CLAUDE_SKILL_DIR}/references/pitfalls.md` before declaring Phase 4 done.
 
@@ -176,10 +156,7 @@ Save the run report (shape: `context/references/run-report.md`) to
 - (command mode) how to invoke: `bin/magento {CommandName} [args] [options]`
 - (cron mode) how to trigger manually: `bin/magento cron:run --group={CronGroup}`
 
-> **Docs may now be stale.** This change modified module code. Run
-> `docs --module={Vendor}_{Module}` to refresh the module's README,
-> CHANGELOG, and `docs/*.md` (technical reference, guides, and API references as
-> applicable).
+> **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.
 
 ## Inputs
 
@@ -194,9 +171,7 @@ Save the run report (shape: `context/references/run-report.md`) to
   --name=acme:orders:sync --service=Acme\Orders\Service\OrderSyncer [--dry-run] [--docs-root=<path>]
 ```
 
-`--dry-run` — plan and print only; see **Dry run** in Core Rules.
-
-`--docs-root=<path>` — output-root override; see "Output root" below.
+`--docs-root=<path>` — where reports go, see `{output_root}` in Outputs.
 
 Shared flags, old spellings and the limits of `--yes`: `context/references/cli-contract.md`.
 
@@ -213,33 +188,18 @@ Shared flags, old spellings and the limits of `--yes`: `context/references/cli-c
 {output_root}/cli-commands/{Vendor}_{Module}-cli-{class}-{date}.md
 ```
 
-`{output_root}` defaults to `.docs` (`{ctx.docs_root}`), anchored at the project root, never
-under `{ctx.magento_root}`, `app/code`, or a module dir. See the **Artifact location** rule in
-`context/SKILL.md`.
-
-### Output root (`--docs-root`)
-
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, write the run report (and any
-report artifacts) under `<path>/cli-commands/`; otherwise default to
-`{ctx.docs_root}/cli-commands/`. `feature` passes this so a feature
-run's reports collect under its folder.
+`{output_root}` is the `--docs-root` value, else `{ctx.docs_root}` (`.docs`) in the project root, never inside Magento.
 
 ## Reference Files
 
-- `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md` — `configure()`, `execute()`,
+- `${CLAUDE_SKILL_DIR}/references/console-command-anatomy.md` — Phase 1, a command: `configure()`, `execute()`,
   return codes, `CommandList` DI registration.
-- `${CLAUDE_SKILL_DIR}/references/cron-anatomy.md` — `crontab.xml` groups, `<schedule>` vs
+- `${CLAUDE_SKILL_DIR}/references/cron-anatomy.md` — Phase 1, a cron job: `crontab.xml` groups, `<schedule>` vs
   `<config_path>`, the `default` group, `cron:run`.
-- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — delegate-to-service, area-code, cron
+- `${CLAUDE_SKILL_DIR}/references/pitfalls.md` — end of Phase 4: delegate-to-service, area-code, cron
   idempotency/overlap, locking, long-running progress.
 - `context/references/naming.md` — naming conventions.
-- `context/references/tdd-discipline.md` — shared test-first RED/GREEN loop.
-- `context/references/php-coding-style.md` — PER-CS + Magento coding style.
-- `context/references/placeholder-schema.md` — token registry.
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the
-  no-unrelated-module-scanning rule (allowed reads, live-doc fetch protocol, report affirmation).
-- `context/references/run-report.md` — shape of the saved run report (Phase 5).
+- `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
@@ -249,10 +209,6 @@ run's reports collect under its folder.
 - `templates/crontab.xml` → `etc/crontab.xml` (merge)
 - `templates/test-command-unit.php` → `Test/Unit/Console/Command/{CommandClass}Test.php`
 - `templates/test-cron-unit.php` → `Test/Unit/Cron/{CronJobName}Test.php`
-
-All templates follow the placeholder registry in
-`context/references/placeholder-schema.md`. Every token used must be in the
-Registry there — `tests/test-placeholder-tokens.sh` enforces it.
 
 ## Acceptance Criteria
 

@@ -13,7 +13,7 @@ use {Vendor}\{Module}\{SubNamespace}\{ClassUnderTest};
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
-final class {ClassUnderTest}Test extends TestCase
+class {ClassUnderTest}Test extends TestCase
 {
     /** @var {Dep1FQCN}&MockObject */
     private MockObject $dep1;

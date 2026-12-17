@@ -1,7 +1,6 @@
 # Alpine.js Patterns (Hyva)
 
-Hyva replaces Knockout with Alpine.js. The skill generates Alpine components when the
-detected theme is Hyva.
+For the `hyva` family.
 
 ## Inline Component
 
@@ -45,8 +44,7 @@ Register in `view.xml` or include via `<script>` in the layout.
 </button>
 ```
 
-Use Tailwind utility classes; avoid custom CSS unless necessary. Hyva ships a curated
-Tailwind config; reference its `tailwind.config.js`.
+Take colour and size names from the theme's `tailwind.config.js`.
 
 ## Magewire (Hyva Reactive Components)
 
@@ -80,5 +78,3 @@ class MyComponent extends Component
 ## Common Mistakes
 
 - Forgetting `x-cloak` — content flashes before Alpine initializes.
-- Using `data-bind` (Knockout) inside Hyva templates — silently ignored.
-- Loading jQuery in Hyva — bloats the bundle; use Alpine + vanilla.

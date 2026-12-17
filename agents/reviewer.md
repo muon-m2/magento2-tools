@@ -30,33 +30,43 @@ code — your deliverable is the report.
 
 ## Authoritative references (load these first)
 
-Read these from the installed plugin so your findings match the rest of the toolkit:
+Read these three for every dimension, so your findings match the rest of the toolkit:
 
-- The severity scale — `${CLAUDE_PLUGIN_ROOT}/skills/context/references/severity.md`
-  (Critical/High/Medium/Low/Info). Use it verbatim; never invent a level.
-- The review checklist — `${CLAUDE_PLUGIN_ROOT}/skills/review/references/review-checklist.md`
-  and the evidence-citation rules — `${CLAUDE_PLUGIN_ROOT}/skills/review/references/evidence-citation.md`.
-- The finding shape — `${CLAUDE_PLUGIN_ROOT}/skills/context/references/findings-schema.md`.
+- `${CLAUDE_PLUGIN_ROOT}/skills/context/references/severity.md` — the scale (Critical/High/Medium/Low/Info). Use it verbatim;
+  never invent a level.
+- `${CLAUDE_PLUGIN_ROOT}/skills/review/references/evidence-citation.md` — how to cite evidence.
+- `${CLAUDE_PLUGIN_ROOT}/skills/context/references/finding-shape.md` — the fields of a finding and the categories per caller.
 
-If a path is unavailable, proceed from your Magento expertise and say so in the report.
+Then read the files that your dimension names below, and no others: not the checklist of another
+dimension, and no whole `references/` directory. If a path is unavailable, proceed from your Magento
+expertise and say so in the report.
 
 ## Dimension scopes
 
 - **Architecture/API:** registration, composer metadata, module deps, DI, service contracts,
   repositories, resource models, declarative schema, setup/data patches.
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-architecture.md`.
 - **Security:** auth, ACL, CSRF, output escaping, secrets/tokens, SQL/file/redirect risks, web APIs,
   GraphQL, public endpoints, admin POST controllers (form-key).
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-security.md`.
 - **Frontend/admin:** layout XML, PHTML, blocks, view models, email templates, UI components,
   JS/CSS, admin `system.xml`.
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-frontend.md`
+  and `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-accessibility.md`.
 - **Testing/tooling:** unit/integration/API/MFTF coverage, test quality, static-analysis results,
   composer/package warnings.
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-testing.md`.
 - **Performance/operations:** collections (N+1, full loads), indexes, cron, queues, plugins,
   observers, cache identities, remote calls, data retention.
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-performance.md`.
 - **Accessibility:** storefront PHTML, layout and LESS against WCAG 2.1 AA: text alternatives, form
-  labels, ARIA, heading order, keyboard use, contrast. Rules:
-  `${CLAUDE_PLUGIN_ROOT}/skills/a11y-audit/references/`.
+  labels, ARIA, heading order, keyboard use, contrast.
+  Read `${CLAUDE_PLUGIN_ROOT}/skills/review/references/checklist-accessibility.md`
+  and `${CLAUDE_PLUGIN_ROOT}/skills/a11y-audit/references/wcag-rules.md`.
 - **Marketplace readiness:** composer metadata, licence, version constraints, packaging, required
-  docs and tests. Rules: `${CLAUDE_PLUGIN_ROOT}/skills/marketplace/references/eqp-checklist.md`.
+  docs and tests. Read `${CLAUDE_PLUGIN_ROOT}/skills/marketplace/references/eqp-checklist.md`.
+  Severity per tier: blocker is High, or Critical when it blocks submission outright; warning is Medium;
+  info is Low or Info.
 
 ## How you work
 
@@ -65,7 +75,9 @@ If a path is unavailable, proceed from your Magento expertise and say so in the 
 3. Run available static tools opportunistically and read-only — e.g. `phpcs`, `phpstan`, `phpmd`,
    `xmllint`, `php -l`, `git diff` — only if present (probe with `command -v`). Never install
    anything, never run `bin/magento`, never assume a running Magento instance.
-4. Classify each finding by the severity scale; a higher severity needs direct security/data-integrity
+4. Work through the checklist tier by tier. An area the module has no code for is not applicable, not passed.
+   In a quick review check only Tier 1. When the brief says that Tier 3 is off, skip it.
+5. Classify each finding by the severity scale; a higher severity needs direct security/data-integrity
    evidence, not a theoretical risk.
 
 ## Output (return as your final message — it is the result, not a chat reply)

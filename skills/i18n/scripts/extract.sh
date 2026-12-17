@@ -27,8 +27,6 @@ OUTPUT="${2:-/dev/stdout}"
 
 [ -d "$MODULE_PATH" ] || m2_usage_error "not a directory: $MODULE_PATH"
 
-CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
-
 # Try Magento CLI first.
 #
 # Runner topology matters here (I18N-5): when the Magento CLI runs inside a container
@@ -38,39 +36,39 @@ CONTEXT_FILE="${CONTEXT_FILE:-.claude/.cache/context.json}"
 # under the Magento root's var/ dir (which is bind-mounted in every standard Magento
 # docker layout) and copy it back to $OUTPUT on the host afterwards. For bare PHP the
 # var/ path is already on the host, so the copy is a no-op-ish local move.
-if [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(m2_context_get magento_cli)"
-    RUNNER_KIND="$(m2_context_get runner_kind)"
-    RUNNER_KIND="${RUNNER_KIND:-null}"
-    MAGENTO_ROOT="$(m2_context_get magento_root)"
-    MAGENTO_ROOT="${MAGENTO_ROOT:-.}"
-    if [ -n "$MAGENTO_CLI" ]; then
-        # argv discipline: word-split the CLI prefix into an array instead of re-splitting
-        # via eval (which mangles paths containing spaces/globs). Mirrors deploy preflight.
-        # shellcheck disable=SC2206  # intentional word-splitting of the runner+cli prefix
-        cli_argv=($MAGENTO_CLI)
-        # Mount-visible scratch path. var/ exists and is writable in standard Magento
-        # layouts and is bind-mounted into the container, so it is visible on the host.
-        cli_out_rel="var/.i18n-extract.$$.csv"
-        host_out="${MAGENTO_ROOT%/}/${cli_out_rel}"
-        if "${cli_argv[@]}" i18n:collect-phrases "$MODULE_PATH" -o "$cli_out_rel" 2>/dev/null; then
-            # The CLI wrote to $cli_out_rel relative to the Magento root. That same file is
-            # visible on the host at $host_out (bind mount for docker; identical path for
-            # bare). Move it to the caller's requested $OUTPUT.
-            if [ -f "$host_out" ]; then
-                if [ "$OUTPUT" = "/dev/stdout" ]; then
-                    cat "$host_out"
-                    rm -f "$host_out"
-                else
-                    mv -f "$host_out" "$OUTPUT"
-                fi
-                m2_info "used magento i18n:collect-phrases (runner_kind=$RUNNER_KIND)"
-                exit 0
+#
+# Only the context decides here, not a variable left over in the environment.
+MAGENTO_CLI="" RUNNER_KIND="" MAGENTO_ROOT=""
+m2_context_default MAGENTO_CLI
+m2_context_default RUNNER_KIND
+m2_context_default MAGENTO_ROOT
+MAGENTO_ROOT="${MAGENTO_ROOT:-.}"
+if [ -n "$MAGENTO_CLI" ]; then
+    # argv discipline: word-split the CLI prefix into an array instead of re-splitting
+    # via eval (which mangles paths containing spaces/globs). Mirrors deploy preflight.
+    # shellcheck disable=SC2206  # intentional word-splitting of the runner+cli prefix
+    cli_argv=($MAGENTO_CLI)
+    # Mount-visible scratch path. var/ exists and is writable in standard Magento
+    # layouts and is bind-mounted into the container, so it is visible on the host.
+    cli_out_rel="var/.i18n-extract.$$.csv"
+    host_out="${MAGENTO_ROOT%/}/${cli_out_rel}"
+    if "${cli_argv[@]}" i18n:collect-phrases "$MODULE_PATH" -o "$cli_out_rel" 2>/dev/null; then
+        # The CLI wrote to $cli_out_rel relative to the Magento root. That same file is
+        # visible on the host at $host_out (bind mount for docker; identical path for
+        # bare). Move it to the caller's requested $OUTPUT.
+        if [ -f "$host_out" ]; then
+            if [ "$OUTPUT" = "/dev/stdout" ]; then
+                cat "$host_out"
+                rm -f "$host_out"
+            else
+                mv -f "$host_out" "$OUTPUT"
             fi
-            # CLI succeeded but the output isn't visible on the host mount: fall through to
-            # the regex scan rather than letting the merge read a nonexistent file.
-            m2_warn "collect-phrases output not visible on host ($host_out); using regex fallback"
+            m2_info "used magento i18n:collect-phrases (runner_kind=${RUNNER_KIND:-null})"
+            exit 0
         fi
+        # CLI succeeded but the output isn't visible on the host mount: fall through to
+        # the regex scan rather than letting the merge read a nonexistent file.
+        m2_warn "collect-phrases output not visible on host ($host_out); using regex fallback"
     fi
 fi
 

@@ -1,5 +1,8 @@
 # Resolver Patterns
 
+The id comes from `getEntityId()`, the getter that the generated data interface declares. `getId()` exists on the
+model only, not in the service contract that `$this->repository` returns.
+
 ## Standard Resolver
 
 ```php
@@ -17,7 +20,7 @@ use Magento\Framework\GraphQl\Query\ResolverInterface;
 use Magento\Framework\GraphQl\Schema\Type\ResolveInfo;
 use {Vendor}\{Module}\Api\{Entity}RepositoryInterface;
 
-final class Get{Entity} implements ResolverInterface
+class Get{Entity} implements ResolverInterface
 {
     public function __construct(
         private readonly {Entity}RepositoryInterface $repository,
@@ -36,7 +39,7 @@ final class Get{Entity} implements ResolverInterface
         }
 
         return [
-            'id' => $entity->getId(),
+            'id' => $entity->getEntityId(),
             'name' => $entity->getName(),
         ];
     }
@@ -62,7 +65,7 @@ use Magento\Framework\GraphQl\Query\Resolver\BatchResponse;
 use Magento\Framework\GraphQl\Query\Resolver\ContextInterface;
 use {Vendor}\{Module}\Api\{Entity}RepositoryInterface;
 
-final class {Entity}BatchResolver implements BatchResolverInterface
+class {Entity}BatchResolver implements BatchResolverInterface
 {
     public function __construct(
         private readonly {Entity}RepositoryInterface $repository,
@@ -82,7 +85,7 @@ final class {Entity}BatchResolver implements BatchResolverInterface
         $byParent = [];
         foreach ($entities as $entity) {
             $byParent[$entity->getParentId()][] = [
-                'id' => $entity->getId(),
+                'id' => $entity->getEntityId(),
                 'name' => $entity->getName(),
             ];
         }
@@ -112,7 +115,7 @@ public function resolve(Field $field, $context, ResolveInfo $info, ?array $value
     $result = $this->repository->getList($criteria);
 
     return [
-        'items' => array_map(fn ($i) => ['id' => $i->getId(), 'name' => $i->getName()], $result->getItems()),
+        'items' => array_map(fn ($i) => ['id' => $i->getEntityId(), 'name' => $i->getName()], $result->getItems()),
         'total_count' => $result->getTotalCount(),
         'page_info' => [
             'current_page' => $currentPage,
@@ -124,6 +127,9 @@ public function resolve(Field $field, $context, ResolveInfo $info, ?array $value
 ```
 
 ## Mutation Resolver
+
+This one creates a record. A mutation that loads a record by an id from the request must also check who owns it:
+`auth-patterns.md`, "Ownership".
 
 ```php
 public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null)
@@ -143,7 +149,7 @@ public function resolve(Field $field, $context, ResolveInfo $info, ?array $value
     $entity->setName($args['input']['name']);
     $saved = $this->repository->save($entity);
 
-    return ['id' => $saved->getId(), 'name' => $saved->getName()];
+    return ['id' => $saved->getEntityId(), 'name' => $saved->getName()];
 }
 ```
 
