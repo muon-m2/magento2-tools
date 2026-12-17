@@ -77,7 +77,8 @@ BC-break remediation; default is "report only."
 - Auto-fixable: run Rector with the relevant rule set. One commit per rule set applied.
 - Manual-fixable: edit each file directly. One commit per logical change.
 - BC-break: write a note in `UPGRADE.md` (template at `templates/upgrade-md.md`) and
-  skip the code change.
+  skip the code change. Fill `{skill_versions}` with the output of
+  `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh upgrade review context`.
 
 ### Phase 5 — Test
 
@@ -102,6 +103,9 @@ Save to `{output_root}/upgrades/{Vendor}_{Module}-{from}-to-{to}-{date}.md`, whe
 - BC-break consumer notice (paste of `UPGRADE.md`)
 - Test results
 - Recommended next steps
+
+Use `templates/report.md`; fill `{skill_versions}` with the output of
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh upgrade review test-generate context`.
 
 Also emit the JSON + SARIF siblings. Assemble the findings array per the shared schema
 (`context/references/findings-schema.md`; category = `deprecation` / `bc_break` /
@@ -156,8 +160,6 @@ collect a run's artifacts under one folder.
 - `references/rector-rule-sets.md` — Rector sets by Magento version.
 - `references/bc-break-notification.md` — how to write UPGRADE.md entries.
 - `references/scanner-tools.md` — tool probe catalogue.
-- `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` — emits the findings JSON + SARIF via the shared
-  `context` hub emitter (`emit-findings.sh`).
 - `context/references/severity.md` — shared five-point severity scale for findings.
 - `context/references/findings-schema.md` — JSON findings-document structure and the
   `outputKind` enum (`upgrade` for this skill).
@@ -166,6 +168,23 @@ collect a run's artifacts under one folder.
 
 - `templates/upgrade-md.md` — module-level UPGRADE.md
 - `templates/report.md` — upgrade report
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/emit-report.sh` — emits the findings JSON + SARIF via the shared
+  `context` hub emitter (`emit-findings.sh`).
+
+## Acceptance Criteria
+
+- The target was stated before any scan ran.
+- No file was edited before "proceed" at Phase 3, unless `--auto-fix` was set. `--scan-only` edited
+  nothing.
+- Each Rector rule set, manual edit and BC-break note is its own commit.
+- Every BC-break has a note in `UPGRADE.md`. None was changed in code unless `--include-bc-breaks`
+  was set.
+- The test suite passes, and the review of the diff has no open Critical or High finding.
+- The Markdown report and its `.json` and `.sarif` siblings exist. The report names each scanner
+  that was not available.
 
 ## Edge Cases
 

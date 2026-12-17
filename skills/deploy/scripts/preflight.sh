@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # preflight.sh — run the pre-flight check catalogue.
 #
-# Inputs:
+# Inputs (env vars):
 #   MODULES         space-separated list of {Vendor}_{Module} (required)
 #   ENV             local | staging | production (default: local)
 #   STRICT          1 to require PHPCS + PHPStan (default: 0)
@@ -21,7 +21,12 @@
 
 set -uo pipefail
 
-MODULES="${MODULES:?MODULES is required, e.g. 'Acme_OrderS3Export Acme_Catalog'}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require MODULES "e.g. 'Acme_OrderS3Export Acme_Catalog'"
 ENV="${ENV:-local}"
 STRICT="${STRICT:-0}"
 MODULE_DIR="${MODULE_DIR:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"

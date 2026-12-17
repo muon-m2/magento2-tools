@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify a generated adminhtml listing: XML well-formedness (xmllint) of the listing / layout / di /
+# verify-listing.sh — verify a generated adminhtml listing: XML well-formedness (xmllint) of the listing / layout / di /
 # acl / menu / routes files, and `php -l` of the controllers, DataProvider, column actions, and
 # grid collection.
 #
@@ -9,7 +9,13 @@
 # Tools that are absent are skipped with a notice.
 set -uo pipefail
 
-MODULE_ROOT="${1:?usage: verify-listing.sh <module_root> [Entity]}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_ROOT="${1:-}"
+[ -n "$MODULE_ROOT" ] || m2_usage_error "usage: verify-listing.sh <module_root> [Entity]"
 ENTITY="${2:-}"
 fail=0
 

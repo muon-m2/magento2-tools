@@ -3,14 +3,22 @@
 #
 # Usage:
 #   slow-query-parse.sh <slow-log-path>
+#
+# Exits: 0 ok; 2 usage error or log file not found; 3 python3 is not available.
 
 set -uo pipefail
 
-LOG="${1:?usage: slow-query-parse.sh <slow-log-path>}"
-[ -f "$LOG" ] || { echo "slow-query-parse: file not found: $LOG" >&2; exit 2; }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+LOG="${1:-}"
+[ -n "$LOG" ] || m2_usage_error "usage: slow-query-parse.sh <slow-log-path>"
+[ -f "$LOG" ] || m2_usage_error "file not found: $LOG"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "slow-query-parse: python3 required" >&2
+    m2_fail "python3 required"
     exit 3
 fi
 

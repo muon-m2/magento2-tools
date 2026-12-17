@@ -99,13 +99,11 @@ Goal: have enough information to attempt reproduction.
     - `var/log/exception.log`
     - `var/log/debug.log`
     - `var/report/**` — recursive, including `var/report/api/`. A report file is often the ONLY
-      record: `Webapi\ErrorProcessor::apiShutdownFunction()` writes `var/report/api/{id}` on a
-      PHP fatal with no logger call at all.
+      record of a PHP fatal (`references/log-targets.md`).
     - Any module-specific log mentioned in the symptom (`ls -t var/log/*.log | head`).
 4. Grep logs for the symptom signature. When the user says "the error is not in the logs",
-   treat that as a routing fact, not a dead end: `exception.log` receives a record only when
-   `context['exception']` is set, so string-level criticals (e.g. the ObjectManager's
-   `Type Error occurred when creating object: …`) are in `system.log` instead. See
+   treat that as a routing fact, not a dead end: string-level criticals never reach
+   `exception.log`, they are in `system.log`. See
    `debug/references/log-locations.md` §"What to Search When the Symptom Is
    'No Log Entry'".
 
@@ -314,14 +312,25 @@ Plus per-task git commits per `references/commit-format.md`.
 - `templates/regression-test-integration.php`
 - `templates/regression-test-controller.php`
 
+## Acceptance Criteria
+
+- No production code changed before the root cause and fix were approved.
+- The regression test failed with the bug's symptom before the patch and passes after it, or its
+  waiver is in the RCA and the user confirmed it.
+- The diff holds only what the bug demands, and nothing under `vendor/`.
+- The affected module's tests and static checks pass, and `review --diff` left no new Critical or
+  High finding open.
+- The dossier holds `collect.md`, `rca.md` and `report.md`.
+- Every commit has the `[bug-fix]` prefix and sits on a non-default branch. Nothing was pushed.
+
 ## Related Skills
 
-| Phase         | Skill                                                                                |
-|---------------|--------------------------------------------------------------------------------------|
-| 0             | `context`                                                                   |
-| 4             | `data-migration` (only when the fix is a data repair)                       |
-| 5             | `review` (with `--diff`)                                             |
-| 6             | `deploy` (if user authorizes)                                               |
+| Phase | Skill |
+|---|---|
+| 0 | `context` |
+| 4 | `data-migration` (only when the fix is a data repair) |
+| 5 | `review` (with `--diff`) |
+| 6 | `deploy` (if user authorizes) |
 | (alternative) | `debug` — when reproduction fails and you need to investigate logs/DI graph |
 
 This skill **does not** invoke `module-create` (no new modules) or

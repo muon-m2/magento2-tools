@@ -7,14 +7,23 @@
 #
 # Output:
 #   Writes SARIF to {OUTPUT_DIR}/<basename of JSON>.sarif and prints it to stdout.
+#
+# Usage: emit-sarif.sh <json-file>
+# Exits: 0 ok; 2 usage error; 3 python3 not available.
 
 set -euo pipefail
 
-JSON_FILE="${1:?usage: emit-sarif.sh <json-file>}"
-[ -f "$JSON_FILE" ] || { echo "emit-sarif: file not found: $JSON_FILE" >&2; exit 2; }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
+
+JSON_FILE="${1:-}"
+[ -n "$JSON_FILE" ] || m2_usage_error "usage: emit-sarif.sh <json-file>"
+[ -f "$JSON_FILE" ] || m2_usage_error "file not found: $JSON_FILE"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "emit-sarif: python3 required" >&2
+    m2_fail "python3 required"
     exit 3
 fi
 
@@ -165,4 +174,4 @@ sarif = {
 print(json.dumps(sarif, indent=2, ensure_ascii=False))
 PY
 
-echo "emit-sarif: wrote $OUTPUT_FILE" >&2
+m2_info "wrote $OUTPUT_FILE"

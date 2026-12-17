@@ -18,6 +18,7 @@
 #   OUTPUT_DIR      default {DOCS_ROOT}/audits
 #   WAIVERS_FILE    default {DOCS_ROOT}/findings/waivers.yml
 #   RUN_DATE        override the YYYY-MM-DD stamp (tests pin this)
+#   SKILL_VERSION   default: the version in SKILL.md
 #
 # Output:
 #   {OUTPUT_DIR}/{TARGET_MODULE}-closure-{date}.json   outputKind=closure
@@ -29,21 +30,29 @@
 #   waived      suppressed by waivers.yml — never counted as closed
 #   regressed   absent from baseline, present now — introduced by the remediation
 #   skipped     raised by a scanner that could not be trusted on the re-run; NEVER closed
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the diff step failed or the document could not be
+#        written. An input with an unsupported schemaVersion also ends in 4, logged as rc=3.
+
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 CONTEXT_SCRIPTS="${SCRIPT_DIR}/../../context/scripts"
 
-: "${BASELINE_JSON:?BASELINE_JSON is required}"
-: "${CURRENT_JSON:?CURRENT_JSON is required}"
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
+m2_require BASELINE_JSON
+m2_require CURRENT_JSON
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
 
 for f in "$BASELINE_JSON" "$CURRENT_JSON"; do
-    [ -f "$f" ] || { echo "compare-findings: not found: $f" >&2; exit 2; }
+    [ -f "$f" ] || m2_usage_error "not found: $f"
 done
 
-command -v python3 >/dev/null 2>&1 || { echo "compare-findings: python3 required" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 required"
 
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
@@ -52,11 +61,10 @@ WAIVERS_FILE="${WAIVERS_FILE:-${DOCS_ROOT}/findings/waivers.yml}"
 DATE="${RUN_DATE:-$(date -u +%Y-%m-%d)}"
 
 EMIT_FINDINGS="${CONTEXT_SCRIPTS}/emit-findings.sh"
-[ -f "$EMIT_FINDINGS" ] || { echo "compare-findings: emitter not found at $EMIT_FINDINGS" >&2; exit 2; }
+[ -f "$EMIT_FINDINGS" ] || m2_usage_error "emitter not found at $EMIT_FINDINGS"
 
-SKILL_VERSION="$(awk '/^---$/{c++; next} c==1 && /^version:/{print $2; exit}' \
-    "${SCRIPT_DIR}/../SKILL.md")"
-SKILL_VERSION="${SKILL_VERSION:-1.1.1}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
+CONTEXT_VERSION="$(m2_skill_version context)" || exit 2
 
 # Resolve active waivers into a plain fingerprint list the python step can read. Sourced
 # rather than reimplemented so suppression semantics (expiry, verdicts) live in one place.
@@ -102,7 +110,7 @@ for name, doc in (("baseline", base), ("current", cur)):
     major = str(doc.get("schemaVersion", "1.0")).split(".")[0]
     if major != "1":
         sys.stderr.write(
-            f"compare-findings: {name} document is schemaVersion "
+            f"FAIL: compare-findings: {name} document is schemaVersion "
             f"{doc.get('schemaVersion')!r}; only major version 1 is supported\n")
         sys.exit(3)
 
@@ -221,7 +229,7 @@ PY
 diff_rc=$?
 if [ "$diff_rc" -ne 0 ] || [ ! -f "$FINDINGS_FILE" ]; then
     # Fatal on purpose: a partial or empty closure document would read as "everything closed".
-    echo "compare-findings: diff step failed (rc=$diff_rc)" >&2
+    m2_fail "diff step failed (rc=$diff_rc)"
     exit 4
 fi
 
@@ -230,7 +238,7 @@ export TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR
 export SKILL_NAME="audit"
 export SKILL_VERSION
 export OUTPUT_KIND="closure"
-export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@1.16.1\"]"
+export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@${CONTEXT_VERSION}\"]"
 
 DATE="$DATE" BASENAME_KIND="closure" \
 POST_JSON_HOOK="${SCRIPT_DIR}/audit-verdict.sh" \

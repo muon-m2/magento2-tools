@@ -13,19 +13,25 @@
 #   DRY_RUN        "1" to skip actual fixes (default: 0)
 #
 # Output:
-#   Exits 0 on success. Prints before/after violation counts to stdout as JSON.
-#   Exits non-zero only on tool runtime errors (not on violation counts).
+#   Prints before/after violation counts to stdout as JSON.
+#
+# Exits: 0 ok, also when violations remain or a fixer reported an error (a WARN line says so);
+#        2 TARGET_PATH is missing or is inside vendor/.
 
 set -uo pipefail
 
-: "${TARGET_PATH:?TARGET_PATH is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require TARGET_PATH
 
 RUNNER="${RUNNER:-}"
 PHPCBF="${PHPCBF:-}"
 PHP_CS_FIXER="${PHP_CS_FIXER:-}"
 DRY_RUN="${DRY_RUN:-0}"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=exclude-lib.sh
 source "${SCRIPT_DIR}/exclude-lib.sh"
 
@@ -54,7 +60,7 @@ PHP_CS_FIXER_BIN="$(_resolve_tool "$PHP_CS_FIXER" php-cs-fixer)"
 
 # Safety guard: TARGET_PATH must not be or contain vendor/.
 case "$TARGET_PATH" in
-    *vendor*) echo "apply-fixes: refusing to fix vendor/ path: $TARGET_PATH" >&2; exit 1 ;;
+    *vendor*) m2_usage_error "refusing to fix vendor/ path: $TARGET_PATH" ;;
 esac
 
 TMP_DIR="$(mktemp -d)"
@@ -95,7 +101,8 @@ BEFORE_COUNT="$(cat "$BEFORE_FILE")"
 # ---------------------------------------------------------------------------
 run_phpcbf() {
     if [ -z "$PHPCBF_BIN" ]; then
-        echo "apply-fixes: phpcbf not found — skipping" | tee -a "$FIX_LOG" >&2
+        echo "apply-fixes: phpcbf not found — skipping" >> "$FIX_LOG"
+        m2_skip "phpcbf not found — skipping"
         return 0
     fi
 
@@ -117,7 +124,7 @@ run_phpcbf() {
     "${run_cmd[@]}" >> "$FIX_LOG" 2>&1 || {
         local rc=$?
         if [ "$rc" -ge 2 ]; then
-            echo "apply-fixes: phpcbf exited with error code $rc" >&2
+            m2_warn "phpcbf exited with error code $rc"
         fi
     }
 }
@@ -127,7 +134,8 @@ run_phpcbf() {
 # ---------------------------------------------------------------------------
 run_php_cs_fixer() {
     if [ -z "$PHP_CS_FIXER_BIN" ]; then
-        echo "apply-fixes: php-cs-fixer not found — skipping" | tee -a "$FIX_LOG" >&2
+        echo "apply-fixes: php-cs-fixer not found — skipping" >> "$FIX_LOG"
+        m2_skip "php-cs-fixer not found — skipping"
         return 0
     fi
 
@@ -156,7 +164,7 @@ run_php_cs_fixer() {
         local rc=$?
         # php-cs-fixer exits 8 when it fixed something; 0 = nothing to fix; others = error.
         if [ "$rc" -ne 0 ] && [ "$rc" -ne 8 ]; then
-            echo "apply-fixes: php-cs-fixer exited with error code $rc" >&2
+            m2_warn "php-cs-fixer exited with error code $rc"
         fi
     }
 }

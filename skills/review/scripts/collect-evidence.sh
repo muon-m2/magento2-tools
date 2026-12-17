@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
+# collect-evidence.sh — collect evidence for a review: PHP parse errors and pattern hits over a module.
+#
+# Usage: collect-evidence.sh <module-path>
+#
+# Output: a plain-text report on stdout, one "== section ==" at a time.
+# Exits: 0 ok; 2 the module path is missing or not a directory.
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 module_path="${1:-}"
 
 if [[ -z "$module_path" || ! -d "$module_path" ]]; then
-    echo "Usage: $0 <module-path>" >&2
-    exit 2
+    m2_usage_error "Usage: collect-evidence.sh <module-path>"
 fi
 
 echo ""

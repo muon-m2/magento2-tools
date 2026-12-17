@@ -3,16 +3,24 @@
 #
 # Usage:
 #   log-triage.sh <log-file> [<pattern>]
+#
+# Exits: 0 ok; 2 usage error or log file not found; 3 python3 is not available.
 
 set -uo pipefail
 
-LOG_FILE="${1:?usage: log-triage.sh <log-file> [<pattern>]}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+LOG_FILE="${1:-}"
+[ -n "$LOG_FILE" ] || m2_usage_error "usage: log-triage.sh <log-file> [<pattern>]"
 PATTERN="${2:-}"
 
-[ -f "$LOG_FILE" ] || { echo "log-triage: file not found: $LOG_FILE" >&2; exit 2; }
+[ -f "$LOG_FILE" ] || m2_usage_error "file not found: $LOG_FILE"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "log-triage: python3 required" >&2
+    m2_fail "python3 required"
     exit 3
 fi
 

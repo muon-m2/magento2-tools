@@ -9,7 +9,7 @@
 #   SCOPE               "module" | "site"  (default: module)
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/marketplace
-#   SKILL_VERSION       default: 1.2.1
+#   SKILL_VERSION       default: the version in SKILL.md
 #   EQP_FINDINGS_FILE   optional: path to a JSON array of EQP static findings produced by
 #                       security's EQP pass (SKILL.md Phase 2.2). When set and
 #                       readable, those findings are merged into the combined findings list.
@@ -18,16 +18,23 @@
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-readiness-{YYYY-MM-DD}.json (module scope) or
 #   {OUTPUT_DIR}/readiness-{SCOPE}-{YYYY-MM-DD}.json (site scope) + .sarif. Stdout echoes JSON.
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/marketplace}"
-SKILL_VERSION="${SKILL_VERSION:-1.2.1}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
 EQP_FINDINGS_FILE="${EQP_FINDINGS_FILE:-}"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/findings-lib.sh
 source "${SCRIPT_DIR}/../../context/scripts/findings-lib.sh"
 
 findings_init

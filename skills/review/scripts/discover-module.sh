@@ -1,11 +1,22 @@
 #!/usr/bin/env bash
+# discover-module.sh — list a module's key files, surfaces, file counts and classes.
+#
+# Usage: discover-module.sh <module-path>
+#
+# Output: a plain-text report on stdout, one "== section ==" at a time.
+# Exits: 0 ok; 2 the module path is missing or not a directory.
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 module_path="${1:-}"
 
 if [[ -z "$module_path" || ! -d "$module_path" ]]; then
-    echo "Usage: $0 <module-path>" >&2
-    exit 2
+    m2_usage_error "Usage: discover-module.sh <module-path>"
 fi
 
 echo "Module path: $module_path"

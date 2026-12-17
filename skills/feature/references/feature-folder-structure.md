@@ -1,6 +1,6 @@
 # Feature Folder Structure
 
-Part of the `feature` skill — read at Phase 2 (folder creation), and whenever you write or look for a feature artifact.
+Part of the `feature` skill — read at Phase 0 (when a resume request is unclear), at Phase 2 (folder creation), and whenever you write or look for a feature artifact.
 
 Every feature gets its own subfolder under `.docs/`. Create it at the start of Phase 2.
 
@@ -56,3 +56,15 @@ After each task completes in Phase 5, mark its checkbox `[x]` in `plan.md` and s
 then continue straight into the next task. `plan.md` exists so an **externally** interrupted run
 can be picked up — it is not a licence to interrupt the run yourself (Core Rules →
 **Continuous execution**).
+
+## Which requests resume a folder
+
+Phase 0 resumes a run only when the request names the folder. Examples that match:
+
+- *"resume execution of ./.docs/CaseManagement"*
+- *"continue .docs/CaseManagement"*
+- *"finish .docs/CaseManagement/plan.md"*
+
+Examples that do NOT match (fall through to Phase 1 as a new feature):
+
+- *"continue the plan"*, *"resume what we were doing"*, *"pick up the case stuff"*

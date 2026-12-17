@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify a generated adminhtml form: XML well-formedness (xmllint) of the form / layout / di / acl /
+# verify-form.sh — verify a generated adminhtml form: XML well-formedness (xmllint) of the form / layout / di / acl /
 # menu / routes files, and `php -l` of the controllers, DataProvider, button blocks, and modifier.
 #
 # Usage: verify-form.sh <module_root> [Entity]
@@ -8,7 +8,13 @@
 # Tools that are absent are skipped with a notice.
 set -uo pipefail
 
-MODULE_ROOT="${1:?usage: verify-form.sh <module_root> [Entity]}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_ROOT="${1:-}"
+[ -n "$MODULE_ROOT" ] || m2_usage_error "usage: verify-form.sh <module_root> [Entity]"
 ENTITY="${2:-}"
 fail=0
 

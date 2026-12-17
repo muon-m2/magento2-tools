@@ -7,8 +7,7 @@ Duration: {N} seconds
 Status: {Success | Failure | Partial (rolled back)}
 Skill versions:
 
-- deploy@1.5.0
-  - context@1.16.1
+{skill_versions}
 
 ## Modules Deployed
 

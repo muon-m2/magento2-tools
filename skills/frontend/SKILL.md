@@ -180,6 +180,13 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 - `templates/email_templates.xml`
 - `templates/_extend.less`
 
+## Acceptance Criteria
+
+- Theme generation produces a working theme registered in `app/design/frontend/`.
+- RequireJS modules pass `node --check`.
+- KO components render in browser without errors when wired correctly.
+- Hyva-detected projects do NOT receive KO scaffolds — Alpine scaffolds instead.
+
 ## Theme Awareness
 
 | Detected theme | Default scaffolds |
@@ -188,13 +195,6 @@ Files written under `{ctx.magento_root}/app/code/{Vendor}/{Module}/view/frontend
 | Hyva | Tailwind/Alpine.js; no KO; AlpineJS components instead |
 | Breeze (`theme.breeze.active`) | Cash-based stack; no RequireJS/KO. Route theme → `breeze-theme`, widgets → `breeze-adapt` |
 | Custom | Ask user; default to Luma unless told otherwise |
-
-## Acceptance Criteria
-
-- Theme generation produces a working theme registered in `app/design/frontend/`.
-- RequireJS modules pass `node --check`.
-- KO components render in browser without errors when wired correctly.
-- Hyva-detected projects do NOT receive KO scaffolds — Alpine scaffolds instead.
 
 ## Related Skills
 

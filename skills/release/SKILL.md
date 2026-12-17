@@ -1,7 +1,7 @@
 ---
 name: release
 version: 1.2.1
-description:
+description: >-
     Release a Magento 2 module — bump version, update CHANGELOG, tag, push, publish.
     Use when the user wants to cut a release for a module. Detects the next version from
     conventional commits or accepts an explicit version. Validates before tagging,
@@ -89,7 +89,8 @@ Render `templates/release-notes.md` from the Phase 1 classified commits to
 `{magento_root}`; `{output_root}` is the `--docs-root` value or `{ctx.docs_root}`). This
 file is the `--notes-file` source for Phase 6 **and** the durable release-notes artefact
 listed in Outputs, so render it even when Phase 6 is skipped — otherwise Phase 6's
-`gh release create --notes-file …` points at a path nothing created.
+`gh release create --notes-file …` points at a path nothing created. Fill `{skill_versions}` with
+the output of `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh release deploy context`.
 
 ### Phase 6 — GitHub Release (Optional)
 

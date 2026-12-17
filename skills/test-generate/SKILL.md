@@ -1,7 +1,7 @@
 ---
 name: test-generate
 version: 1.2.1
-description:
+description: >-
   Generate tests for an existing Magento 2 module — unit, integration, REST/GraphQL API,
   JavaScript (Jasmine), or MFTF. Use when a module lacks coverage in any test type, when
   coverage falls below a target percentage, or when invoked from magento2-tools:feature

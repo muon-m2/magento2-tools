@@ -16,35 +16,41 @@
 #                     uses a version-range basename, not the resolve-basename.sh scheme).
 #   DOCS_ROOT         default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR        default: {DOCS_ROOT}/upgrades.
-#   SKILL_VERSION     default: 1.2.0.
+#   SKILL_VERSION     default: the version in this skill's SKILL.md.
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json and .sarif; echoes the JSON to stdout.
+#
+# Exits: 0 ok; 1 the emitter failed; 2 usage or environment error.
 
 set -uo pipefail
 
-: "${FINDINGS_FILE:?FINDINGS_FILE is required}"
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
-: "${OUTPUT_BASENAME:?OUTPUT_BASENAME is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require FINDINGS_FILE
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
+m2_require OUTPUT_BASENAME
 
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/upgrades}"
-SKILL_VERSION="${SKILL_VERSION:-1.2.0}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 1
+CONTEXT_VERSION="$(m2_skill_version context)" || exit 1
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EMIT_FINDINGS="${SCRIPT_DIR}/../../context/scripts/emit-findings.sh"
 
 if [ ! -f "$EMIT_FINDINGS" ]; then
-    echo "emit-report: shared emitter not found at $EMIT_FINDINGS" >&2
-    exit 2
+    m2_usage_error "shared emitter not found at $EMIT_FINDINGS"
 fi
 
 export FINDINGS_FILE TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR OUTPUT_BASENAME
 export SKILL_NAME="upgrade"
 export SKILL_VERSION
 export OUTPUT_KIND="upgrade"
-export SKILL_VERSIONS_JSON="[\"upgrade@${SKILL_VERSION}\",\"context@1.16.1\"]"
+export SKILL_VERSIONS_JSON="[\"upgrade@${SKILL_VERSION}\",\"context@${CONTEXT_VERSION}\"]"
 
 bash "$EMIT_FINDINGS"

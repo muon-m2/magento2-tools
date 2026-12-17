@@ -6,18 +6,24 @@
 #   scripts/release-notes.sh --title <version>  # print the section HEADING text (release title)
 #
 # Files are read under RELEASE_NOTES_ROOT (default: repo root) so tests can use a fixture.
-# Exits: 2 = no python3; 3 = a manifest is not at <version>; 4 = no CHANGELOG [<version>] section.
+# Exits: 0 ok; 2 = usage error or no python3; 3 = a manifest is not at <version>; 4 = no CHANGELOG [<version>] section.
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../skills/context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../skills/context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 MODE=body
 if [ "${1:-}" = "--title" ]; then MODE=title; shift; fi
-VERSION="${1:?usage: release-notes.sh [--title] <version>}"
+VERSION="${1:-}"
+[ -n "$VERSION" ] || m2_usage_error "usage: release-notes.sh [--title] <version>"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROOT="${RELEASE_NOTES_ROOT:-$HERE}"
 CHANGELOG="$ROOT/CHANGELOG.md"
 
-command -v python3 >/dev/null 2>&1 || { echo "release-notes: python3 required" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 required"
 
 # 1. both manifests must be at <version> — matched by the plugin's NAME (not "any entry"),
 #    mirroring tests/test-plugin-marketplace-sync.sh.
@@ -44,13 +50,13 @@ print("ok")
 PY
 )"
 if [ "$verdict" != "ok" ]; then
-    echo "release-notes: ${verdict#err:}" >&2
+    m2_fail "${verdict#err:}"
     exit 3
 fi
 
 # 2. a CHANGELOG section for <version> must exist
-[ -f "$CHANGELOG" ] || { echo "release-notes: $CHANGELOG not found" >&2; exit 4; }
-grep -qF "## [$VERSION]" "$CHANGELOG" || { echo "release-notes: no CHANGELOG section [$VERSION]" >&2; exit 4; }
+[ -f "$CHANGELOG" ] || { m2_fail "$CHANGELOG not found"; exit 4; }
+grep -qF "## [$VERSION]" "$CHANGELOG" || { m2_fail "no CHANGELOG section [$VERSION]"; exit 4; }
 
 # 3. emit heading (title) or body (notes)
 awk -v ver="$VERSION" -v mode="$MODE" '

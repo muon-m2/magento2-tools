@@ -9,25 +9,31 @@
 # the working tree. It only reads files.
 #
 # Usage:
-#   MODULE_PATH=/path/to/app/code/Acme/OrderExport bash extract-surface.sh
+#   TARGET_PATH=/path/to/app/code/Acme/OrderExport bash extract-surface.sh
 #   # or
 #   bash extract-surface.sh /path/to/app/code/Acme/OrderExport
 #
+# Inputs (env vars):
+#   TARGET_PATH   Module root (required). MODULE_PATH, the old name, is still accepted.
+#   SURFACE_FILE  Where to write the JSON (optional).
+#
 # Output: JSON written to SURFACE_FILE (default: a new temp file whose path is printed
 # to stdout for callers that chain further processing; the caller owns and removes it).
+#
+# Exits: 0 ok; 1 python3 missing or extraction failed; 2 usage error.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Intentionally used for potential future cross-skill references.
-: "${SCRIPT_DIR}"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
-MODULE_PATH="${MODULE_PATH:-${1:-}}"
-: "${MODULE_PATH:?MODULE_PATH is required (pass as env var or \$1)}"
+TARGET_PATH="${TARGET_PATH:-${MODULE_PATH:-${1:-}}}"
+m2_require TARGET_PATH "pass as env var or \$1"
 
-if [ ! -d "$MODULE_PATH" ]; then
-    echo "extract-surface: module directory does not exist: $MODULE_PATH" >&2
-    exit 1
+if [ ! -d "$TARGET_PATH" ]; then
+    m2_usage_error "module directory does not exist: $TARGET_PATH"
 fi
 
 # ---------------------------------------------------------------------------
@@ -35,8 +41,7 @@ fi
 # requiring xmllint, jq, or any other tool beyond coreutils + python3.
 # ---------------------------------------------------------------------------
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "extract-surface: python3 is required but not found on PATH" >&2
-    exit 1
+    m2_die "python3 is required but not found on PATH"
 fi
 
 SURFACE_FILE="${SURFACE_FILE:-}"
@@ -46,13 +51,12 @@ if [ -z "$SURFACE_FILE" ]; then
     # reads it after this script has exited, and owns and removes it. It used to sit in a temp dir
     # whose EXIT trap deleted it first, so the printed path never existed for the caller.
     if ! SURFACE_FILE="$(mktemp "${TMPDIR:-/tmp}/surface.XXXXXX")"; then
-        echo "extract-surface: could not create a temp output file" >&2
-        exit 1
+        m2_die "could not create a temp output file"
     fi
     CREATED_SURFACE_FILE=1
 fi
 
-if ! python3 -I - "$MODULE_PATH" "$SURFACE_FILE" <<'PY'
+if ! python3 -I - "$TARGET_PATH" "$SURFACE_FILE" <<'PY'
 import json
 import os
 import re
@@ -1073,7 +1077,7 @@ with open(surface_file, 'w', encoding='utf-8') as fh:
     json.dump(surface, fh, indent=2)
 PY
 then
-    echo "extract-surface: extraction failed" >&2
+    m2_fail "extraction failed"
     [ "$CREATED_SURFACE_FILE" = "1" ] && rm -f "$SURFACE_FILE"
     exit 1
 fi

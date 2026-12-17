@@ -1,13 +1,13 @@
 ---
 name: marketplace
 version: 1.2.1
-description:
-    Assess an existing Magento 2 module's readiness for Adobe Marketplace / EQP submission
-    — composer metadata completeness, license headers, MFTF test presence,
-    version-constraint sanity, support docs, packaging, and EQP static rules — and emit a
-    tiered, scored readiness report (Markdown + JSON + SARIF). Read-only. For the deep
-    CVE/secret/EQP security scan use `magento2-tools:security`; to actually version/tag/publish
-    a release use `magento2-tools:release`.
+description: >-
+  Assess an existing Magento 2 module's readiness for Adobe Marketplace / EQP submission —
+  composer metadata completeness, license headers, MFTF test presence, version-constraint sanity,
+  support docs, packaging, and EQP static rules — and emit a tiered, scored readiness report
+  (Markdown + JSON + SARIF). Read-only. For the deep CVE/secret/EQP security scan use
+  `magento2-tools:security`; to actually version/tag/publish a release use
+  `magento2-tools:release`.
 ---
 
 # Magento 2 Marketplace Prep
@@ -118,22 +118,15 @@ passes of this skill are dispatched to the read-only `reviewer` agent with a mar
 dimension brief, and this skill owns synthesis. The scripted scanners
 (`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
-## Reference Files
+## Severity Calibration
 
-- `references/eqp-checklist.md` — full EQP submission checklist (cross-references
-  `security/references/eqp-rules.md` for static code rules).
-- `references/readiness-scoring.md` — tiering, severity mapping, score formula, verdict.
-- `references/packaging.md` — composer package structure, exclusions, validation.
+Use the shared five-point scale (`context/references/severity.md`).
+The EQP tier → severity mapping is:
+- **blocker** → `critical` (blocks EQP pass) or `high` (likely blocks)
+- **warning** → `medium`
+- **info** → `low` or `info`
 
-## Scripts
-
-- `${CLAUDE_SKILL_DIR}/scripts/check-readiness.sh` — runs all marketplace-specific
-  read-only checks and outputs a findings JSON array conforming to
-  `context/references/findings-schema.md`.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates check-readiness output and
-  emits via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
-  `OUTPUT_KIND=marketplace`, `SKILL_NAME=marketplace`. The readiness
-  score/verdict is injected by `scripts/compute-readiness-score.sh` (POST_JSON_HOOK).
+See `references/readiness-scoring.md` for the per-check mapping.
 
 ## Inputs
 
@@ -166,15 +159,22 @@ This skill accepts `--docs-root=<path>` (see
 to `{ctx.docs_root}/marketplace/`. Orchestrators such as `feature`
 pass this to collect a run's artifacts under one folder.
 
-## Severity Calibration
+## Reference Files
 
-Use the shared five-point scale (`context/references/severity.md`).
-The EQP tier → severity mapping is:
-- **blocker** → `critical` (blocks EQP pass) or `high` (likely blocks)
-- **warning** → `medium`
-- **info** → `low` or `info`
+- `references/eqp-checklist.md` — full EQP submission checklist (cross-references
+  `security/references/eqp-rules.md` for static code rules).
+- `references/readiness-scoring.md` — tiering, severity mapping, score formula, verdict.
+- `references/packaging.md` — composer package structure, exclusions, validation.
 
-See `references/readiness-scoring.md` for the per-check mapping.
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/check-readiness.sh` — runs all marketplace-specific
+  read-only checks and outputs a findings JSON array conforming to
+  `context/references/findings-schema.md`.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates check-readiness output and
+  emits via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
+  `OUTPUT_KIND=marketplace`, `SKILL_NAME=marketplace`. The readiness
+  score/verdict is injected by `scripts/compute-readiness-score.sh` (POST_JSON_HOOK).
 
 ## Acceptance Criteria
 

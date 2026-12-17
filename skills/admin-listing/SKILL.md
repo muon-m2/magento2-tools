@@ -196,6 +196,10 @@ All templates follow the placeholder registry in
 `{EntityName}` / `{entity}` / `{vendor_lower}` / `{module_lower}` convention. Every token used
 must be registered there — `tests/test-placeholder-tokens.sh` enforces it.
 
+## Scripts
+
+- `scripts/verify-listing.sh <module_root>`: XML and PHP lints over the generated listing, in one pass.
+
 ## Acceptance Criteria
 
 - The five naming-contract names agree; the grid loads rows and paginates.

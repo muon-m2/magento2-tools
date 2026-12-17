@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Resolve a BOUNDED composer version constraint for a dependency — never `*`.
+# resolve-dep-constraint.sh — resolve a BOUNDED composer version constraint for a dependency, never `*`.
 #
 # Usage: ./resolve-dep-constraint.sh <vendor/package> [project_root]
 #
@@ -18,15 +17,19 @@
 # and exits 1 — callers must ask the user, never fall back to `*`.
 #
 # Set NO_COMPOSER=1 to skip the composer probe (used by the test harness).
-# =============================================================================
+
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 pkg="${1:-}"
 root="${2:-.}"
 
 if [[ -z "$pkg" ]]; then
-    echo "Usage: $0 <vendor/package> [project_root]" >&2
-    exit 2
+    m2_usage_error "usage: resolve-dep-constraint.sh <vendor/package> [project_root]"
 fi
 
 # floor: vX.Y.Z | X.Y.Z(.anything) -> >=X.Y.0  (empty if not a recognisable version)

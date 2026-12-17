@@ -13,30 +13,37 @@
 #     *.php, *.xml, *.xsd, *.phtml, *.json, *.graphqls, *.html, *.css, *.less, *.js
 #   restricted to files inside <module-path>.
 #
-# Exits 0 if any changed files; 1 if none (allowing callers to short-circuit).
+# Exits: 0 changed files listed; 1 no changed files, so a caller can stop early; 2 the module path
+#        is missing or not a directory; 3 git is not available; 4 <ref> is missing and there is no
+#        HEAD~ to fall back to.
 
 set -euo pipefail
 
-MODULE_PATH="${1:?usage: diff-scope.sh <module-path> [<ref>]}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_PATH="${1:-}"
+m2_require MODULE_PATH "usage: diff-scope.sh <module-path> [<ref>]"
 REF="${2:-origin/main}"
 
 if [ ! -d "$MODULE_PATH" ]; then
-    echo "diff-scope: module path not found: $MODULE_PATH" >&2
-    exit 2
+    m2_usage_error "module path not found: $MODULE_PATH"
 fi
 
 if ! command -v git >/dev/null 2>&1; then
-    echo "diff-scope: git not available" >&2
+    m2_fail "git not available"
     exit 3
 fi
 
 # Validate ref exists; fall back to HEAD~ if missing.
 if ! git rev-parse --verify --quiet "$REF" >/dev/null; then
     if git rev-parse --verify --quiet "HEAD~" >/dev/null; then
-        echo "diff-scope: ref '$REF' missing; falling back to HEAD~" >&2
+        m2_warn "ref '$REF' missing; falling back to HEAD~"
         REF="HEAD~"
     else
-        echo "diff-scope: ref '$REF' missing and no HEAD~ fallback available" >&2
+        m2_fail "ref '$REF' missing and no HEAD~ fallback available"
         exit 4
     fi
 fi
@@ -58,7 +65,7 @@ CHANGED=$( { git diff --name-only --diff-filter=ACMR "$BASE" -- "$MODULE_PATH" 2
     || true)
 
 if [ -z "$CHANGED" ]; then
-    echo "diff-scope: no changed files in $MODULE_PATH since $REF (committed, uncommitted or untracked)" >&2
+    m2_info "no changed files in $MODULE_PATH since $REF (committed, uncommitted or untracked)"
     exit 1
 fi
 

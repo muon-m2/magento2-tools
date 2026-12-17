@@ -10,21 +10,28 @@
 #   THEME               Active frontend theme (default: "")
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/accessibility
-#   SKILL_VERSION       default: 1.2.1
+#   SKILL_VERSION       default: the version in SKILL.md
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-a11y-{YYYY-MM-DD}.json (module scope) or
 #   {OUTPUT_DIR}/a11y-{SCOPE}-{YYYY-MM-DD}.json (theme/site scope) + .sarif. Stdout echoes JSON.
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
 THEME="${THEME:-}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/accessibility}"
-SKILL_VERSION="${SKILL_VERSION:-1.2.1}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/findings-lib.sh
 source "${SCRIPT_DIR}/../../context/scripts/findings-lib.sh"
 
 findings_init

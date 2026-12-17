@@ -2,7 +2,7 @@
 # emit-api-artifacts.sh — render machine-readable REST API description artifacts
 # from the surface JSON produced by extract-surface.sh.
 #
-# Emits, under {MODULE_PATH}/docs/api/ (never {MODULE_PATH}/api/ — see the directory
+# Emits, under {module}/docs/api/ (never {module}/api/ — see the directory
 # rule below):
 #
 #   openapi.yaml                          OpenAPI 3.1
@@ -26,49 +26,50 @@
 # the gate asserts {module}/api/ was not created.
 #
 # Usage:
-#   MODULE_PATH=/path/to/app/code/Acme/Sample SURFACE_FILE=/tmp/surface.json \
+#   TARGET_PATH=/path/to/app/code/Acme/Sample SURFACE_FILE=/tmp/surface.json \
 #       bash emit-api-artifacts.sh
 #
 # Inputs (env vars):
-#   MODULE_PATH   Module root (required).
+#   TARGET_PATH   Module root (required). MODULE_PATH, the old name, is still accepted.
 #   SURFACE_FILE  Surface JSON from extract-surface.sh (required).
 #   FORMATS       Comma list of openapi,http-client,postman (default: all three).
-#   OUTPUT_DIR    Default: {MODULE_PATH}/docs/api
+#   OUTPUT_DIR    Default: {module}/docs/api
 #   TEMPLATE_DIR  Default: <script dir>/../templates
 #   REPORT_FILE   Optional path for the JSON run report (also printed to stdout).
 #
 # Exit codes:
 #   0  every selected artifact written (warnings may still be present)
-#   2  at least one artifact was BLOCKED by the secret/privacy gate
-#   1  hard error (bad input, missing template, unwritable output)
+#   1  hard error (python3 or template missing, unwritable or refused output)
+#   2  usage error (TARGET_PATH or SURFACE_FILE missing)
+#   3  at least one artifact was BLOCKED by the secret/privacy gate
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
-MODULE_PATH="${MODULE_PATH:-${1:-}}"
-: "${MODULE_PATH:?MODULE_PATH is required (pass as env var or \$1)}"
-: "${SURFACE_FILE:?SURFACE_FILE is required (surface JSON from extract-surface.sh)}"
+TARGET_PATH="${TARGET_PATH:-${MODULE_PATH:-${1:-}}}"
+m2_require TARGET_PATH "pass as env var or \$1"
+m2_require SURFACE_FILE "surface JSON from extract-surface.sh"
 
-if [ ! -d "$MODULE_PATH" ]; then
-    echo "emit-api-artifacts: module directory does not exist: $MODULE_PATH" >&2
-    exit 1
+if [ ! -d "$TARGET_PATH" ]; then
+    m2_usage_error "module directory does not exist: $TARGET_PATH"
 fi
 if [ ! -f "$SURFACE_FILE" ]; then
-    echo "emit-api-artifacts: surface JSON not found: $SURFACE_FILE" >&2
-    exit 1
+    m2_usage_error "surface JSON not found: $SURFACE_FILE"
 fi
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "emit-api-artifacts: python3 is required but not found on PATH" >&2
-    exit 1
+    m2_die "python3 is required but not found on PATH"
 fi
 
 FORMATS="${FORMATS:-openapi,http-client,postman}"
-OUTPUT_DIR="${OUTPUT_DIR:-${MODULE_PATH}/docs/api}"
+OUTPUT_DIR="${OUTPUT_DIR:-${TARGET_PATH}/docs/api}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/../templates}"
 REPORT_FILE="${REPORT_FILE:-}"
 
-MODULE_PATH="$MODULE_PATH" SURFACE_FILE="$SURFACE_FILE" FORMATS="$FORMATS" \
+TARGET_PATH="$TARGET_PATH" SURFACE_FILE="$SURFACE_FILE" FORMATS="$FORMATS" \
 OUTPUT_DIR="$OUTPUT_DIR" TEMPLATE_DIR="$TEMPLATE_DIR" REPORT_FILE="$REPORT_FILE" \
 python3 -I - <<'PY'
 import json
@@ -77,7 +78,7 @@ import re
 import sys
 import uuid
 
-module_path = os.environ['MODULE_PATH']
+module_path = os.environ['TARGET_PATH']
 surface_file = os.environ['SURFACE_FILE']
 formats = {f.strip() for f in os.environ['FORMATS'].split(',') if f.strip()}
 output_dir = os.environ['OUTPUT_DIR']
@@ -670,7 +671,7 @@ def render(template_name, tokens):
         text = text.replace('{%s}' % token, value)
     left = re.findall(r'\{([A-Z][A-Z0-9_]*)\}', text)
     if left:
-        raise SystemExit('emit-api-artifacts: unsubstituted token(s) %s in %s'
+        raise SystemExit('FAIL: emit-api-artifacts: unsubstituted token(s) %s in %s'
                          % (sorted(set(left)), template_name))
     if template_name.endswith('.json'):
         # Re-serialize so a substituted block lands at the right indentation. Doubles
@@ -678,7 +679,7 @@ def render(template_name, tokens):
         try:
             return jdump(json.loads(text))
         except ValueError as exc:
-            raise SystemExit('emit-api-artifacts: %s did not render valid JSON: %s'
+            raise SystemExit('FAIL: emit-api-artifacts: %s did not render valid JSON: %s'
                              % (template_name, exc))
     return text
 
@@ -700,7 +701,7 @@ if not routes:
 abs_out = os.path.normpath(os.path.abspath(output_dir))
 abs_module = os.path.normpath(os.path.abspath(module_path))
 if os.path.dirname(abs_out) == abs_module and os.path.basename(abs_out).lower() == 'api':
-    raise SystemExit('emit-api-artifacts: refusing to write {module}/api — it collides '
+    raise SystemExit('FAIL: emit-api-artifacts: refusing to write {module}/api — it collides '
                      'with {module}/Api on case-insensitive filesystems. Use '
                      '{module}/docs/api.')
 lowercase_api = os.path.join(abs_module, 'api')
@@ -764,10 +765,10 @@ for rel_path, text in to_write:
 # Post-write assertions 7 + 8.
 private_path = os.path.join(output_dir, PRIVATE_ENV)
 if any(os.path.basename(p) == PRIVATE_ENV for p in report['written']):
-    raise SystemExit('emit-api-artifacts: internal error — %s must never be written'
+    raise SystemExit('FAIL: emit-api-artifacts: internal error — %s must never be written'
                      % PRIVATE_ENV)
 if not api_dir_existed and os.path.isdir(lowercase_api):
-    raise SystemExit('emit-api-artifacts: internal error — created {module}/api')
+    raise SystemExit('FAIL: emit-api-artifacts: internal error — created {module}/api')
 
 if 'http-client' in formats and any(p.endswith('.http') for p in report['written']):
     report['followups'].append(
@@ -788,7 +789,7 @@ if report_file:
     with open(report_file, 'w', encoding='utf-8') as fh:
         fh.write(out + '\n')
 print(out)
-raise SystemExit(2 if blocked_any else 0)
+raise SystemExit(3 if blocked_any else 0)
 PY
 rc=$?
 exit "$rc"

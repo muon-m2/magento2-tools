@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Probe for tools that downstream magento2-* skills opportunistically use.
+# probe-tools.sh — probe for tools that downstream skills opportunistically use.
 # Emits a small report — does not write a cache file. For a full context probe,
 # use resolve-context.sh instead.
 #
 # Usage: ./scripts/probe-tools.sh
-# =============================================================================
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 report() {
     local key="$1"; local probe="$2"; local hint="$3"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # smoke.sh — run smoke tests after a deploy.
 #
-# Inputs:
+# Inputs (env vars):
 #   MODULES       space-separated module list
 #   BASE_URL      http://... (default: from env or http://localhost)
 #   MAGENTO_CLI   (default: from .claude/.cache/context.json)
@@ -16,10 +16,17 @@
 #
 # Output:
 #   JSON summary of smoke results (also to OUTPUT_FILE when set).
+#
+# Exits: 0 the checks ran, read each result in the JSON; 2 usage error.
 
 set -uo pipefail
 
-MODULES="${MODULES:?MODULES is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require MODULES
 BASE_URL="${BASE_URL:-http://localhost}"
 CONTEXT_FILE=".claude/.cache/context.json"
 

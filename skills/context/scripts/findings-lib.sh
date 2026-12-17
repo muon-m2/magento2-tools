@@ -26,18 +26,10 @@
 # scanner's findings to [] and records why, so "scanner crashed" is never conflated
 # with "scanner found nothing".
 
-# Version stamped into SKILL_VERSIONS_JSON for the shared context canon — read from
-# context's own SKILL.md frontmatter so it can never drift (the former
-# copies each hardcoded it).
-_findings_lib_context_version() {
-    awk '/^---$/{c++; next} c==1 && /^version:/{print $2; exit}' \
-        "$(dirname "${BASH_SOURCE[0]}")/../SKILL.md"
-}
-FINDINGS_LIB_CONTEXT_VERSION="$(_findings_lib_context_version)"
-if [ -z "$FINDINGS_LIB_CONTEXT_VERSION" ]; then
-    echo "findings-lib: could not read version from context/SKILL.md frontmatter" >&2
-    exit 2
-fi
+# shellcheck source=lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
+FINDINGS_LIB_CONTEXT_VERSION="$(m2_skill_version context)" || exit 2
 
 _FINDINGS_NAMES=()
 _FINDINGS_OUTS=()
@@ -53,7 +45,7 @@ _sha256() {
         # Fail loudly. Returning empty here would hand callers an unfingerprintable
         # finding, which downstream reads as "no identity" — waivers stop matching and
         # a closure diff cannot tell a fixed finding from an unidentifiable one.
-        echo "findings-lib: no SHA-256 tool found (need sha256sum or shasum)" >&2
+        m2_fail "no SHA-256 tool found (need sha256sum or shasum)"
         return 3
     fi
 }
@@ -78,16 +70,15 @@ finding_fingerprint() {
 }
 
 findings_init() {
-    : "${TARGET_MODULE:?TARGET_MODULE is required}"
-    : "${TARGET_PATH:?TARGET_PATH is required}"
+    m2_require TARGET_MODULE
+    m2_require TARGET_PATH
 
     # The directory of the *sourcing* wrapper is already in SCRIPT_DIR; resolve the
     # shared emitter relative to this library so every skill agrees on one path.
     _FINDINGS_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     EMIT_FINDINGS="${_FINDINGS_LIB_DIR}/emit-findings.sh"
     if [ ! -f "$EMIT_FINDINGS" ]; then
-        echo "build-findings: shared emitter not found at $EMIT_FINDINGS" >&2
-        exit 2
+        m2_usage_error "shared emitter not found at $EMIT_FINDINGS"
     fi
 
     TMP_DIR="$(mktemp -d)"
@@ -141,10 +132,10 @@ findings_register() {
 # (plus any extra findings files passed as arguments) into one array, then emits the
 # unified document (JSON + SARIF) via emit-findings.sh.
 findings_emit() {
-    : "${SKILL_NAME:?SKILL_NAME is required}"
-    : "${SKILL_VERSION:?SKILL_VERSION is required}"
-    : "${OUTPUT_KIND:?OUTPUT_KIND is required}"
-    : "${BASENAME_KIND:?BASENAME_KIND is required}"
+    m2_require SKILL_NAME
+    m2_require SKILL_VERSION
+    m2_require OUTPUT_KIND
+    m2_require BASENAME_KIND
 
     # (name, err-file) pairs travel via argv — NOT stdin — because the heredoc that
     # carries the program already owns stdin; a pipe here would be silently discarded.

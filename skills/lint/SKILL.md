@@ -1,12 +1,12 @@
 ---
 name: lint
 version: 1.4.2
-description:
-    Run the project's full static-analysis gate (phpcs Magento2, phpstan, phpmd,
-    php-cs-fixer, rector dry-run) over a module or diff and apply safe auto-fixes to
-    green, listing manual-only violations as ranked findings (Markdown + JSON + SARIF).
-    Use for 'fix coding-standard violations' / 'make this pass CI'. For an
-    architecture/quality review WITHOUT fixing, use `magento2-tools:review`.
+description: >-
+  Run the project's full static-analysis gate (phpcs Magento2, phpstan, phpmd, php-cs-fixer,
+  rector dry-run) over a module or diff and apply safe auto-fixes to green, listing manual-only
+  violations as ranked findings (Markdown + JSON + SARIF). Use for 'fix coding-standard
+  violations' / 'make this pass CI'. For an architecture/quality review WITHOUT fixing, use
+  `magento2-tools:review`.
 ---
 
 # Magento 2 Static Analysis
@@ -128,34 +128,6 @@ Write three artifacts:
    Run `build-findings.sh` with `DOCS_ROOT=<output_root>` (the resolved `--docs-root`
    value, or `.docs` by default) so both artifacts land under `{output_root}/quality/`.
 
-## Reference Files
-
-- `references/tool-matrix.md` — which tool detects vs fixes what; run command for each.
-- `references/surface-invariants.md` — the cross-file completeness rule pack (SI-01…SI-12): what
-  each rule asserts, the bug report it came from, and the two false-positive classes to avoid
-  when adding one.
-- `references/autofix-safety.md` — safe vs review-required transforms.
-- `references/ci-integration.md` — running as a CI gate; SARIF upload; `--diff` PR gating.
-- `context/references/findings-schema.md` — finding shape, `outputKind=quality`.
-- `context/references/severity.md` — shared severity scale.
-- `context/references/php-coding-style.md` — the Magento2 coding standard rules.
-
-## Scripts
-
-- `${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh` — orchestrates read-only tool passes;
-  outputs findings JSON array.
-- `${CLAUDE_SKILL_DIR}/scripts/surface-invariants.sh` — the tool-free cross-file completeness
-  rules; module scope only (each rule reasons about one module's file set, so a site/diff run
-  must invoke it per changed module). Run by `run-analysis.sh`; standalone-callable.
-- `${CLAUDE_SKILL_DIR}/scripts/apply-fixes.sh` — runs safe fixers (phpcbf, php-cs-fixer
-  only); never touches `vendor/`. Rector is never auto-applied.
-- `${CLAUDE_SKILL_DIR}/scripts/exclude-lib.sh` — sourced by `run-analysis.sh` and
-  `apply-fixes.sh`; builds the `vendor/`, `generated/`, `var/`, `pub/static/` exclude list
-  anchored at the target's realpath as the runner sees it.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — assembles residual findings into the
-  shared JSON+SARIF format using the `emit-findings.sh` pipeline (emit-json.sh /
-  emit-sarif.sh) owned by the `context` hub.
-
 ## Inputs
 
 ```
@@ -201,6 +173,45 @@ This skill accepts `--docs-root=<path>` (see
 `DOCS_ROOT=<path>` so artifacts land under `<path>/quality/`; otherwise they default
 to `{ctx.docs_root}/quality/`. Orchestrators such as `feature`
 pass this to collect a run's artifacts under one folder.
+
+## Reference Files
+
+- `references/tool-matrix.md` — which tool detects vs fixes what; run command for each.
+- `references/surface-invariants.md` — the cross-file completeness rule pack (SI-01…SI-12): what
+  each rule asserts, the bug report it came from, and the two false-positive classes to avoid
+  when adding one.
+- `references/autofix-safety.md` — safe vs review-required transforms.
+- `references/ci-integration.md` — running as a CI gate; SARIF upload; `--diff` PR gating.
+- `context/references/findings-schema.md` — finding shape, `outputKind=quality`.
+- `context/references/severity.md` — shared severity scale.
+- `context/references/php-coding-style.md` — the Magento2 coding standard rules.
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/run-analysis.sh` — orchestrates read-only tool passes;
+  outputs findings JSON array.
+- `${CLAUDE_SKILL_DIR}/scripts/surface-invariants.sh` — the tool-free cross-file completeness
+  rules; module scope only (each rule reasons about one module's file set, so a site/diff run
+  must invoke it per changed module). Run by `run-analysis.sh`; standalone-callable.
+- `${CLAUDE_SKILL_DIR}/scripts/apply-fixes.sh` — runs safe fixers (phpcbf, php-cs-fixer
+  only); never touches `vendor/`. Rector is never auto-applied.
+- `${CLAUDE_SKILL_DIR}/scripts/exclude-lib.sh` — sourced by `run-analysis.sh` and
+  `apply-fixes.sh`; builds the `vendor/`, `generated/`, `var/`, `pub/static/` exclude list
+  anchored at the target's realpath as the runner sees it.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — assembles residual findings into the
+  shared JSON+SARIF format using the `emit-findings.sh` pipeline (emit-json.sh /
+  emit-sarif.sh) owned by the `context` hub.
+
+## Acceptance Criteria
+
+- No file changed before the user typed "proceed" (or an equivalent confirmation).
+- Only `phpcbf` and `php-cs-fixer` changed files, all inside the approved scope and none under
+  `vendor/`. Rector proposals are listed, not applied.
+- The analysis re-ran after the fixes, and the report gives the before and after counts.
+- Every scanner that was `unavailable`, `skipped` or `degraded` is named. None reads as a clean
+  result.
+- Markdown, JSON and SARIF exist under `{output_root}/quality/`. The JSON has `outputKind=quality`
+  and holds residual findings only.
 
 ## Related Skills
 

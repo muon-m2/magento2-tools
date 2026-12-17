@@ -9,6 +9,9 @@
 # Sourced, not executed. Populates:
 #   WAIVER_VERDICT[fp] WAIVER_REASON[fp] WAIVER_AUTHOR[fp] WAIVER_EXPIRES[fp]
 
+# shellcheck source=lib/common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+
 # Consumers (triage's build-plan.sh, the closure diff) read these by name after
 # sourcing this library, so shellcheck cannot see the use from here.
 # shellcheck disable=SC2034
@@ -96,12 +99,12 @@ waivers_check_ignored() {
     local path="$1"
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
     if git check-ignore -q "$path" 2>/dev/null; then
-        echo "waivers: '$path' is gitignored — these suppressions are local only and will reset." >&2
-        echo "waivers: commit the file, or relocate it with --waivers=<path> outside the ignored tree." >&2
+        m2_warn "waivers: '$path' is gitignored — these suppressions are local only and will reset."
+        m2_warn "waivers: commit the file, or relocate it with --waivers=<path> outside the ignored tree."
         return 0
     fi
     if [ -f "$path" ] && ! git ls-files --error-unmatch "$path" >/dev/null 2>&1; then
-        echo "waivers: '$path' is untracked — commit it so the team shares these decisions." >&2
+        m2_warn "waivers: '$path' is untracked — commit it so the team shares these decisions."
     fi
     return 0
 }

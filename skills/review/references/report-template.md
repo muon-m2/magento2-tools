@@ -7,8 +7,7 @@ Module path: `<path>`
 Reviewer: Claude Code using `review`
 Skill versions:
 
-- review@2.5.1
-  - context@1.16.1
+{skill_versions}
 
 ## Executive Summary
 

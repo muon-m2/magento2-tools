@@ -59,16 +59,9 @@ Read `references/core-rules-detail.md` when a rule's one-liner is not enough.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
 - **After a context compaction,** re-read the reference for the phase in progress before continuing.
 
----
+## Workflow
 
-## Feature Folder Structure
-
-Each feature lives in `.docs/{FeatureName}/` at the project root; sub-skill reports nest by category, e.g. `.docs/{FeatureName}/reviews/`.
-**Read `references/feature-folder-structure.md` before creating it in Phase 2.**
-
----
-
-## Phase 0 — Resume Check
+### Phase 0 — Resume Check
 
 **Goal:** detect explicit resume requests before running Phase 1.
 
@@ -80,12 +73,8 @@ skill treats the request as a new feature.
     - leading `./` or none (`.docs/CaseManagement`, `./.docs/CaseManagement`)
     - `.docs/` or `docs/` (some users elide the leading dot)
     - trailing `/`, `/plan.md`, or `/blueprint.md` are tolerated and stripped
-      Examples that match:
-    - *"resume execution of ./.docs/CaseManagement"*
-    - *"continue .docs/CaseManagement"*
-    - *"finish .docs/CaseManagement/plan.md"*
-      Examples that do NOT match (fall through to Phase 1 as a new feature):
-    - *"continue the plan"*, *"resume what we were doing"*, *"pick up the case stuff"*
+
+   Examples: `references/feature-folder-structure.md` §"Which requests resume a folder".
 2. If no such path is present in the request: skip Phase 0 entirely and start Phase 1.
 3. If a path is present:
     1. Verify `.docs/{FeatureName}/plan.md` exists. If not, tell the user the folder has
@@ -107,9 +96,7 @@ skill treats the request as a new feature.
        Phase 5 rules (per-task review, per-task commit if enabled, checkbox update on
        completion) apply unchanged.
 
----
-
-## Phase 1 — Elicit and Analyze
+### Phase 1 — Elicit and Analyze
 
 **Goal:** understand the feature well enough to write a complete blueprint.
 
@@ -118,19 +105,20 @@ Pick the mode, resolve `{Vendor}` (prefer `{ctx.vendor}`; never hardcoded), ask 
 
 **Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). After Phase 7B, `AskUserQuestion`: "N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of context)" Options: **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>` to run after `/clear`; **Continue here** — proceed to the next spec in place. Never hard-stop; no queue file.
 
----
-
-## Phase 2 — Feature Blueprint
+### Phase 2 — Feature Blueprint
 
 **Goal:** produce a complete, approved blueprint.
 
 **Read `references/phase1-4-design.md` before starting this phase** (steps 1–3).
 
 4. Create the feature folder `{ctx.docs_root}/{FeatureName}/` if it does not exist (anchored at the
-   project root per the **Artifact location** rule — never under `{ctx.magento_root}`).
+   project root per the **Artifact location** rule — never under `{ctx.magento_root}`). Read
+   `references/feature-folder-structure.md` first.
    **Write** the blueprint to `.docs/{FeatureName}/blueprint.md` with `Status: Awaiting Approval`
    as the first line. This file MUST exist on disk before step 5 — do not present a blueprint that
-   has not been saved (per the **Save before present** rule).
+   has not been saved (per the **Save before present** rule). Fill `{skill_versions}`, here and in
+   `plan.md`, with the output of
+   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh feature context`.
 5. **Confirm the file is on disk** (read it back), then present the complete blueprint to the user
    and cite its path: *"Blueprint saved to `.docs/{FeatureName}/blueprint.md` — review there or below."*
 6. Before accepting approval, scan section 12 (Open Questions). If any question is marked blocking
@@ -139,28 +127,21 @@ Pick the mode, resolve `{Vendor}` (prefer `{ctx.vendor}`; never hardcoded), ask 
 7. **Wait for explicit approval.** Do not proceed to Phase 3 until the user approves the blueprint.
    If the user requests changes, revise, save again, and re-confirm on disk before presenting.
 
----
-
-## Phase 3 — Module Schema
+### Phase 3 — Module Schema
 
 **Goal:** decide exactly which modules own which parts of the feature.
 
 New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause** — present it with the Phase 4 plan.
 **Read `references/phase1-4-design.md` before starting this phase.**
 
----
-
-## Phase 4 — Task Breakdown and Approval Gate
+### Phase 4 — Task Breakdown and Approval Gate
 
 **Goal:** produce a detailed, approved implementation plan.
 
 **Read `references/phase1-4-design.md` before starting this phase** — steps 1–7 in full. Condensed:
 
-6. **Write `plan.md` AND the detailed task records to disk for review — before presenting and
-   before the approval gate.** `plan.md` (`templates/plan.md`): `Status: Awaiting Approval`,
-   three Mermaid diagrams, the **Current State** checklist (`- [ ] {ID}: {Title}`), summary
-   table — no task records; those go to `tasks.md` (≤ 5) or `tasks/` (> 5). All MUST exist on
-   disk before step 7.
+6. **Write `plan.md` (`Status: Awaiting Approval`) AND the detailed task records to disk before
+   presenting.** Records go to `tasks.md` (≤ 5) or `tasks/` (> 5), never into `plan.md`.
 7. **Confirm `plan.md` and the task records are on disk** (read them back), then present the plan
    inline, citing the paths.
 8. Print the approval prompt verbatim:
@@ -169,18 +150,12 @@ New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause**
    > Estimated total effort: {sum}
    >
    > Reply **"proceed"** to begin implementation, or describe any changes to the plan.
-9. **Wait for explicit approval.** Do not write any code until the user approves. The `plan.md`
-   and task records already exist on disk (step 6) for review. If the user requests changes, revise
-   **both** `plan.md` and the affected task records, keep them in sync, re-confirm on disk, and
-   present again. Once approved:
-    - Update the blueprint status line to `Status: Approved` in `.docs/{FeatureName}/blueprint.md`.
-    - Update the `plan.md` status line to `Status: Approved`.
-    - No further record-writing is needed here — the detailed task records were written in step 6;
-      just ensure they reflect any last-round revisions before Phase 5 begins.
+9. **Wait for explicit approval.** Do not write any code until the user approves. If the
+   user requests changes, revise **both** `plan.md` and the affected task records, keep them in
+   sync, re-confirm on disk, and present again. Once approved, set `Status: Approved` in both
+   `blueprint.md` and `plan.md`.
 
----
-
-## Phase 5 — Execute
+### Phase 5 — Execute
 
 **Goal:** implement all tasks in dependency order.
 
@@ -190,20 +165,17 @@ New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause**
 **Resuming a partial run:** if `.docs/{FeatureName}/plan.md` exists with `Status: In Progress`,
 read `plan.md` and identify completed tasks by their checked `[x]` checkboxes in the Current State
 section. Read the task records from `tasks.md` or `tasks/` and resume from the first unchecked
-item. Do not re-run tasks already marked complete. Mark each task `[x]` in `plan.md` immediately
-after it completes and save the file before starting the next task.
+item. Do not re-run tasks already marked complete.
 
 **Read `references/phase5-task-types.md` before starting this phase** (env context, fallback, task types in full).
 
-### Environment context (resolve once, before Phase 5 tool steps)
+#### Environment context (resolve once, before Phase 5 tool steps)
 
 **Invoke the `context` skill**; use `{runner}` = `{ctx.runner}`, `{magento}` = `{ctx.magento_cli}` (null ⇒ manual next steps), tools = `{ctx.tools.*}` (null ⇒ skip and report). Never hardcode a runner.
 
----
-
 Work through the approved task list in dependency order; `Parallel: yes` tasks may run as sub-agents per `references/task-breakdown-guide.md`. For each task:
 
-### Per-task completion protocol (mandatory — closes every task type below)
+#### Per-task completion protocol (mandatory — closes every task type below)
 
 A task is **not done until its checkbox is flipped in `plan.md`.** This step is part of the
 task, not optional bookkeeping, and is **not** deferred to Phase 6 or 7 — an unchecked
@@ -227,31 +199,41 @@ Every task subsection below ends with **"→ run the Per-task completion protoco
 the cue to perform these five steps. When tasks run in parallel (same wave), apply the
 protocol once per task as each one finishes, not once for the whole wave.
 
-### Fallback discipline (applies to every delegating task below)
+#### Fallback discipline (applies to every delegating task below)
 
 Fall back inline only when the `Skill` call actually fails; then keep the type prefix (never relabel to `X`), generate from the skill's own `references/`, and record the failure on the `Skill:` line. `D*` never runs inline.
 
-### Task types (M*, X*, R*, T*, E*, G*, I*, C*, L*, Q*, V*, D*)
+#### Task types (M*, X*, R*, T*, E*, G*, I*, C*, L*, Q*, V*, D*)
 
-Each delegates with `--docs-root=.docs/{FeatureName}` and ends with **"→ run the Per-task completion protocol"**.
+Each delegates with `--docs-root=.docs/{FeatureName}`.
 
----
-
-## Phase 6 — Test
+### Phase 6 — Test
 
 **6A** unit tests + coverage, then **6B** smoke battery; each iteration re-enters from 6A, halting at 5 per **Smoke loop is bounded**.
 Refuse to run against production unless `CLAUDE.md` contains `Allow smoke on production: true`.
 **Read `references/phase6-test.md` before starting this phase.**
 
----
-
-## Phase 7 — Documentation and Final Report
+### Phase 7 — Documentation and Final Report
 
 **7A** documentation is **required** — on disk and current before **7B**, the final report.
-**Read `references/phase7-docs-report.md` before starting this phase.**
+**Read `references/phase7-docs-report.md` before starting this phase.** In the report, fill
+`{skill_versions}` as in Phase 2, for `feature module-create review context`.
 After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 
----
+## Inputs
+
+```
+/feature "<feature request(s)>" | resume ./.docs/<FeatureName>
+         [--mode=hotfix|extend|spike] [--tdd|--no-tdd] [--per-task-commits]
+```
+
+Without `--mode`, the request's wording picks the mode (`references/modes.md`).
+
+## Outputs
+
+Each feature lives in `.docs/{FeatureName}/` at the project root: `blueprint.md`, `plan.md`, the task
+records, the Phase 7A documents and `report.md`, which is also printed. Sub-skill reports nest by
+category, e.g. `.docs/{FeatureName}/reviews/`. Full tree: `references/feature-folder-structure.md`.
 
 ## Reference Files
 
@@ -276,7 +258,30 @@ After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 | `references/final-report-format.md` | Phase 7B |
 | `references/tradeoffs-catalog.md` | Phase 7B |
 
-- `context/references/source-of-truth.md` — source-of-truth hierarchy + the no-unrelated-module-scanning rule.
+- `context/references/source-of-truth.md` — which modules may be read.
+
+## Templates
+
+- `templates/feature-blueprint.md` — Phase 2.
+- `templates/plan.md`, `templates/task-record.md` — Phase 4.
+- `templates/smoke-scenarios.md`, `smoke-findings.md`, `smoke-run-report.md` — Phase 6B.
+- `templates/final-report.md` — Phase 7B.
+
+## Scripts
+
+`${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1), `smoke-browser.mjs` (S3–S7) and
+`smoke-tail-since.sh` (S8) run in Phase 6B. Usage and exit codes: `references/smoke-runner.md`.
+
+## Acceptance Criteria
+
+`references/modes.md` lists what `hotfix`, `extend` and `spike` leave out.
+
+- No code was written before the user approved the blueprint and the task plan.
+- Every task in `plan.md` is checked `[x]`.
+- Every created or modified module was reviewed, with no Critical or High finding open.
+- All unit tests pass, and no Critical or High smoke finding is open unless the user accepted it.
+- The 7A documentation set is on disk and current, and `report.md` links it.
+- Every sub-skill report is under `.docs/{FeatureName}/`.
 
 ## Related Skills
 

@@ -9,16 +9,21 @@
 #
 # Usage: bash inject-plan-sections.sh <emitted.json>
 # Env:   TRIAGE_PLAN_SECTIONS — path to the JSON object holding the sections.
+#
+# Exits: 0 ok; 1 a document could not be read or rewritten; 2 usage or environment error.
 
 set -uo pipefail
 
-JSON_FILE="${1:?inject-plan-sections: emitted JSON path is required}"
-: "${TRIAGE_PLAN_SECTIONS:?TRIAGE_PLAN_SECTIONS is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
-command -v python3 >/dev/null 2>&1 || {
-    echo "inject-plan-sections: python3 required" >&2
-    exit 2
-}
+JSON_FILE="${1:-}"
+m2_require JSON_FILE "emitted JSON path"
+m2_require TRIAGE_PLAN_SECTIONS
+
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 required"
 
 python3 -I - "$JSON_FILE" "$TRIAGE_PLAN_SECTIONS" <<'PY'
 import json

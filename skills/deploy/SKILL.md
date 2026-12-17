@@ -1,7 +1,7 @@
 ---
 name: deploy
 version: 1.5.0
-description:
+description: >-
   Deploy one or more Magento 2 modules with pre-flight validation, ordered execution,
   smoke testing, and rollback on failure. Use when the user wants to deploy changes,
   enable a new module, run setup:upgrade after a code change, or roll back a previous
@@ -66,7 +66,8 @@ Any required check failing aborts the deploy with a clear report. Run via
 ### Phase 2 — Plan
 
 Build the **deploy plan** as an ordered list of commands. Use the template matching the
-target environment from `references/deploy-plan-templates.md`.
+target environment from `references/deploy-plan-templates.md`. Present it with `templates/plan.md`; fill `{skill_versions}`
+with the output of `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh deploy context`.
 
 Default plan (local/staging):
 
@@ -177,29 +178,7 @@ where `{output_root}` is the `--docs-root` value when the caller passed one, els
 - Smoke test results
 - Failures + rollbacks (if any)
 - Total time + bytes shifted
-- Skill versions
-
-## Reference Files
-
-- `references/pre-flight-checks.md` — full pre-flight check catalogue.
-- `references/deploy-plan-templates.md` — per-environment plan templates.
-- `references/rollback-recipes.md` — per-step rollback procedures.
-- `references/smoke-tests.md` — surface-driven smoke test catalogue.
-- `references/multi-env-protocol.md` — local → staging → production gating.
-- `references/maintenance-mode.md` — when to enable/disable maintenance mode.
-
-## Templates
-
-- `templates/report.md` — deploy report template (Markdown).
-- `templates/plan.md` — pre-execution plan template (printed for user approval).
-
-## Scripts
-
-- `${CLAUDE_SKILL_DIR}/scripts/preflight.sh` — run pre-flight checks; emit JSON pass/fail summary.
-- `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` — execute a plan file step-by-step, log per-step results.
-- `${CLAUDE_SKILL_DIR}/scripts/smoke.sh` — run smoke tests for given module list.
-- `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — create a pre-deploy snapshot of `generated/`, `var/`, optionally
-  `vendor/` (`--include-vendor`) and the database (`--include-db`, required for a non-lossy `setup:upgrade` rollback).
+- Skill versions: fill `{skill_versions}` as in Phase 2
 
 ## Inputs
 
@@ -247,6 +226,28 @@ positional argument, not an env var) so all deploy artifacts land under
 `<path>/deployments/`; otherwise they default to `{ctx.docs_root}/deployments/`.
 Orchestrators such as `feature` pass this to collect a run's
 artifacts under one folder.
+
+## Reference Files
+
+- `references/pre-flight-checks.md` — full pre-flight check catalogue.
+- `references/deploy-plan-templates.md` — per-environment plan templates.
+- `references/rollback-recipes.md` — per-step rollback procedures.
+- `references/smoke-tests.md` — surface-driven smoke test catalogue.
+- `references/multi-env-protocol.md` — local → staging → production gating.
+- `references/maintenance-mode.md` — when to enable/disable maintenance mode.
+
+## Templates
+
+- `templates/report.md` — deploy report template (Markdown).
+- `templates/plan.md` — pre-execution plan template (printed for user approval).
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/preflight.sh` — run pre-flight checks; emit JSON pass/fail summary.
+- `${CLAUDE_SKILL_DIR}/scripts/execute-plan.sh` — execute a plan file step-by-step, log per-step results.
+- `${CLAUDE_SKILL_DIR}/scripts/smoke.sh` — run smoke tests for given module list.
+- `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — create a pre-deploy snapshot of `generated/`, `var/`, optionally
+  `vendor/` (`--include-vendor`) and the database (`--include-db`, required for a non-lossy `setup:upgrade` rollback).
 
 ## Acceptance Criteria
 

@@ -15,10 +15,10 @@ requires updating this schema and the JSON emitter.
 {
   "schemaVersion": "1.1",
   "skill": "review",
-  "skillVersion": "2.4.0",
+  "skillVersion": "{version}",
   "skillVersions": [
-    "review@2.5.1",
-    "context@1.16.1"
+    "review@{version}",
+    "context@{version}"
   ],
   "outputKind": "review",
   "target": {

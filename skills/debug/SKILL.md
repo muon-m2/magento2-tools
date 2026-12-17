@@ -25,6 +25,21 @@ and easy to misread.
 - **De-dupe noisy output.** Log triage groups by error signature; slow-query analysis
   groups by query pattern. Don't dump raw output into the conversation.
 
+## Workflow
+
+### Phase 0 — Context Resolution
+
+Invoke `context`. The scripts read `magento_cli`, `runner` and `module_dir` from its cache, and
+`--save` uses `{ctx.docs_root}`.
+
+### Phase 1 — Run the mode
+
+Pick one mode from the request and run it as its section under "Modes" describes.
+
+### Phase 2 — Report
+
+Print the diagnostic report as Markdown. With `--save`, also write it to the file named in Outputs.
+
 ## Modes
 
 ### `logs`
@@ -165,6 +180,7 @@ reports collect under its folder.
 - `${CLAUDE_SKILL_DIR}/scripts/di-walk.sh` — di.xml graph walker.
 - `${CLAUDE_SKILL_DIR}/scripts/plugin-trace.sh` — plugin discovery for a target.
 - `${CLAUDE_SKILL_DIR}/scripts/slow-query-parse.sh` — MySQL slow-log parser.
+- `${CLAUDE_SKILL_DIR}/scripts/snapshot.sh` — system snapshot for the `snapshot` mode.
 
 ## Acceptance Criteria
 

@@ -126,8 +126,8 @@ with open(path, 'w', encoding='utf-8') as fh:
 PY
 
 docs_api_generate || exit 1
-if [ "$DA_RC" -ne 2 ]; then
-    echo "FAIL(B): a tainted artifact must exit 2 (blocked), got $DA_RC"
+if [ "$DA_RC" -ne 3 ]; then
+    echo "FAIL(B): a tainted artifact must exit 3 (blocked), got $DA_RC"
     cat "$DA_WORK/emit.err"; FAIL=1
 fi
 if [ -e "$DA_API_DIR/openapi.yaml" ]; then

@@ -10,14 +10,20 @@
 # Plugins declared on a parent class or implemented interface of the target, and
 # virtualType entries, are NOT chased. For inheritance-aware resolution that
 # matches the framework's compiled view, use `bin/magento dev:di:info`.
+#
+# Exits: 0 ok; 2 usage or environment error.
 
 # `set -uo` (no -e) is deliberate: an unreadable di.xml / events.xml or a failing
 # `find` branch must not abort the whole trace — partial results beat none.
 set -uo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "plugin-trace: python3 required" >&2
-    exit 2
+    m2_usage_error "python3 required"
 fi
 
 MODE=""
@@ -34,8 +40,7 @@ for arg in "$@"; do
 done
 
 if [ -z "$MODE" ]; then
-    echo "plugin-trace: must specify one of --event=, --method=, --class=" >&2
-    exit 1
+    m2_usage_error "must specify one of --event=, --method=, --class="
 fi
 
 # Detect the module root like the rest of this repo's scripts do: root-layout keeps

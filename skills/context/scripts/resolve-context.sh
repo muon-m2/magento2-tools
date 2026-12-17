@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Resolve Magento 2 project context and emit JSON to stdout.
+# resolve-context.sh — resolve Magento 2 project context and emit JSON to stdout.
 #
 # Usage:
 #   ./scripts/resolve-context.sh [--no-cache]
@@ -8,8 +7,13 @@
 # Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
 # Returns a single JSON object matching the schema in SKILL.md.
 # Exits 0 on success, even when some fields can't be resolved (those become null).
-# =============================================================================
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 CACHE_FILE=".claude/.cache/context.json"
 USE_CACHE=true
@@ -885,6 +889,7 @@ T_HEADLESS_BROWSER=$(probe_headless_browser)
 
 # --- Assemble JSON ---
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+CONTEXT_SKILL_VERSION="$(m2_skill_version context)"
 
 mkdir -p "$(dirname "$CACHE_FILE")"
 
@@ -895,7 +900,7 @@ cat > "$CACHE_TMP" <<EOF
 {
   "schemaVersion": "1.0",
   "skill": "context",
-  "skillVersion": "1.16.1",
+  "skillVersion": "${CONTEXT_SKILL_VERSION}",
   "resolvedAt": "${TIMESTAMP}",
   "cacheKey": $(json_or_null "$CACHE_KEY"),
 

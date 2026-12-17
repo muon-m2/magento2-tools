@@ -10,6 +10,11 @@
 #         bash skills/context/scripts/gen-routing.sh --check  # exit 1 on drift
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
+
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 MODE="${1:-write}"
 

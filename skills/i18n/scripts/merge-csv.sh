@@ -25,14 +25,20 @@
 
 set -uo pipefail
 
-FRESH="${1:?usage: merge-csv.sh <fresh-extracted.csv> <locale.csv>}"
-LOCALE="${2:?usage: merge-csv.sh <fresh-extracted.csv> <locale.csv>}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
-[ -f "$FRESH" ]  || { echo "merge-csv: fresh file not found: $FRESH" >&2;  exit 2; }
-[ -f "$LOCALE" ] || { echo "merge-csv: locale file not found: $LOCALE" >&2; exit 2; }
+FRESH="${1:-}"
+LOCALE="${2:-}"
+[ -n "$FRESH" ] && [ -n "$LOCALE" ] || m2_usage_error "usage: merge-csv.sh <fresh-extracted.csv> <locale.csv>"
+
+[ -f "$FRESH" ]  || m2_usage_error "fresh file not found: $FRESH"
+[ -f "$LOCALE" ] || m2_usage_error "locale file not found: $LOCALE"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "merge-csv: python3 is required" >&2
+    m2_fail "python3 is required"
     exit 3
 fi
 
@@ -113,9 +119,9 @@ else:
 
 added = sum(1 for r in merged if r[0] not in {x[0] for x in locale_rows})
 sys.stderr.write(
-    f"merge-csv: kept={len(merged) - added} added={added} obsolete={len(obsolete)} "
+    f"INFO: merge-csv: kept={len(merged) - added} added={added} obsolete={len(obsolete)} "
     f"(locale={locale_path})\n"
 )
 if obsolete:
-    sys.stderr.write(f"merge-csv: wrote obsolete phrases to {obsolete_path}\n")
+    sys.stderr.write(f"INFO: merge-csv: wrote obsolete phrases to {obsolete_path}\n")
 PY

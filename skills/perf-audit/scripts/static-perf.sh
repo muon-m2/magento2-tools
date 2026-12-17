@@ -2,10 +2,21 @@
 # static-perf.sh — static pattern scan over a module's PHP source.
 #
 # Emits a JSON array of finding objects per the shared findings schema.
+#
+# Usage: static-perf.sh <module-path>
+#   A path that is not a directory prints "[]".
+#
+# Exits: 0 ok, findings included; 2 no path given, or python3 not found.
 
 set -uo pipefail
 
-MODULE_PATH="${1:?usage: static-perf.sh <module-path>}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_PATH="${1:-}"
+m2_require MODULE_PATH "usage: static-perf.sh <module-path>"
 [ -d "$MODULE_PATH" ] || { echo "[]"; exit 0; }
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -250,7 +261,7 @@ for root, _, files in os.walk(base):
 
 if errors:
     for e in errors:
-        print(f'static-perf: {e}', file=sys.stderr)
+        print(f'WARN: static-perf: {e}', file=sys.stderr)
 
 print(json.dumps(out, indent=2))
 PY

@@ -300,7 +300,7 @@ Contract tests cover bash syntax, template lint (PHP/XML/JSON/GraphQL/CSV/JS), S
 frontmatter validity, cross-reference integrity (including `${CLAUDE_SKILL_DIR}` /
 `${CLAUDE_PLUGIN_ROOT}` and `<skill>/…` cross-refs), context-resolver behaviour
 (bare/docker runner contract + src-layout/override fixtures), plugin↔marketplace version
-sync, skill-version-registry consistency, and golden-output snapshots of the shared findings emitters (`emit-json` / `emit-sarif`). CI additionally runs `shellcheck`. Tests that
+sync, single-source skill versions, and golden-output snapshots of the shared findings emitters (`emit-json` / `emit-sarif`). CI additionally runs `shellcheck`. Tests that
 need a missing interpreter exit 77 (SKIP) rather than failing.
 
 ## Releasing
@@ -312,10 +312,9 @@ suite, asserts the tag matches both manifest versions, and publishes a GitHub Re
 matching CHANGELOG section as its notes (extracted by `scripts/release-notes.sh`). The bump,
 CHANGELOG, and tag stay manual.
 
-Also bump the version badge in the [landing page](https://muon-m2.github.io/magento2-tools/)
-hero — the `Claude Code plugin · vX.Y.Z` string in `index.html` on the `gh-pages` branch — then
-commit and push the updated `gh-pages` branch so the published site matches the release. It is a
-static string with no runtime lookup, so it does not update on its own.
+Then update the [landing page](https://muon-m2.github.io/magento2-tools/), `index.html` on the
+`gh-pages` branch: the version in the footer, and, if a skill was added, the skill count (page
+description, share text, intro, skills heading) and the grouped skills list. These are static strings.
 
 ## Versioning
 

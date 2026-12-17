@@ -2,7 +2,7 @@
 # snapshot.sh — pre-deploy snapshot of generated/, var/, optionally vendor/ and the DB.
 #
 # Usage:
-#   ./snapshot.sh <output-dir> [--include-vendor] [--include-db]
+#   snapshot.sh <output-dir> [--include-vendor] [--include-db]
 #
 # Produces:
 #   <output-dir>/snapshot-{YYYY-MM-DD-HHMMSS}.tar.gz      (filesystem)
@@ -20,11 +20,21 @@
 #       from code.
 #   To be able to roll the database back, take a DB dump too (--include-db) and restore it
 #   with the recipe printed below before re-running setup:upgrade.
+#
+# Exits: 0 ok, the archive path is on stdout; 1 the snapshot or the DB dump failed, or there is
+#   nothing to snapshot; 2 usage error.
 
 set -euo pipefail
 
-OUTPUT_DIR="${1:?usage: snapshot.sh <output-dir> [--include-vendor] [--include-db]}"
-shift || true
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+OUTPUT_DIR="${1:-}"
+[ -n "$OUTPUT_DIR" ] \
+    || m2_usage_error "usage: snapshot.sh <output-dir> [--include-vendor] [--include-db]"
+shift
 
 INCLUDE_VENDOR=0
 INCLUDE_DB=0
@@ -32,7 +42,7 @@ for arg in "$@"; do
     case "$arg" in
         --include-vendor) INCLUDE_VENDOR=1 ;;
         --include-db)     INCLUDE_DB=1 ;;
-        *) echo "snapshot: unknown argument '$arg'" >&2; exit 2 ;;
+        *) m2_usage_error "unknown argument '$arg'" ;;
     esac
 done
 
@@ -62,19 +72,17 @@ if [ "$INCLUDE_VENDOR" = "1" ] && [ -d vendor ]; then
 fi
 
 if [ "${#TAR_PATHS[@]}" = "0" ]; then
-    echo "snapshot: nothing to snapshot (no generated/, var/, vendor/ directories found)" >&2
-    exit 1
+    m2_die "nothing to snapshot (no generated/, var/, vendor/ directories found)"
 fi
 
 # Loud failure: the old `2>/dev/null` swallowed tar errors, which under `set -e` could leave
 # a truncated/absent archive while the script reported success.
 if ! tar -czf "$OUT" "${TAR_EXCLUDES[@]}" "${TAR_PATHS[@]}"; then
-    echo "snapshot: tar failed writing $OUT" >&2
-    exit 1
+    m2_die "tar failed writing $OUT"
 fi
 
 size="$(du -h "$OUT" | awk '{print $1}')"
-echo "snapshot: wrote $OUT ($size)" >&2
+m2_info "wrote $OUT ($size)"
 
 # --- Optional database dump --------------------------------------------------
 if [ "$INCLUDE_DB" = "1" ]; then
@@ -83,12 +91,10 @@ if [ "$INCLUDE_DB" = "1" ]; then
         [ -f "$p" ] && ENV_PHP="$p" && break
     done
     if [ -z "$ENV_PHP" ]; then
-        echo "snapshot: --include-db requested but app/etc/env.php not found" >&2
-        exit 1
+        m2_die "--include-db requested but app/etc/env.php not found"
     fi
     if ! command -v php >/dev/null 2>&1; then
-        echo "snapshot: --include-db needs php to read DB credentials from $ENV_PHP" >&2
-        exit 1
+        m2_die "--include-db needs php to read DB credentials from $ENV_PHP"
     fi
 
     # Read the default connection. Tab-separated so passwords with spaces survive.
@@ -110,13 +116,12 @@ if [ "$INCLUDE_DB" = "1" ]; then
     esac
 
     if [ -z "$DB_NAME" ]; then
-        echo "snapshot: could not read dbname from $ENV_PHP" >&2
-        exit 1
+        m2_die "could not read dbname from $ENV_PHP"
     fi
     if ! command -v mysqldump >/dev/null 2>&1; then
-        echo "snapshot: mysqldump not on PATH. For a Docker DB, run mysqldump INSIDE the db" >&2
-        echo "          container, or take the DB backup manually before deploying:" >&2
-        echo "          docker compose exec db mysqldump -u<user> -p <db> | gzip > db.sql.gz" >&2
+        m2_fail "mysqldump not on PATH. For a Docker DB, run mysqldump INSIDE the db" \
+            "container, or take the DB backup manually before deploying:"
+        m2_fail "docker compose exec db mysqldump -u<user> -p <db> | gzip > db.sql.gz"
         exit 1
     fi
 
@@ -126,15 +131,15 @@ if [ "$INCLUDE_DB" = "1" ]; then
     if ! MYSQL_PWD="$DB_PASS" mysqldump --single-transaction --quick --no-tablespaces \
             -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" 2>/tmp/mysqldump.err \
             | gzip > "$DB_OUT"; then
-        echo "snapshot: mysqldump failed: $(head -c 300 /tmp/mysqldump.err | tr -d '\n')" >&2
-        echo "          (Docker note: the DB host '${DB_HOST}' is often only reachable from" >&2
-        echo "           inside the compose network — dump from the db container instead.)" >&2
+        m2_fail "mysqldump failed: $(head -c 300 /tmp/mysqldump.err | tr -d '\n')"
+        m2_fail "(Docker note: the DB host '${DB_HOST}' is often only reachable from" \
+            "inside the compose network — dump from the db container instead.)"
         rm -f "$DB_OUT"
         exit 1
     fi
     db_size="$(du -h "$DB_OUT" | awk '{print $1}')"
-    echo "snapshot: wrote DB dump $DB_OUT ($db_size)" >&2
-    echo "snapshot: restore with:  gunzip < ${DB_OUT} | MYSQL_PWD=<pass> mysql -h ${DB_HOST} -P ${DB_PORT} -u ${DB_USER} ${DB_NAME}" >&2
+    m2_info "wrote DB dump $DB_OUT ($db_size)"
+    m2_info "restore with:  gunzip < ${DB_OUT} | MYSQL_PWD=<pass> mysql -h ${DB_HOST} -P ${DB_PORT} -u ${DB_USER} ${DB_NAME}"
 fi
 
 echo "$OUT"

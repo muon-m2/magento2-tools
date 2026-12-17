@@ -83,7 +83,7 @@ Resolve the module (`--module=Vendor_Module` or from the request) and which docs
 
 ### Phase 2 — Extract Surface (GATE)
 
-Run `${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh` with the module path, which:
+Run `${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh` with `TARGET_PATH` set to the module path, which:
 
 - Greps/parses each XML and PHP source file listed in
   `${CLAUDE_SKILL_DIR}/references/surface-extraction.md`.
@@ -116,7 +116,7 @@ From the surface JSON, present the **doc plan** to the user:
 
 ### Phase 3 — Render
 
-Fill the chosen templates with extracted facts (section order and example rules in `references/doc-structure.md`); every technical-reference table row carries its source file path. API description artifacts (OpenAPI / HTTP client / Postman) are **never composed by hand** — run `${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` (exit `0` clean, `2` an artifact was blocked, `1` hard error). It runs the secret/privacy gate below itself.
+Fill the chosen templates with extracted facts (section order and example rules in `references/doc-structure.md`); every technical-reference table row carries its source file path. API description artifacts (OpenAPI / HTTP client / Postman) are **never composed by hand** — run `${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` (exit `0` clean, `3` an artifact was blocked, `1` hard error, `2` missing input). It runs the secret/privacy gate below itself.
 **Read `references/phase3-render.md` before starting this phase.**
 
 ### Phase 4 — Verify
@@ -240,15 +240,6 @@ run's reports collect under its folder.
 
 - `context/references/source-of-truth.md` — source-of-truth hierarchy + the no-unrelated-module-scanning rule.
 
-## Scripts
-
-- `${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh` — read-only module surface extractor;
-  emits surface JSON (entries + source file paths). Never mutates files. Never installs.
-- `${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` — deterministic renderer for the
-  API description artifacts. Reads the surface JSON plus the module's `composer.json`,
-  enforces the Phase 4 secret/privacy gate, and writes only under `{module}/docs/api/`.
-  Never reads a live API. Exit `0` clean, `2` blocked, `1` hard error.
-
 ## Templates
 
 - `templates/readme.md` → `{module}/README.md`
@@ -266,6 +257,26 @@ run's reports collect under its folder.
 
 All tokens used in templates are registered in
 `context/references/placeholder-schema.md`.
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/extract-surface.sh` — read-only module surface extractor;
+  emits surface JSON (entries + source file paths). Never mutates files. Never installs.
+- `${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` — deterministic renderer for the
+  API description artifacts. Reads the surface JSON plus the module's `composer.json`,
+  enforces the Phase 4 secret/privacy gate, and writes only under `{module}/docs/api/`.
+  Never reads a live API. Exit `0` clean, `3` blocked, `1` hard error,
+  `2` missing input.
+
+## Acceptance Criteria
+
+- Every documented item cites the source file it was extracted from.
+- No file was written before the user answered "proceed" to the doc plan.
+- No source file changed, and nothing was written outside `{module}/docs/`, `{module}/README.md`,
+  `{module}/CHANGELOG.md` and `{output_root}/docs-generated/`.
+- No written file holds an unsubstituted `{token}`, an empty section or an image embed.
+- `{module}/api/` and `docs/api/http-client.private.env.json` were not created.
+- The run report exists. It names each omitted doc with its reason and each blocked artifact.
 
 ## Related Skills
 

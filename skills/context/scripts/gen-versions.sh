@@ -2,7 +2,7 @@
 # gen-versions.sh — regenerate the Current Versions table in
 # references/skill-versioning.md from each skill's SKILL.md frontmatter `version:`
 # field. The frontmatter is the single source of truth; the table exists so tooling
-# (and test-version-registry-consistency.sh) has one parseable registry view.
+# (and people) has one parseable registry view.
 #
 # Usage:  bash skills/context/scripts/gen-versions.sh          # rewrite in place
 #         bash skills/context/scripts/gen-versions.sh --check  # exit 1 on drift
@@ -10,6 +10,11 @@
 # The table is replaced between the BEGIN/END GENERATED markers; everything else in
 # the file is left untouched.
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 DOC="skills/context/references/skill-versioning.md"

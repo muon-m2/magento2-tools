@@ -4,7 +4,7 @@ Apply these rules to every `composer.json` the skill generates. Violations cause
 failures. Use `templates/composer.json` as the structural base.
 
 **All version constraints and the vendor name must be derived from project context, not hardcoded.**
-See SKILL.md Step 1 for context resolution rules.
+See SKILL.md Phase 0 for context resolution rules.
 
 ---
 

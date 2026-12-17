@@ -11,13 +11,18 @@
 # Output:
 #   JSON array of finding objects written to stdout.
 #   Never installs anything, never modifies files.
+#
+# Exits: 0 ok, findings included; 2 TARGET_PATH is missing.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
-: "${TARGET_PATH:?TARGET_PATH is required (pass as env var or \$1)}"
+m2_require TARGET_PATH "pass as env var or \$1"
 
 TARGET_MODULE="${TARGET_MODULE:-}"
 
