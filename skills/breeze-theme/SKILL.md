@@ -9,29 +9,18 @@ description: >-
 
 # Magento 2 Breeze Child Theme
 
-Scaffolds a [Swissup Breeze](https://breezefront.com/docs/child-theme) child theme. Breeze is a
-high-performance frontend framework that replaces RequireJS/Knockout/jQuery with a Cash-based
-stack; a Breeze child theme inherits one of the Swissup Breeze parent themes and overrides assets
-through the Breeze-specific `web/css/breeze/` directory.
+Scaffolds a [Swissup Breeze](https://breezefront.com/docs/child-theme) child theme.
 
 ## Core Rules
 
-- **Breeze-required.** Resolve `context` and read `theme.breeze.installed`. If it is
-  `false`, do NOT scaffold — print the install path and stop:
-  ```
-  composer require swissup/breeze-evolution && \
-    bin/magento setup:upgrade --safe-mode=1 && \
-    bin/magento marketplace:package:install swissup/breeze-evolution
-  ```
+- **Breeze-required.** If `theme.breeze.installed` is `false`, do NOT scaffold: print the install command that the
+  Phase 0 preset shows, and stop.
 - **One theme per invocation.** This skill produces exactly one child theme.
 - **Append-safe.** Never overwrite an existing `theme.xml` / `registration.php`; if the target
   theme directory already exists, stop and report rather than clobber.
-- **Parent is a Breeze theme.** The `<parent>` is `Swissup/breeze-blank`,
-  `Swissup/breeze-evolution`, or `Swissup/breeze-enterprise` — default to the detected installed
-  parent (`theme.breeze.parent` or the matched `theme.breeze.packages`), else ask.
-- **Breeze overrides live in `web/css/breeze/`.** Storefront CSS goes in
-  `web/css/breeze/_default.less` (auto-included by Breeze on every page) and uses the `@critical`
-  guard. `web/css/source/_extend.less` remains the Luma-side hook for any blank/luma fallback.
+- **Parent is a Breeze theme.** One of the preset's `Parent theme` line: by default the installed one
+  (`theme.breeze.parent` or the matched `theme.breeze.packages`), else ask.
+- **Breeze styles go in `web/css/breeze/_default.less`**, inside the `@critical` guard.
 - **Coding style.** PER-CS 3.0; where the Magento 2 standard differs, it wins. Gate: `phpcs --standard=Magento2`.
 - **Shared rules.** Read `context/references/shared-rules.md` before Phase 1, once per conversation. Run scripts,
   do not read them. Open a reference at the phase that names it, not before.
@@ -45,15 +34,22 @@ through the Breeze-specific `web/css/breeze/` directory.
 
 ### Phase 0 — Context Resolution
 
-Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `theme.breeze` (installed / active / parent / packages) and
-`php_constraint` / `framework_constraint`. Enforce the Breeze-required rule above.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Capture `theme.breeze`,
+`php_constraint` and `framework_constraint`. Then run this from the project root, and enforce the Breeze-required rule:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh --family=breeze --only=parents,css,templates
+```
+
+It prints the parent themes, CSS files, build command and layout rule, project overrides included. Exit 1: show the
+message and stop.
 
 ### Phase 1 — Inputs
 
 Ask (offer detected defaults):
 - Vendor (PascalCase, e.g. `Acme`) — default `{ctx.vendor}`.
 - Theme name (e.g. `BreezeCustom`).
-- Parent theme: `breeze-blank` | `breeze-evolution` | `breeze-enterprise` — default = detected.
+- Parent theme, default = detected.
 - Title (human-readable, shown in admin).
 
 ### Phase 2 — Generate
@@ -68,8 +64,8 @@ templated overrides on top:
 {ctx.magento_cli} breeze:theme:create {vendor_lower}/{theme_lower} --parent=Swissup/breeze-{parent}
 ```
 Otherwise scaffold manually from templates:
-- `registration.php` (from `templates/theme-registration.php`)
-- `theme.xml` (`templates/theme.xml`; `<parent>Swissup/breeze-{parent}</parent>`)
+- `registration.php` (from `frontend/templates/theme-registration.php`)
+- `theme.xml` (`frontend/templates/theme.xml`; `<parent>Swissup/breeze-{parent}</parent>`)
 - `composer.json` (`templates/theme-composer.json`)
 - `web/css/breeze/_default.less` (`templates/breeze_default.less`)
 - `web/css/source/_extend.less` (`templates/_extend.less`)
@@ -92,11 +88,8 @@ Save the run report (shape: `context/references/run-report.md`) to
 - Parent theme, and whether the Breeze generator or the templates made the files
 - Next steps: the activation below
 
-```
-{ctx.magento_cli} setup:upgrade
-{ctx.magento_cli} setup:static-content:deploy -f
-```
-Then set the theme active in **Content → Design → Configuration** (per store view) or via
+`{ctx.magento_cli} setup:upgrade`, then the `Build` command of the preset. Then set the theme active in
+**Content → Design → Configuration** (per store view) or via
 `config:set design/theme/theme_id`.
 
 ## Inputs
@@ -124,7 +117,7 @@ the run report `{output_root}/breeze-themes/{Vendor}_{Theme}-breeze-theme-{date}
 
 ## Templates
 
-Every file in `templates/` is named in Phase 2.
+Every file in `templates/` is named in Phase 2; two are shared with `frontend`.
 
 ## Acceptance Criteria
 

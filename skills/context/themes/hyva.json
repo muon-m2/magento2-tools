@@ -1,0 +1,29 @@
+{
+  "name": "hyva",
+  "label": "Hyva",
+  "detect": { "theme_code": ["hyva"], "packages": ["hyva-themes/"] },
+  "owner": { "theme": "frontend", "component": "frontend" },
+  "parents": [
+    "Hyva/default (hyva-themes/magento2-default-theme): the usual choice",
+    "Hyva/default-csp (hyva-themes/magento2-default-theme-csp): for a strict Content Security Policy"
+  ],
+  "js": "Alpine.js and vanilla JavaScript; Magewire for server-side reactive components",
+  "css": {
+    "pipeline": "Tailwind CSS, utility classes in the templates; custom CSS only where they do not suffice",
+    "files": [
+      "theme: web/tailwind, colours and sizes in its tailwind.config.js",
+      "module: view/frontend/tailwind/tailwind-source.css, with @apply"
+    ],
+    "build": ["npm --prefix <theme directory>/web/tailwind run build"]
+  },
+  "templates": [
+    ".phtml with x-data, x-show, x-text, @click; x-cloak on what must not flash before Alpine starts"
+  ],
+  "avoid": ["RequireJS, Knockout or data-bind, jQuery, LESS: none of them runs or is compiled"],
+  "a11y": [
+    "sr-only text inside a link or button is accessible text",
+    "@click on a div or span needs a role, tabindex=\"0\" and a key handler",
+    "a colour such as text-[#abc] has unknown contrast: report it as info",
+    "the LESS contrast check (rule C1) does not apply"
+  ]
+}

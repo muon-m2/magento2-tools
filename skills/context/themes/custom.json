@@ -1,0 +1,16 @@
+{
+  "name": "custom",
+  "label": "custom, on none of the known bases",
+  "detect": { "theme_code": [], "packages": [] },
+  "owner": { "theme": "frontend", "component": "frontend" },
+  "parents": ["ask the user; Magento/blank gives the most freedom, Magento/luma the full Luma look"],
+  "js": "unknown: ask the user, and use the Luma patterns unless told otherwise",
+  "css": {
+    "pipeline": "unknown: ask the user, and use Luma's LESS unless told otherwise",
+    "files": [],
+    "build": ["{ctx.magento_cli} setup:static-content:deploy -f"]
+  },
+  "templates": [],
+  "avoid": ["anything that needs a library the theme was not shown to load"],
+  "a11y": ["check which class hides text visually: visually-hidden on Luma, sr-only with Tailwind"]
+}

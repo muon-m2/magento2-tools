@@ -1,0 +1,27 @@
+{
+  "name": "breeze",
+  "label": "Swissup Breeze",
+  "detect": { "theme_code": ["breeze"], "packages": ["swissup/breeze-", "swissup/module-breeze"] },
+  "install": "composer require swissup/breeze-evolution && bin/magento setup:upgrade --safe-mode=1 && bin/magento marketplace:package:install swissup/breeze-evolution",
+  "owner": { "theme": "breeze-theme", "component": "breeze-adapt" },
+  "parents": [
+    "Swissup/breeze-evolution (swissup/breeze-evolution): many features, the usual choice",
+    "Swissup/breeze-blank (swissup/breeze-blank): bare base, you build the look",
+    "Swissup/breeze-enterprise (swissup/breeze-enterprise): premium features"
+  ],
+  "js": "Cash, a small library like jQuery, with its own $.widget; a module may keep RequireJS through Better Compatibility. Checkout keeps the Luma stack",
+  "css": {
+    "pipeline": "LESS, compiled apart from Luma's; what stands in the @critical guard is inlined above the fold, the rest is deferred",
+    "files": [
+      "theme or module, every page: web/css/breeze/_default.less",
+      "theme, only for a render without Breeze: web/css/source/_extend.less"
+    ],
+    "build": ["{ctx.magento_cli} setup:static-content:deploy -f"]
+  },
+  "templates": [
+    "layout files named breeze_* load only on Breeze themes; JavaScript is registered there on the block breeze.js",
+    "data-mage-init and text/x-magento-init work as they are"
+  ],
+  "avoid": ["new RequireJS modules, Knockout components, jQuery UI plugins; Luma styles in web/css/source"],
+  "a11y": ["the rules of Luma templates apply: visually-hidden text counts, data-bind text is unverified"]
+}

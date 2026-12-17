@@ -65,6 +65,7 @@ House rules belong in the project, in version control:
 | `.claude/m2.json` | Settings, see `docs/configuration.md` | `context` |
 | `.claude/m2/rules.md` | House rules in prose | generators and `review` |
 | `.claude/m2/templates/{skill}/` | Replacement templates, same file name as the plugin's | generators |
+| `.claude/m2/themes/` | Facts of the storefront theme: stack, build command, conventions. Format: `theme-detection.md`, "Theme presets" | `theme-preset.sh` |
 | `.claude/m2/waivers.yml` | Waivers, when the output root is not in version control | `triage`, `audit --compare` |
 
 - Order when they disagree: command-line flag, environment variable, `.claude/m2.json`,

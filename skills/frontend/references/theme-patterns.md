@@ -2,49 +2,25 @@
 
 Magento 2 themes inherit from a parent and override its assets.
 
-## Luma Inheritance
+## Parent
 
-```
-Magento/blank → Magento/luma → {Vendor}/{theme}
-```
-
-A custom theme typically inherits from `Magento/luma`, overriding LESS variables and
-specific templates.
+The family, the parent theme codes and their packages come from the `theme-preset.sh` output of Phase 0.
 
 ```xml
 <!-- theme.xml -->
 <theme xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="urn:magento:framework:Config/etc/theme.xsd">
     <title>{Vendor} {Theme}</title>
-    <parent>Magento/luma</parent>
+    <parent>{ParentVendor}/{ParentTheme}</parent>
 </theme>
 ```
 
-## Hyva Inheritance
-
-Hyva is a Tailwind/Alpine-based replacement for Luma. Inherits from `Hyva/default`.
-
-```xml
-<theme xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-       xsi:noNamespaceSchemaLocation="urn:magento:framework:Config/etc/theme.xsd">
-    <title>{Vendor} Hyva</title>
-    <parent>Hyva/default</parent>
-</theme>
-```
-
-Key differences from Luma:
-- No RequireJS
-- No Knockout
-- No jQuery in default bundle
-- Tailwind CSS instead of LESS (per-theme)
-- Alpine.js for interactivity
-
-## Custom Theme
-
-Ask the user for the parent theme. Default to `Magento/blank` for maximum flexibility,
-or `Magento/luma` if the team wants full Luma features.
+For a custom theme, ask the user for the parent.
 
 ## File Layout
+
+On Hyva there is no `web/css/source/`: the child theme has a full copy of the parent's `web/tailwind/` instead, and
+`web/tailwind/hyva.config.json` names the parent theme's path, so that its templates are scanned too.
 
 ```
 app/design/frontend/{Vendor}/{Theme}/
@@ -101,7 +77,7 @@ ways:
 }
 ```
 
-For Hyva: depend on `hyva-themes/magento2-default-theme`.
+Require the package of the parent theme that was chosen.
 
 ## Multi-Store Theme Assignment
 

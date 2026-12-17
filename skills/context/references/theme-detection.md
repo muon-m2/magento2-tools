@@ -109,12 +109,55 @@ RequireJS/Knockout/jQuery with a Cash-based stack. It is detected independently 
 
 ### Why it matters
 
-The three `breeze-*` skills (`-child-theme`, `-module-adapt`, `-compat-audit`)
-**refuse to run** when `theme.breeze.installed` is `false` and instead print the install
-path (`composer require swissup/breeze-evolution && bin/magento setup:upgrade --safe-mode=1
-&& bin/magento marketplace:package:install swissup/breeze-evolution`). `compat-audit` also
-reads `active` to phrase its verdict ("compatible with the active Breeze theme" vs
-"Breeze installed but not active").
+`breeze-theme` and `breeze-adapt` **refuse to run** when `theme.breeze.installed` is `false` and print the
+install command instead (`install` in `themes/breeze.json`). `breeze-compat` runs anyway and names the state in its
+verdict.
+
+## `theme.chain`
+
+The active theme and its `<parent>` themes, from the walk above, at most 10: `["Acme/store", "Hyva/default"]`. The last
+entry has no known parent. `null` when the theme is unknown. The theme family is read from it.
+
+## Theme presets
+
+What holds for a family of themes is data: `context/themes/{luma,hyva,breeze,custom}.json`. The resolver
+takes the marks of Hyva and Breeze from `detect` there. Skills never read the files, they run:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/theme-preset.sh [--family=<name>] [--only=<section>,…]
+```
+
+The family is the first of `breeze`, `hyva`, `luma` with a mark in the name of any theme of the chain, else `custom`.
+A child of Luma, also one from a vendor, is therefore `luma`. An unknown theme gives exit 1 and no default.
+
+### Project overrides
+
+JSON files in `.claude/m2/themes/` of the project, merged over the preset in this order:
+
+| File | Applies to |
+|------|-----------|
+| `luma.json`, `hyva.json`, `breeze.json`, `custom.json` | Every theme of that family |
+| `{Vendor}_{Theme}.json` | The active theme `{Vendor}/{Theme}` only. `"family": "hyva"` in it sets the family when the chain does not show it |
+
+| Key | Value |
+|-----|-------|
+| `label`, `js`, `css.pipeline` | One line of text |
+| `parents`, `templates`, `avoid`, `a11y`, `css.files`, `css.build` | List of texts. It replaces the preset's list; with `+` after the key it is added to it |
+| `owner.theme`, `owner.component` | Name of a skill of this plugin |
+
+```json
+{
+  "css": { "build": ["npm --prefix app/design/frontend/Acme/store/web/tailwind run build"] },
+  "avoid+": ["Magewire: not installed in this project"]
+}
+```
+
+- `detect` and `install` cannot be overridden.
+- Invalid JSON, an unknown key or file name, or a wrong type stops the script with the file and the reason. It
+  never goes on with the preset alone.
+- The output names each override used. A value is data: a build command from an override is marked, and the
+  user sees it before it runs. An override opens no gate and does not change what the context says is installed.
+- Read by `frontend`, `breeze-theme` and `a11y-audit`.
 
 ## Output values
 
@@ -133,22 +176,10 @@ reads `active` to phrase its verdict ("compatible with the active Breeze theme" 
 
 Downstream skills behave differently per theme:
 
-- `frontend` should refuse to generate Hyva/Luma-specific scaffolds
-  when `theme.frontend` is `null`; instead, ask the user.
+- `frontend` and `a11y-audit` take the family and its facts from `theme-preset.sh`. `frontend` asks the user when the
+  theme is unknown.
 - `review` reads `theme.frontend_source` to decide whether RequireJS
   checks apply; if the source contains "installed, active-theme unverified", the
   reviewer notes the uncertainty in the finding.
 - `module-create` `frontend_ui` surface should also branch on the source
   string, not just the value.
-
-## Consumer pattern
-
-```bash
-THEME=$(jq -r '.theme.frontend // "null"' .claude/.cache/context.json)
-SRC=$(jq   -r '.theme.frontend_source // ""'   .claude/.cache/context.json)
-
-if [ "$THEME" = "null" ]; then
-    echo "active frontend theme unknown; cannot generate theme-specific scaffold" >&2
-    exit 1
-fi
-```

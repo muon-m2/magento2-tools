@@ -1,0 +1,29 @@
+{
+  "name": "luma",
+  "label": "Luma or Blank",
+  "detect": { "theme_code": ["Magento/luma", "Magento/blank"], "packages": [] },
+  "owner": { "theme": "frontend", "component": "frontend" },
+  "parents": [
+    "Magento/luma (magento/theme-frontend-luma): the full Luma look, the usual choice",
+    "Magento/blank (magento/theme-frontend-blank): bare base, the most freedom"
+  ],
+  "js": "RequireJS modules, jQuery widgets, Knockout UI components",
+  "css": {
+    "pipeline": "LESS, compiled by Magento",
+    "files": [
+      "theme variables: web/css/source/_theme.less",
+      "theme rules: web/css/source/_extend.less",
+      "module: view/frontend/web/css/source/_module.less, imported automatically"
+    ],
+    "build": ["{ctx.magento_cli} setup:static-content:deploy -f"]
+  },
+  "templates": [
+    ".phtml starts JavaScript with data-mage-init or <script type=\"text/x-magento-init\">",
+    "Knockout templates are .html files under web/template, bound with data-bind"
+  ],
+  "avoid": ["Alpine components, Tailwind classes"],
+  "a11y": [
+    "text set by data-bind is not in the source: report it as info, unverified without the runtime pass",
+    "a visually-hidden text inside a link or button is accessible text"
+  ]
+}
