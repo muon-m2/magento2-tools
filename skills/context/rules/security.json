@@ -1,0 +1,508 @@
+[
+  {
+    "id": "security/secret",
+    "title": "No secret in the code",
+    "rule": "Keys, tokens and passwords are in app/etc/env.php, in environment variables or in an encrypted config value, never in a committed file.",
+    "why": "Everybody with access to the repository, a backup or an old clone has the secret. Deleting the line does not help: replace the secret at its provider first, then remove it from the history.",
+    "covers": [
+      {
+        "ids": [
+          "aws-access-key-id"
+        ],
+        "rule": "AWS access key ID (AKIA…)."
+      },
+      {
+        "ids": [
+          "aws-secret-access-key"
+        ],
+        "rule": "AWS secret access key."
+      },
+      {
+        "ids": [
+          "stripe-live-secret"
+        ],
+        "rule": "Stripe live secret key (sk_live_…). It moves real money."
+      },
+      {
+        "ids": [
+          "stripe-test-secret"
+        ],
+        "rule": "Stripe test key (sk_test_…). It opens no real data, but show how it got there."
+      },
+      {
+        "ids": [
+          "stripe-webhook-secret"
+        ],
+        "rule": "Stripe webhook secret (whsec_…). With it anyone can forge a payment event."
+      },
+      {
+        "ids": [
+          "github-pat"
+        ],
+        "rule": "GitHub personal access token (ghp_…)."
+      },
+      {
+        "ids": [
+          "github-fine-grained-pat"
+        ],
+        "rule": "GitHub fine-grained token (github_pat_…)."
+      },
+      {
+        "ids": [
+          "github-server-token"
+        ],
+        "rule": "GitHub server token (ghs_…). It expires after a short time."
+      },
+      {
+        "ids": [
+          "google-api-key"
+        ],
+        "rule": "Google API key (AIza…). A browser key may be public when it is restricted to your domains."
+      },
+      {
+        "ids": [
+          "jwt"
+        ],
+        "rule": "JSON Web Token. Often a test value: decode it and look at `exp` and `iss`."
+      },
+      {
+        "ids": [
+          "bearer-token"
+        ],
+        "rule": "A fixed bearer token."
+      },
+      {
+        "ids": [
+          "rsa-private-key"
+        ],
+        "rule": "RSA or PKCS#8 private key."
+      },
+      {
+        "ids": [
+          "ssh-private-key"
+        ],
+        "rule": "OpenSSH private key."
+      },
+      {
+        "ids": [
+          "password-define"
+        ],
+        "rule": "A password or secret in define()."
+      },
+      {
+        "ids": [
+          "magento-crypt-key"
+        ],
+        "rule": "The encryption key of Magento. It decrypts every encrypted config value and stored payment data. Replace it with encryption:key:change or in the admin, then treat all encrypted values as known."
+      },
+      {
+        "ids": [
+          "magento-marketplace-token"
+        ],
+        "rule": "Access key of repo.magento.com."
+      },
+      {
+        "ids": [
+          "magento-admin-reset-token"
+        ],
+        "rule": "Reset or secret key in an admin URL."
+      }
+    ],
+    "examples": [
+      {
+        "file": "etc/adminhtml/system.xml",
+        "code": [
+          "<config>",
+          "    <system>",
+          "        <section id=\"acme_feed\">",
+          "            <group id=\"api\">",
+          "                <field id=\"key\" type=\"obscure\" translate=\"label\" showInDefault=\"1\">",
+          "                    <label>API Key</label>",
+          "                    <backend_model>Magento\\Config\\Model\\Config\\Backend\\Encrypted</backend_model>",
+          "                </field>",
+          "            </group>",
+          "        </section>",
+          "    </system>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/eqp",
+    "same_as": "lint/style"
+  },
+  {
+    "id": "security/cve",
+    "title": "Known vulnerability in a dependency",
+    "rule": "No installed package has an open advisory, and the Adobe security patches are applied.",
+    "why": "An advisory is public, so attacks on it run automatically. vendor/bin/patch-status says whether an isolated patch is in place; the Magento version alone does not show that.",
+    "examples": [
+      {
+        "file": "composer.json",
+        "code": [
+          "{",
+          "    \"require\": {",
+          "        \"acme/library\": \"^2.4.1\"",
+          "    },",
+          "    \"conflict\": {",
+          "        \"acme/library\": \"<2.4.1\"",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/dep-audit",
+    "same_as": "security/cve"
+  },
+  {
+    "id": "security/csrf",
+    "title": "A change needs a POST with a form key",
+    "rule": "An action that changes data implements HttpPostActionInterface, its form sends the form key, and validateForCsrf() does not simply return true.",
+    "why": "Without it another website can send the request from the browser of a logged-in user. For a POST the framework checks the form key itself. Only an action that implements CsrfAwareActionInterface can switch that off: correct for a webhook that checks a signature, wrong for a form.",
+    "examples": [
+      {
+        "file": "Controller/Adminhtml/Order/Save.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Adminhtml\\Order;",
+          "",
+          "use Magento\\Backend\\App\\Action;",
+          "use Magento\\Framework\\App\\Action\\HttpPostActionInterface;",
+          "use Magento\\Framework\\Controller\\ResultInterface;",
+          "",
+          "class Save extends Action implements HttpPostActionInterface",
+          "{",
+          "    public const ADMIN_RESOURCE = 'Acme_Order::save';",
+          "",
+          "    public function execute(): ResultInterface",
+          "    {",
+          "        $this->service->save((int)$this->getRequest()->getParam('id'));",
+          "",
+          "        return $this->resultRedirectFactory->create()->setPath('*/*/');",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/auth",
+    "title": "Access is checked before anything happens",
+    "rule": "A REST route names an ACL resource or `self`, and a resolver or controller checks the customer before it reads or writes.",
+    "why": "A route with `anonymous` is open to everybody. An ID from the request is not a permission: compare the owner of the record with the logged-in customer.",
+    "examples": [
+      {
+        "file": "etc/webapi.xml",
+        "code": [
+          "<routes>",
+          "    <route url=\"/V1/acme/exports/:id\" method=\"GET\">",
+          "        <service class=\"Acme\\Order\\Api\\ExportRepositoryInterface\" method=\"getById\"/>",
+          "        <resources>",
+          "            <resource ref=\"Acme_Order::exports\"/>",
+          "        </resources>",
+          "    </route>",
+          "</routes>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/session",
+    "title": "Safe session use",
+    "rule": "The session ID changes at login, and code outside the login and checkout flow does not write to the session.",
+    "why": "A session that keeps its ID can be prepared by an attacker and taken over after the login. Writes from an observer happen on requests nobody expects, and they also lock the session.",
+    "examples": [
+      {
+        "file": "Model/CustomerLogin.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Login\\Model;",
+          "",
+          "use Magento\\Customer\\Api\\Data\\CustomerInterface;",
+          "use Magento\\Customer\\Model\\Session;",
+          "",
+          "class CustomerLogin",
+          "{",
+          "    public function __construct(private readonly Session $session)",
+          "    {",
+          "    }",
+          "",
+          "    public function login(CustomerInterface $customer): void",
+          "    {",
+          "        // regenerates the session ID",
+          "        $this->session->setCustomerDataAsLoggedIn($customer);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/cookie",
+    "title": "Cookies with safe flags",
+    "rule": "A cookie is set with CookieManagerInterface, Secure, HttpOnly and SameSite, and holds no personal data or token in plain text.",
+    "why": "Without HttpOnly any injected script reads the cookie. Without Secure it travels over HTTP. JavaScript may read a cookie only if that is its purpose.",
+    "examples": [
+      {
+        "file": "Model/VisitCookie.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Visit\\Model;",
+          "",
+          "class VisitCookie",
+          "{",
+          "    public function set(string $value): void",
+          "    {",
+          "        $metadata = $this->metadataFactory->createPublicCookieMetadata()",
+          "            ->setDuration(3600)",
+          "            ->setPath('/')",
+          "            ->setSecure(true)",
+          "            ->setHttpOnly(true)",
+          "            ->setSameSite('Lax');",
+          "        $this->cookieManager->setPublicCookie('acme_visit', $value, $metadata);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/acl",
+    "title": "Admin pages have their own permission",
+    "rule": "Every admin controller has an ADMIN_RESOURCE with a resource of its own module, and _isAllowed() does not simply return true.",
+    "why": "Without the constant the check falls back to Magento_Backend::admin, so every admin user passes. A resource of its own lets the shop give the page to some roles only.",
+    "examples": [
+      {
+        "file": "Controller/Adminhtml/Export/Index.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Controller\\Adminhtml\\Export;",
+          "",
+          "use Magento\\Backend\\App\\Action;",
+          "use Magento\\Framework\\App\\Action\\HttpGetActionInterface;",
+          "use Magento\\Framework\\Controller\\ResultFactory;",
+          "use Magento\\Framework\\Controller\\ResultInterface;",
+          "",
+          "class Index extends Action implements HttpGetActionInterface",
+          "{",
+          "    public const ADMIN_RESOURCE = 'Acme_Order::exports';",
+          "",
+          "    public function execute(): ResultInterface",
+          "    {",
+          "        return $this->resultFactory->create(ResultFactory::TYPE_PAGE);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/preference-collision",
+    "title": "One preference per class",
+    "rule": "Only one module replaces a class or interface with a <preference>. Change behaviour with a plugin instead.",
+    "why": "The module that loads last wins, and the change of the other one is gone without a message. A later deploy can turn the order round. On payment, customer and order classes it can remove a security check.",
+    "covers": [
+      {
+        "ids": [
+          "sequence-cycle"
+        ],
+        "rule": "The <sequence> entries of the modules form a circle, so there is no valid load order. Remove one of the dependencies."
+      }
+    ],
+    "examples": [
+      {
+        "file": "etc/di.xml",
+        "code": [
+          "<config>",
+          "    <type name=\"Magento\\Sales\\Api\\OrderManagementInterface\">",
+          "        <plugin name=\"acme_order_after_place\" type=\"Acme\\Order\\Plugin\\AfterPlace\" sortOrder=\"50\"/>",
+          "    </type>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/cron-ownership",
+    "title": "Cron jobs have one owner",
+    "rule": "A cron job name belongs to one module, and cron runs as the owner of the files, not as the web server user.",
+    "why": "Jobs with the same name in the same group replace each other, and one of them never runs. As the web server user, cron leaves files that the next deploy cannot change.",
+    "covers": [
+      {
+        "ids": [
+          "cron-name-collision"
+        ],
+        "rule": "Two modules register the same job name. Put the vendor and the module in front of it."
+      }
+    ],
+    "examples": [
+      {
+        "file": "etc/crontab.xml",
+        "code": [
+          "<config>",
+          "    <group id=\"default\">",
+          "        <job name=\"acme_order_export\" instance=\"Acme\\Order\\Cron\\ExportOrders\" method=\"execute\">",
+          "            <schedule>*/15 * * * *</schedule>",
+          "        </job>",
+          "    </group>",
+          "</config>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/graphql-auth",
+    "title": "Resolvers check who asks",
+    "rule": "A resolver for customer data or a mutation checks getIsCustomer() first and takes the customer from the context, not from the arguments.",
+    "why": "GraphQL has no ACL like REST: without the check in the resolver, everybody can call the mutation.",
+    "examples": [
+      {
+        "file": "Model/Resolver/UpdateNote.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Note\\Model\\Resolver;",
+          "",
+          "use Magento\\Framework\\GraphQl\\Config\\Element\\Field;",
+          "use Magento\\Framework\\GraphQl\\Exception\\GraphQlAuthorizationException;",
+          "use Magento\\Framework\\GraphQl\\Query\\ResolverInterface;",
+          "use Magento\\Framework\\GraphQl\\Schema\\Type\\ResolveInfo;",
+          "",
+          "class UpdateNote implements ResolverInterface",
+          "{",
+          "    public function resolve(Field $field, $context, ResolveInfo $info, ?array $value = null, ?array $args = null): array",
+          "    {",
+          "        if ($context->getExtensionAttributes()->getIsCustomer() === false) {",
+          "            throw new GraphQlAuthorizationException(__('The current customer isn\\'t authorized.'));",
+          "        }",
+          "",
+          "        return $this->service->update((int)$context->getUserId(), (string)$args['note']);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/input-validation",
+    "title": "Input is checked, output is escaped",
+    "rule": "Input is cast or validated where it enters, bound in SQL, kept inside an allowed directory in paths, and escaped in output. unserialize() never sees it.",
+    "why": "SQL injection, script injection, reading foreign files and object injection all start with input that was trusted.",
+    "examples": [
+      {
+        "file": "view/frontend/templates/result.phtml",
+        "code": [
+          "<?php",
+          "/** @var \\Magento\\Framework\\View\\Element\\Template $block */",
+          "/** @var \\Magento\\Framework\\Escaper $escaper */",
+          "$query = (string)$block->getRequest()->getParam('q');",
+          "?>",
+          "<p><?= $escaper->escapeHtml(__('Results for \"%1\"', $query)) ?></p>",
+          "<a href=\"<?= $escaper->escapeUrl($block->getUrl('acme/search', ['_query' => ['q' => $query]])) ?>\"",
+          "   title=\"<?= $escaper->escapeHtmlAttr($query) ?>\"><?= $escaper->escapeHtml(__('Search again')) ?></a>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/encryption",
+    "title": "Encryption by the framework",
+    "rule": "Values are encrypted with EncryptorInterface, passwords are hashed with getHash(), and the key is not in the code.",
+    "why": "MD5 and SHA-1 are quick to break. An own cipher mostly fails in the details, and a key in the code protects nothing.",
+    "examples": [
+      {
+        "file": "Model/TokenStorage.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\Encryption\\EncryptorInterface;",
+          "",
+          "class TokenStorage",
+          "{",
+          "    public function __construct(private readonly EncryptorInterface $encryptor)",
+          "    {",
+          "    }",
+          "",
+          "    public function protect(string $token): string",
+          "    {",
+          "        return $this->encryptor->encrypt($token);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/logging",
+    "title": "No personal or payment data in logs",
+    "rule": "Log entries hold IDs, never names, email addresses, tokens or card data. A failed login is logged.",
+    "why": "Logs are copied to backups and other systems and kept for years. Card data in a log also brings that system into the PCI scope.",
+    "examples": [
+      {
+        "file": "Model/Exporter.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Order\\Model;",
+          "",
+          "class Exporter",
+          "{",
+          "    public function fail(int $orderId, \\Throwable $error): void",
+          "    {",
+          "        $this->logger->error('Order export failed', ['order_id' => $orderId, 'exception' => $error]);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "security/filesystem",
+    "title": "File access through the framework",
+    "rule": "Files are written with Magento\\Framework\\Filesystem below var/ or pub/media/, with a checked name, and no script sets 777.",
+    "why": "A free file name leaves the target directory (\"../\"). A directory that everybody can write to is a place for foreign code.",
+    "examples": [
+      {
+        "file": "Model/Writer.php",
+        "code": [
+          "<?php",
+          "declare(strict_types=1);",
+          "",
+          "namespace Acme\\Feed\\Model;",
+          "",
+          "use Magento\\Framework\\App\\Filesystem\\DirectoryList;",
+          "use Magento\\Framework\\Filesystem;",
+          "",
+          "class Writer",
+          "{",
+          "    public function __construct(private readonly Filesystem $filesystem)",
+          "    {",
+          "    }",
+          "",
+          "    public function write(int $storeId, string $content): void",
+          "    {",
+          "        $this->filesystem->getDirectoryWrite(DirectoryList::VAR_DIR)",
+          "            ->writeFile('acme/feed-' . $storeId . '.xml', $content);",
+          "    }",
+          "}"
+        ]
+      }
+    ]
+  }
+]

@@ -51,45 +51,16 @@ remembering when adding a rule:
 
 ## Rules
 
-| Id | Severity | Asserts | Defect it came from |
-|----|----------|---------|-------------------|
-| SI-01 | high | A topic in `communication.xml` has a `queue_publisher.xml` entry (repo-wide — the publisher may live in a sibling module) | generated queue surface, publisher file omitted |
-| SI-02 | high | A topic has a `queue_topology.xml` binding | same surface |
-| SI-03 | high | A consumer's `queue` is a destination some binding creates | same surface |
-| SI-04 | high | A `TagScope` subclass's `TYPE_IDENTIFIER` is registered in `cache.xml` | generated cache class, never registered |
-| SI-05 | high | A cache type wired by di.xml is not received by a parameter typed `App\CacheInterface` | cache type injected under the wrong interface |
-| SI-06 | high | A class registered in the `collections` array provides the `SearchResultInterface` bridge | generated grid bound to a vanilla collection |
-| SI-07 | high | A form UI component declares a `template` item in its root data argument | generated admin form, missing template item |
-| SI-08 | medium | A `dynamicRows` does not repeat its own name as `dataScope` | hand-written dynamicRows double-binding |
-| SI-09 | **critical** | A foreign ACL resource id is re-declared under its owner's parent | generated acl.xml, wrong parent chain |
-| SI-10 | high | The `collections` registration lives in global `etc/di.xml` | grid registration in an area di.xml |
-| SI-11 | high | A URL built from this module's route resolves to a controller class | template route string vs controller class name |
-| SI-12 | high | Every ACL parent id in the chain is declared by some module | unverified ACL parent path in a blueprint |
+The rules are `SI-01` to `SI-12`. Each one has its text in the shared rule catalog: what it asserts, what breaks
+at runtime, a correct example and the skill that fixes it. To explain a finding, run the script with the rule id
+from its `subcategory`; `--list lint/surface` prints all titles.
 
-### Notes on the trickier rules
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/explain-rule.sh SI-07
+```
 
-**SI-09 is critical, not high.** `Acl\Builder` merges every module's `acl.xml` into one tree and
-adds each resource beneath its declared parent; the same id arriving under two parents raises
-`Resource id '…' already exists in the ACL`. That throws from
-`Backend\Model\Auth\Session::processLogin()`, so **nobody can log into the admin** — while the
-storefront is untouched, which is why a storefront smoke test and an HTTP 302 on `/admin` both
-still look green. A resource id is authoritative only from the module that owns its prefix;
-accepting any module's declaration would let one module's mistake become the reference the next
-module is judged against.
-
-**SI-11 mirrors the router exactly.** `Router\ActionList::get()` computes its lookup key as
-`str_replace('_', '\\', strtolower($module . '\controller' . $area . '\' . $ns . '\' . $action))`,
-so an underscore becomes a **namespace separator**: `login/authenticate_post` looks for
-`Controller\Login\Authenticate\Post`. The comparison is case-insensitive, so camelCase vs
-lowercase is fine — only the segment *shape* matters. The rule also applies the router's
-reserved-word suffix (`.../store/switch` → `SwitchAction`), taken verbatim from
-`ActionList::$reservedWords`.
-
-**SI-10 is about merge semantics, not tidiness.** Items in the `collections` array merge across
-modules only in the global `etc/di.xml`; in an area file each module's array replaces rather than
-unions, so registering there silently drops other modules' grid data sources — including core
-grids such as Customers. The symptom surfaces in an unrelated module, which is what made the
-original bug expensive to trace.
+The severity is in the finding. All are `high`, except SI-08 (`medium`) and SI-09 (**`critical`**: nobody can log
+into the admin, while the storefront and a smoke test stay green).
 
 ## Degradation
 
@@ -115,3 +86,5 @@ Never silent. Written to stderr, which `build-findings.sh` turns into the docume
 3. Add a violating case to the dirty fixture *and* the nearest-miss correct shape to the clean
   fixture. The second one is what keeps the pack trustworthy.
 4. Prefer skipping to guessing. A rule that cannot decide must say so on stderr.
+5. Add its text and a correct example to `context/rules/lint.json`, and its owner to
+   `context/references/fix-routing.md`. `tests/test-rule-catalog.sh` fails without them.

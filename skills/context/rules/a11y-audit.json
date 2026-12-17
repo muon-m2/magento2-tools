@@ -1,0 +1,188 @@
+[
+  {
+    "id": "a11y-audit/alt-text",
+    "title": "Images have a text alternative",
+    "rule": "Every <img> has an `alt` attribute (WCAG 1.1.1).",
+    "why": "Without `alt` a screen reader reads the file name. An empty `alt=\"\"` is right for an image that is only decoration.",
+    "covers": [
+      {
+        "ids": [
+          "A1"
+        ],
+        "rule": "An <img> without `alt`."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/templates/item.phtml",
+        "code": [
+          "<?php /** @var \\Magento\\Framework\\Escaper $escaper */ ?>",
+          "<img src=\"<?= $escaper->escapeUrl($imageUrl) ?>\" alt=\"<?= $escaper->escapeHtmlAttr($name) ?>\"/>",
+          "<img src=\"<?= $escaper->escapeUrl($dividerUrl) ?>\" alt=\"\"/>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a11y-audit/forms",
+    "title": "Form controls have a label",
+    "rule": "Every control has a label, and every <fieldset> a <legend>.",
+    "why": "Without one, a person who cannot see the page does not know what to enter. A placeholder is no label: it disappears on input.",
+    "covers": [
+      {
+        "ids": [
+          "F1"
+        ],
+        "rule": "An <input>, <select> or <textarea> without <label for>, aria-label or aria-labelledby (WCAG 1.3.1, 4.1.2)."
+      },
+      {
+        "ids": [
+          "F2"
+        ],
+        "rule": "A <fieldset> without a <legend> (WCAG 1.3.1)."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/templates/form.phtml",
+        "code": [
+          "<fieldset class=\"fieldset\">",
+          "    <legend class=\"legend\"><span><?= $escaper->escapeHtml(__('Contact')) ?></span></legend>",
+          "    <label for=\"acme-email\"><?= $escaper->escapeHtml(__('Email')) ?></label>",
+          "    <input type=\"email\" id=\"acme-email\" name=\"email\" autocomplete=\"email\"/>",
+          "</fieldset>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a11y-audit/semantic-html",
+    "title": "Page structure in the markup",
+    "rule": "Headings go down one level at a time, and <html> names its language.",
+    "why": "Screen reader users move by headings, and a gap looks like missing content. Without `lang` the page is read with the wrong pronunciation. Size text with CSS, not with the heading level.",
+    "covers": [
+      {
+        "ids": [
+          "H1"
+        ],
+        "rule": "A heading that skips a level, such as h1 then h3 (WCAG 1.3.1)."
+      },
+      {
+        "ids": [
+          "G1"
+        ],
+        "rule": "An <html> tag without `lang` (WCAG 3.1.1)."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/templates/list.phtml",
+        "code": [
+          "<h1 class=\"page-title\"><?= $escaper->escapeHtml(__('Stores')) ?></h1>",
+          "<h2><?= $escaper->escapeHtml(__('Near you')) ?></h2>",
+          "<h3><?= $escaper->escapeHtml($storeName) ?></h3>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a11y-audit/keyboard",
+    "title": "The page works with the keyboard",
+    "rule": "The tab order follows the page, and a skip link leads to the main content.",
+    "why": "A positive tabindex pulls one element in front of everything else on the page. Without a skip link every page starts with a walk through the whole menu.",
+    "covers": [
+      {
+        "ids": [
+          "K1"
+        ],
+        "rule": "A root layout template without a skip link (WCAG 2.4.1)."
+      },
+      {
+        "ids": [
+          "K2"
+        ],
+        "rule": "A `tabindex` above 0 (WCAG 2.4.3). Use 0, or -1 for focus set by script."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/templates/root.phtml",
+        "code": [
+          "<a class=\"action skip contentarea\" href=\"#maincontent\"><span><?= $escaper->escapeHtml(__('Skip to Content')) ?></span></a>",
+          "<main id=\"maincontent\" tabindex=\"-1\">",
+          "    <div class=\"acme-panel\" tabindex=\"0\" role=\"region\" aria-label=\"<?= $escaper->escapeHtmlAttr(__('Results')) ?>\"></div>",
+          "</main>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a11y-audit/aria",
+    "title": "Names and roles of controls",
+    "rule": "Every link and button has a name, and ARIA attributes are valid.",
+    "why": "A control without a name is announced only as \"button\". A wrong role, or `aria-hidden` on something that takes focus, tells the assistive technology something false, which is worse than nothing.",
+    "covers": [
+      {
+        "ids": [
+          "L1"
+        ],
+        "rule": "A link without text, aria-label, aria-labelledby or title (WCAG 2.4.4, 4.1.2). An image inside needs a filled `alt`."
+      },
+      {
+        "ids": [
+          "L2"
+        ],
+        "rule": "A button without text or aria-label (WCAG 4.1.2)."
+      },
+      {
+        "ids": [
+          "AR1"
+        ],
+        "rule": "A `role` that WAI-ARIA does not know (WCAG 4.1.2). Prefer the HTML element, such as <button> or <nav>."
+      },
+      {
+        "ids": [
+          "AR2"
+        ],
+        "rule": "`aria-hidden=\"true\"` on an element that takes focus (WCAG 4.1.2)."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/templates/actions.phtml",
+        "code": [
+          "<a href=\"<?= $escaper->escapeUrl($cartUrl) ?>\" aria-label=\"<?= $escaper->escapeHtmlAttr(__('Open cart')) ?>\"><svg aria-hidden=\"true\"></svg></a>",
+          "<button type=\"button\" class=\"action close\">",
+          "    <span><?= $escaper->escapeHtml(__('Close')) ?></span>",
+          "</button>"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "a11y-audit/contrast",
+    "title": "Text contrast",
+    "rule": "Text has a contrast of at least 4.5:1 to its background, large text 3:1 (WCAG 1.4.3).",
+    "why": "Light grey text is unreadable with low vision or in sunlight. The scan only sees light colour values in LESS and CSS, not the background: measure the rendered page before you change anything.",
+    "covers": [
+      {
+        "ids": [
+          "C1"
+        ],
+        "rule": "A very light text colour in LESS or CSS. Only a hint."
+      }
+    ],
+    "examples": [
+      {
+        "file": "view/frontend/web/css/source/_module.less",
+        "code": [
+          "@acme-note__color: #595959; // 7:1 on white",
+          "",
+          ".acme-note {",
+          "    color: @acme-note__color;",
+          "}"
+        ]
+      }
+    ]
+  }
+]
