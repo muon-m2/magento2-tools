@@ -85,6 +85,8 @@ every skill.
   findings. With `PRIVATE_PACKAGE=1`, missing MFTF tests are tagged `info`, like their severity.
 - **review:** the JSON of a diff review names the ref it compared with, in `target.diffRef`.
 - **lint:** the CI guide no longer names a `--strict` flag, which did not exist.
+- **Verdicts:** `audit` and `marketplace` no longer say PASS when a scanner failed. The verdict is then
+  CONDITIONAL. A tool that is not installed is listed in the report as before.
 - **Context file:** `perf-audit`, `deploy`, `debug` and `i18n` scripts keep the caller's `CONTEXT_FILE`.
 
 ## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project

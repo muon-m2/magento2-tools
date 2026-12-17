@@ -99,6 +99,13 @@ def load(path):
     except Exception:
         return None
 
+def scanner_failed(errors):
+    """True when a scanner failed. A tool that is not there (SKIP) is listed, but it is no failure."""
+    return any(isinstance(e, dict) and e.get('scanner') != 'emit-sarif'
+               and any(line.strip() and not line.startswith(('INFO:', 'SKIP:')) for line in str(e.get('stderr') or '?').splitlines())
+               for e in errors)
+
+
 merged = {}          # dedup key -> finding
 scanner_errors = []
 coverage = []
@@ -171,7 +178,9 @@ for f in findings:
     if sev in ('critical', 'high'):
         blockers += 1
 score = max(score, 0)
-verdict = 'FAIL' if blockers else ('PASS' if score >= 85 else 'CONDITIONAL')
+# PASS also says that everything was looked at.
+passed = score >= 85 and not scanner_failed(scanner_errors)
+verdict = 'FAIL' if blockers else ('PASS' if passed else 'CONDITIONAL')
 
 with open(os.environ['FINDINGS_FILE'], 'w', encoding='utf-8') as fh:
     json.dump(findings, fh, indent=2)

@@ -8,7 +8,8 @@
 #   bash compute-readiness-score.sh <output-json-file>
 #
 # scanner_errors is already included by emit-json.sh via SCANNER_ERRORS_FILE — this hook
-# only adds the readiness score/verdict.
+# only adds the readiness score/verdict. A failed scanner rules out PASS: the verdict is then
+# CONDITIONAL at best.
 #
 # Exits: 0 ok, or no such file; 1 the document could not be rewritten; 2 no file named.
 
@@ -31,6 +32,13 @@ doc_path = sys.argv[1]
 with open(doc_path) as fh:
     doc = json.load(fh)
 
+def scanner_failed(errors):
+    """True when a scanner failed. A tool that is not there (SKIP) is listed, but it is no failure."""
+    return any(isinstance(e, dict) and e.get('scanner') != 'emit-sarif'
+               and any(line.strip() and not line.startswith(('INFO:', 'SKIP:')) for line in str(e.get('stderr') or '?').splitlines())
+               for e in errors)
+
+
 # Compute readiness score from findings.
 severity_weight = {'critical': 25, 'high': 15, 'medium': 5, 'low': 1, 'info': 0}
 score = 100
@@ -45,7 +53,7 @@ score = max(score, 0)
 
 if blocker_count > 0:
     verdict = "FAIL"
-elif score >= 85:
+elif score >= 85 and not scanner_failed(doc.get('scanner_errors') or []):
     verdict = "PASS"
 else:
     verdict = "CONDITIONAL"

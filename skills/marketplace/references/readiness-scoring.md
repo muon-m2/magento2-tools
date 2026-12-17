@@ -74,7 +74,8 @@ The score is reported as an integer 0–100 in the JSON document under `readines
 
 | Condition | Verdict | Meaning |
 |-----------|---------|---------|
-| score ≥ 85 AND 0 blockers | **PASS** | Ready to submit |
+| score ≥ 85 AND 0 blockers AND no failed scanner | **PASS** | Ready to submit |
+| score ≥ 85 AND 0 blockers, a scanner failed | **CONDITIONAL** | Not everything was checked: fix the scanner in `scanner_errors` and run again |
 | score ≥ 70 AND 0 blockers | **CONDITIONAL** | Submittable; warnings should still be fixed |
 | 0 blockers AND score < 70 | **CONDITIONAL** | Warning-heavy; address before submitting |
 | Any blocker (critical or high) | **FAIL** | Cannot submit; fix blockers first |
