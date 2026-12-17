@@ -23,12 +23,18 @@
 
 set -euo pipefail
 
-KIND="${1:?resolve-basename: kind argument is required (e.g. security, perf, quality)}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
+
+KIND="${1:-}"
+[ -n "$KIND" ] || m2_usage_error "kind argument is required (e.g. security, perf, quality)"
 SCOPE="${SCOPE:-module}"
-: "${DATE:?DATE is required}"
+m2_require DATE
 
 if [ "$SCOPE" = "module" ]; then
-    : "${TARGET_MODULE:?TARGET_MODULE is required when SCOPE=module}"
+    m2_require TARGET_MODULE "when SCOPE=module"
     echo "${TARGET_MODULE}-${KIND}-${DATE}"
 else
     echo "${KIND}-${SCOPE}-${DATE}"

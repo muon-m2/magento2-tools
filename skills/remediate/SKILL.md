@@ -221,7 +221,6 @@ handed back for review.
 - `references/batch-execution.md` — batch order and its rationale, the per-owner invocation
   contract, how a gate is presented, and the failure policy.
 - `references/commit-format.md` — the `[remediate]` commit and its `Closes-Finding` trailer.
-- `templates/report.md` — the run report.
 - `triage/references/plan-format.md` — the plan document this skill consumes.
 - `fix/references/from-finding.md` — report-driven entry, and the gate `fix` delegates
   upward to this skill.
@@ -232,6 +231,10 @@ handed back for review.
 - `context/references/artifact-layout.md` — the output root and filename scheme.
 - `feature/references/per-task-commits.md` — the shared per-unit commit discipline this
   skill's one-commit-per-finding rule follows.
+
+## Templates
+
+- `templates/report.md` — the run report.
 
 ## Acceptance Criteria
 

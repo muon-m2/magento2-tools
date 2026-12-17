@@ -2,8 +2,18 @@
 # cross-module-scan.sh — detect cross-module collisions and graph issues.
 #
 # Output: JSON array of finding objects.
+#
+# Usage: cross-module-scan.sh [<module-dir>]
+#   <module-dir>  default: app/code or src/app/code. Missing dir prints "[]".
+#
+# Exits: 0 ok, findings included; 2 python3 not found.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 MODULE_DIR="${1:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 [ -d "$MODULE_DIR" ] || { echo "[]"; exit 0; }
@@ -13,7 +23,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
-python3 - "$MODULE_DIR" <<'PY'
+python3 -I - "$MODULE_DIR" <<'PY'
 import json
 import os
 import re

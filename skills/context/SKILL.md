@@ -1,13 +1,13 @@
 ---
 name: context
 version: 1.16.1
-description:
-    Resolve Magento 2 project context — vendor prefix, edition, Magento version, PHP version,
-    shell runner (Docker vs bare PHP), Magento CLI, active theme, and available quality tools.
-    Use this skill from every other magento2-* skill to capture a single source of truth for
-    project context. Emits a JSON document; caches to .claude/.cache/context.json
-    keyed by composer.lock hash. Library skill — consumed by other skills, rarely invoked
-    directly by humans.
+description: >-
+  Resolve Magento 2 project context — vendor prefix, edition, Magento version, PHP version,
+  shell runner (Docker vs bare PHP), Magento CLI, active theme, and available quality tools.
+  Use this skill from every other magento2-* skill to capture a single source of truth for
+  project context. Emits a JSON document; caches to .claude/.cache/context.json
+  keyed by composer.lock hash. Library skill — consumed by other skills, rarely invoked
+  directly by humans.
 ---
 
 # Magento 2 Context Resolver
@@ -62,7 +62,7 @@ to `.claude/.cache/context.json`.
 {
   "schemaVersion": "1.0",
   "skill": "context",
-  "skillVersion": "1.13.0",
+  "skillVersion": "{version}",
   "resolvedAt": "2026-05-26T14:30:00Z",
   "cacheKey": "lock:sha256-...;json:sha256-...;claude:sha256-...;m2:sha256-...;env:<M2_MAGENTO_ROOT>|<M2_PHP_CONTAINER>",
 
@@ -213,6 +213,17 @@ not part of the key.
 
 Force a refresh by deleting `.claude/.cache/context.json` or passing `--no-cache`.
 
+## Inputs
+
+- `--no-cache`: resolve again even when the cache is still valid.
+- `M2_MAGENTO_ROOT`, `M2_PHP_CONTAINER`: environment overrides for layout and container.
+- `M2_CACHE_TTL`: cache lifetime in seconds, `0` disables the limit.
+- `.claude/m2.json` and the project `CLAUDE.md`: committed overrides and hints.
+
+## Outputs
+
+- The context JSON, printed and saved to `.claude/.cache/context.json`. No other file.
+
 ## Reference Files
 
 - `references/vendor-resolution.md` — algorithm + edge cases for `{vendor}`.
@@ -232,9 +243,28 @@ Force a refresh by deleting `.claude/.cache/context.json` or passing `--no-cache
   performance-audit, module-upgrade).
 - `references/artifact-layout.md` — category registry, filename scheme, and the
   `--docs-root`/`DOCS_ROOT` output-root recipe; consumed by every artifact-producing skill.
+- `references/run-manifest.md` — the JSON record of what a run did, and the helper that writes it.
+- `references/cli-contract.md` — target meaning of the flags that several skills share. A skill
+  supports only what its own Inputs section lists.
 
 ## Scripts
 
 - `${CLAUDE_SKILL_DIR}/scripts/resolve-context.sh` — emits the JSON to stdout. Use when an automated path
   needs the JSON without spawning an LLM-driven resolver pass.
 - `${CLAUDE_SKILL_DIR}/scripts/probe-tools.sh` — reusable tool-probe helper.
+- `${CLAUDE_SKILL_DIR}/scripts/skill-version.sh <skill>…` — fills `{skill_versions}` in report templates.
+- `${CLAUDE_SKILL_DIR}/scripts/run-manifest.sh` — creates and appends to a run manifest.
+- `${CLAUDE_SKILL_DIR}/scripts/lib/common.sh` — logging, `--help` and version lookup for all scripts.
+
+## Acceptance Criteria
+
+- One JSON document is printed, and the same document is in `.claude/.cache/context.json`.
+- Every value that could not be resolved is `null`. None is guessed.
+- Every resolved value names its origin in `resolution_source`.
+- A cached document is returned only when its `cacheKey` matches and it is within the lifetime.
+- Nothing is written outside `.claude/.cache/`.
+
+## Related Skills
+
+- Every other skill in this pack reads its project facts from here.
+- `debug` (snapshot mode): the health of a running instance. This skill reports only its setup.

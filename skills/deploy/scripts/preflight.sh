@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # preflight.sh — run the pre-flight check catalogue.
 #
-# Inputs:
+# Inputs (env vars):
 #   MODULES         space-separated list of {Vendor}_{Module} (required)
 #   ENV             local | staging | production (default: local)
 #   STRICT          1 to require PHPCS + PHPStan (default: 0)
@@ -21,21 +21,26 @@
 
 set -uo pipefail
 
-MODULES="${MODULES:?MODULES is required, e.g. 'Acme_OrderS3Export Acme_Catalog'}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require MODULES "e.g. 'Acme_OrderS3Export Acme_Catalog'"
 ENV="${ENV:-local}"
 STRICT="${STRICT:-0}"
 MODULE_DIR="${MODULE_DIR:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 CONTEXT_FILE=".claude/.cache/context.json"
 
 if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner') or '')")"
+    RUNNER="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner') or '')")"
 fi
 RUNNER="${RUNNER:-}"
 
 # runner_kind tells us whether the empty RUNNER means "bare PHP on PATH" (valid) or
 # "no PHP available" (invalid). Without this, an empty RUNNER is ambiguous.
 if [ -z "${RUNNER_KIND:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER_KIND="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner_kind') or 'null')")"
+    RUNNER_KIND="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('runner_kind') or 'null')")"
 fi
 RUNNER_KIND="${RUNNER_KIND:-null}"
 
@@ -73,7 +78,7 @@ runner_test_dir() {
 }
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 
@@ -157,7 +162,7 @@ MODULE_LOCATIONS_FILE="$(mktemp "${TMPDIR:-/tmp}/preflight-modules.XXXXXX")"
 trap 'rm -f "$MODULE_LOCATIONS_FILE"' EXIT
 if command -v python3 >/dev/null 2>&1; then
     MODULES="$MODULES" MODULE_DIR="$MODULE_DIR" MAGENTO_ROOT_FOR_DEPS="${MAGENTO_ROOT_FOR_DEPS:-.}" \
-        python3 - > "$MODULE_LOCATIONS_FILE" <<'PY'
+        python3 -I - > "$MODULE_LOCATIONS_FILE" <<'PY'
 import glob
 import os
 import re
@@ -255,7 +260,7 @@ if command -v python3 >/dev/null 2>&1; then
         COMPOSER_LOCK="${COMPOSER_LOCK:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}" \
         MAGENTO_ROOT_FOR_DEPS="${MAGENTO_ROOT_FOR_DEPS:-.}" \
         MAGENTO_CLI="$MAGENTO_CLI" \
-        python3 - <<'PY' 2>&1
+        python3 -I - <<'PY' 2>&1
 """Validate the dependency graph implied by the supplied modules.
 
 Requirements (from pre-flight-checks.md and deploy-plan-templates.md):

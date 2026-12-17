@@ -6,8 +6,7 @@ Date: {YYYY-MM-DD}
 Requested by: {user or team}
 Skill versions:
 
-- feature@2.16.0
-  - context@1.16.1
+{skill_versions}
 
 ---
 

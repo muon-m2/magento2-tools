@@ -11,22 +11,29 @@
 #   INCLUDE_RUNTIME     "1" to include runtime-checks.sh output (default: off)
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/audits
-#   SKILL_VERSION       default: 1.3.0
+#   SKILL_VERSION       default: the version in SKILL.md
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-perf-{YYYY-MM-DD}.json (module scope) or
 #   {OUTPUT_DIR}/perf-{SCOPE}-{YYYY-MM-DD}.json (site scope) + .sarif. Stdout echoes the JSON.
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
 SCAN_ROOT="${SCAN_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 INCLUDE_RUNTIME="${INCLUDE_RUNTIME:-0}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/audits}"
-SKILL_VERSION="${SKILL_VERSION:-1.3.0}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/findings-lib.sh
 source "${SCRIPT_DIR}/../../context/scripts/findings-lib.sh"
 
 findings_init
@@ -47,7 +54,7 @@ if [ "$INCLUDE_RUNTIME" = "1" ]; then
         # Distinguish "ran but produced no findings" (e.g. every probe tool absent) from
         # "found problems" so the report never conflates "scanner didn't run" with
         # "scanner found nothing".
-        if ! python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,list) and d else 1)" "${TMP_DIR}/runtime-checks.json" 2>/dev/null; then
+        if ! python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,list) and d else 1)" "${TMP_DIR}/runtime-checks.json" 2>/dev/null; then
             echo "runtime-checks: INCLUDE_RUNTIME=1 but no runtime findings were produced (probe tools likely unavailable — this is not the same as a clean result)" >> "${TMP_DIR}/runtime-checks.err"
         fi
     else

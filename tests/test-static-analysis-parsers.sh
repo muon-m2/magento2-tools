@@ -191,11 +191,11 @@ if 'memory limit' not in stderr:
     fail.append('phpstan: run-level crash text was not surfaced to stderr')
 
 # 5. stderr is the ONLY channel that becomes scanner_errors — it must carry the tool diagnostics.
-if 'run-analysis/phpstan' not in stderr:
+if 'run-analysis: phpstan: ' not in stderr:
     fail.append('tool stderr was not forwarded; scanner_errors would be empty on failure')
 
 # 6. Forwarding must not re-tag a line the parser already tagged.
-if 'run-analysis/phpcs: run-analysis/phpcs:' in stderr:
+if 'run-analysis: phpcs: WARN:' in stderr:
     fail.append('forwarding double-prefixed an already-tagged line')
 
 # --- pass 2: success shapes + module ruleset -------------------------------------------------

@@ -30,13 +30,21 @@
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{OUTPUT_BASENAME}.json to stdout AND saves to file.
+#
+# Exits: 0 ok; 2 usage or environment error; 3 findings file not found; 4 findings file is not a
+#        JSON array; 5 SKILL_VERSIONS_JSON is not a JSON array.
 
 set -euo pipefail
 
-: "${FINDINGS_FILE:?FINDINGS_FILE is required}"
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
-: "${SKILL_VERSION:?SKILL_VERSION is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require FINDINGS_FILE
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
+m2_require SKILL_VERSION
 
 MODE="${MODE:-full}"
 SCOPE="${SCOPE:-module}"
@@ -49,7 +57,7 @@ TOOLS_FILE="${TOOLS_FILE:-}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/reviews}"
 
-[ -f "$FINDINGS_FILE" ] || { echo "emit-json: findings file not found: $FINDINGS_FILE" >&2; exit 3; }
+[ -f "$FINDINGS_FILE" ] || { m2_fail "findings file not found: $FINDINGS_FILE"; exit 3; }
 
 mkdir -p "$OUTPUT_DIR"
 DATE="$(date -u +%Y-%m-%d)"
@@ -57,10 +65,12 @@ OUTPUT_BASENAME="${OUTPUT_BASENAME:-${TARGET_MODULE}-${OUTPUT_KIND}-${DATE}}"
 OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "emit-json: python3 required" >&2
-    exit 2
+    m2_usage_error "python3 required"
 fi
 
+CONTEXT_SKILL_VERSION="$(m2_skill_version context)" || exit 2
+
+CONTEXT_SKILL_VERSION="$CONTEXT_SKILL_VERSION" \
 FINDINGS_FILE="$FINDINGS_FILE" \
 TARGET_MODULE="$TARGET_MODULE" \
 TARGET_PATH="$TARGET_PATH" \
@@ -74,7 +84,7 @@ CONTEXT_FILE="$CONTEXT_FILE" \
 SKIPPED_FILE="$SKIPPED_FILE" \
 TOOLS_FILE="$TOOLS_FILE" \
 OUTPUT_FILE="$OUTPUT_FILE" \
-python3 <<'PY' | tee "$OUTPUT_FILE"
+python3 -I <<'PY' | tee "$OUTPUT_FILE"
 import hashlib
 import json
 import os
@@ -90,7 +100,7 @@ def read_json(path: str, default):
         with open(path, encoding='utf-8') as fh:
             return json.load(fh)
     except (OSError, ValueError) as exc:
-        print(f"emit-json: failed to read {path}: {exc}", file=sys.stderr)
+        print(f"WARN: emit-json: failed to read {path}: {exc}", file=sys.stderr)
         return default
 
 
@@ -118,7 +128,7 @@ def summarize(findings: list) -> dict:
 
 findings = read_json(os.environ['FINDINGS_FILE'], [])
 if not isinstance(findings, list):
-    print("emit-json: findings file must contain a JSON array", file=sys.stderr)
+    print("FAIL: emit-json: findings file must contain a JSON array", file=sys.stderr)
     sys.exit(4)
 
 context = project_context(read_json(os.environ.get('CONTEXT_FILE', ''), {}))
@@ -195,15 +205,15 @@ if raw_versions:
     try:
         skill_versions = json.loads(raw_versions)
         if not isinstance(skill_versions, list):
-            print("emit-json: SKILL_VERSIONS_JSON must decode to a JSON array", file=sys.stderr)
+            print("FAIL: emit-json: SKILL_VERSIONS_JSON must decode to a JSON array", file=sys.stderr)
             sys.exit(5)
     except ValueError as exc:
-        print(f"emit-json: invalid SKILL_VERSIONS_JSON: {exc}", file=sys.stderr)
+        print(f"FAIL: emit-json: invalid SKILL_VERSIONS_JSON: {exc}", file=sys.stderr)
         sys.exit(5)
 else:
     skill_versions = [
         f'{skill_name}@{skill_version}',
-        'context@1.16.1',
+        f"context@{os.environ['CONTEXT_SKILL_VERSION']}",
     ]
 
 
@@ -254,4 +264,4 @@ document = {
 print(json.dumps(document, indent=2, ensure_ascii=False))
 PY
 
-echo "emit-json: wrote $OUTPUT_FILE" >&2
+m2_info "wrote $OUTPUT_FILE"

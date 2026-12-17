@@ -17,7 +17,15 @@
 #
 # Storefront-only: view/adminhtml is skipped; Breeze adapter modules (*Breeze, *-breeze, web/*/breeze/)
 # are skipped; an adapter (sibling or self) downgrades requirejs-config to info; checkout KO is info.
+#
+# Exits: 0 ok, findings included.
+
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 TARGET="${1:-.}"
 
@@ -31,7 +39,7 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 0
 fi
 
-python3 - "$TARGET" <<'PY'
+python3 -I - "$TARGET" <<'PY'
 import os
 import re
 import sys

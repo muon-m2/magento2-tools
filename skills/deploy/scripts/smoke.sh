@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # smoke.sh — run smoke tests after a deploy.
 #
-# Inputs:
+# Inputs (env vars):
 #   MODULES       space-separated module list
 #   BASE_URL      http://... (default: from env or http://localhost)
 #   MAGENTO_CLI   (default: from .claude/.cache/context.json)
@@ -16,15 +16,22 @@
 #
 # Output:
 #   JSON summary of smoke results (also to OUTPUT_FILE when set).
+#
+# Exits: 0 the checks ran, read each result in the JSON; 2 usage error.
 
 set -uo pipefail
 
-MODULES="${MODULES:?MODULES is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require MODULES
 BASE_URL="${BASE_URL:-http://localhost}"
 CONTEXT_FILE=".claude/.cache/context.json"
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
 fi
 
 declare -a RESULTS
@@ -174,7 +181,7 @@ fi
 # Window-based, not baseline-based: a deploy knows when it started. Set SINCE_TS to the deploy
 # start (ISO 8601 or epoch seconds); the default 15-minute window is reported explicitly.
 if command -v python3 >/dev/null 2>&1; then
-    signal_json="$(MAGENTO_ROOT="${MAGENTO_ROOT:-}" MODULES="$MODULES" SINCE_TS="${SINCE_TS:-}" python3 - <<'PY'
+    signal_json="$(MAGENTO_ROOT="${MAGENTO_ROOT:-}" MODULES="$MODULES" SINCE_TS="${SINCE_TS:-}" python3 -I - <<'PY'
 import json
 import os
 import re
@@ -318,7 +325,7 @@ PY
         while IFS=$'\t' read -r name result detail; do
             [ -n "$name" ] && record "$name" "$result" "$detail"
         done <<EOF
-$(printf '%s' "$signal_json" | python3 -c "
+$(printf '%s' "$signal_json" | python3 -I -c "
 import json,sys
 for r in json.load(sys.stdin):
     print('%s\t%s\t%s' % (r['name'], r['result'], r['detail'].replace(chr(9), ' ')))

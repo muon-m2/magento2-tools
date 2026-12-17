@@ -40,13 +40,18 @@
 #
 # Exit codes:
 #   0 — baseline captured (files may not exist yet — that is recorded, not an error)
-#   2 — could not locate a Magento root
+#   2 — usage error, or could not locate a Magento root
 #
 # When python3 is unavailable the [logs]/[reports] sections are omitted and `degraded=` is set;
 # smoke-tail-since.sh then falls back to the exception.log-only diff and exits 5 so the caller
 # records the reduced coverage as a finding instead of reading it as a clean run.
 
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 VERBOSE="${VERBOSE:-0}"
 POSITIONAL=()
@@ -61,8 +66,7 @@ set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 
 OUT="${1:-}"
 if [[ "${OUT}" == "" ]]; then
-  echo "usage: $0 <output-baseline-file> [<magento-root>]" >&2
-  exit 64
+  m2_usage_error "usage: smoke-baseline.sh <output-baseline-file> [<magento-root>]"
 fi
 ROOT_ARG="${2:-${MAGENTO_ROOT:-}}"
 
@@ -119,8 +123,7 @@ resolve_root() {
 
 ROOT="$(resolve_root || true)"
 if [[ -z "${ROOT}" ]]; then
-  echo "no Magento root found (looked for app/etc/env.php and var/log/exception.log)" >&2
-  exit 2
+  m2_usage_error "no Magento root found (looked for app/etc/env.php and var/log/exception.log)"
 fi
 
 LOG_PATH="${ROOT}/var/log/exception.log"
@@ -163,7 +166,7 @@ EOF
 
 # --- manifest sections: every log file + every existing report file ---
 if command -v python3 >/dev/null 2>&1; then
-  python3 - "${OUT}" "${ABS_LOG_ROOT}" "${ABS_REPORT_ROOT}" <<'PY'
+  python3 -I - "${OUT}" "${ABS_LOG_ROOT}" "${ABS_REPORT_ROOT}" <<'PY'
 import hashlib
 import os
 import sys
@@ -238,8 +241,8 @@ print('  logs=%d  reports=%d%s' % (
 PY
 else
   echo "degraded=python3-missing" >> "${OUT}"
-  echo "WARNING: python3 not available — only exception.log was baselined." >&2
-  echo "         var/report/** and other var/log/*.log files will NOT be checked at S8." >&2
+  m2_warn "python3 not available — only exception.log was baselined." \
+    "var/report/** and other var/log/*.log files will NOT be checked at S8."
 fi
 
 echo "baseline written: ${OUT}"

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Verify a newly created Magento 2 module against the creation checklist.
+# verify-created.sh — verify a newly created Magento 2 module against the creation checklist.
 #
-# Usage: ./scripts/verify-created.sh src/app/code/{Vendor}/{ModuleName} [--verbose]
+# Usage: verify-created.sh src/app/code/{Vendor}/{ModuleName} [--verbose]
 #
 # Output: quiet by default — every WARN/FAIL line plus a one-line PASS/WARN/FAIL tally and the
 # RESULT verdict. The per-check PASS lines and category headers print only with VERBOSE=1 in the
@@ -12,8 +11,13 @@
 #   0 — all checks pass (PASS or WARN only)
 #   1 — one or more FAIL items found
 #   2 — bad arguments
-# =============================================================================
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 VERBOSE="${VERBOSE:-0}"
 module_path=""
@@ -26,8 +30,7 @@ for arg in "$@"; do
 done
 
 if [[ -z "$module_path" || ! -d "$module_path" ]]; then
-    echo "Usage: $0 <module-path> [--verbose]" >&2
-    exit 2
+    m2_usage_error "Usage: verify-created.sh <module-path> [--verbose]"
 fi
 
 PASS=0

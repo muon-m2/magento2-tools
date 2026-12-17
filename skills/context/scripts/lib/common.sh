@@ -76,7 +76,7 @@ m2_plugin_version() {
 m2_context_get() {
     local file="${CONTEXT_FILE:-.claude/.cache/context.json}"
     if [ ! -f "$file" ]; then m2_fail "context not found at ${file}, run the context skill first"; return 1; fi
-    python3 - "$file" "$1" <<'PY' || { m2_fail "context at ${file} is not readable JSON"; return 1; }
+    python3 -I - "$file" "$1" <<'PY' || { m2_fail "context at ${file} is not readable JSON"; return 1; }
 import json
 import sys
 

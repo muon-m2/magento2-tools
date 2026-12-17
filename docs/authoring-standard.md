@@ -1,6 +1,6 @@
 # Authoring standard
 
-For people changing this plugin. Three rules sets, each enforced by a contract test.
+For people changing this plugin. Three sets of rules, each enforced by a contract test.
 
 ## SKILL.md
 
@@ -58,6 +58,8 @@ m2_handle_help "$@"
   `m2_skip`. Python inside a script prints the same form: `FAIL: name: message`.
 - **Names:** `TARGET_MODULE` is `Vendor_Module`, `TARGET_PATH` is its directory.
 - **Required input:** `m2_require TARGET_PATH`, not `${TARGET_PATH:?}`, which exits 1.
+- **Python:** always `python3 -I`. Without it Python imports from the current directory, so a
+  `json.py` in the project being reviewed would run. Enforced by `tests/test-python-isolated.sh`.
 
 Files that are sourced (`lib/*.sh`, `*-lib.sh`) set no shell options and take no `--help`.
 

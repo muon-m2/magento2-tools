@@ -10,18 +10,25 @@
 # Probe raw text is attached to each finding's evidence/description so the LLM pass
 # can interpret it. When a probe tool is absent, the array is empty (no findings) —
 # build-findings.sh records "didn't run" separately via stderr.
+#
+# Exits: 0 ok; 2 python3 not found.
 
 set -uo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 CONTEXT_FILE=".claude/.cache/context.json"
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('magento_cli') or '')")"
 fi
 
 REDIS_CLI="${REDIS_CLI:-redis-cli}"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "runtime-checks: python3 not found; cannot build findings" >&2
+    m2_fail "python3 not found; cannot build findings"
     echo "[]"
     exit 2
 fi
@@ -47,7 +54,7 @@ if command -v "$REDIS_CLI" >/dev/null 2>&1; then
     REDIS_OUT="$($REDIS_CLI INFO stats 2>/dev/null | head -c 2000 || true)"
 fi
 
-IDX_OUT="$IDX_OUT" CACHE_OUT="$CACHE_OUT" QUEUE_OUT="$QUEUE_OUT" REDIS_OUT="$REDIS_OUT" python3 <<'PY'
+IDX_OUT="$IDX_OUT" CACHE_OUT="$CACHE_OUT" QUEUE_OUT="$QUEUE_OUT" REDIS_OUT="$REDIS_OUT" python3 -I <<'PY'
 import json
 import os
 import sys
@@ -85,7 +92,7 @@ for pid, category, env_key, title, recommendation in PROBES:
         # Tool absent or probe produced nothing — not a finding. Note on stderr so a
         # caller can tell an empty probe ("didn't run") from a clean probe ("found
         # nothing"). build-findings.sh aggregates these into scanner_errors.
-        print(f'{pid}: no output (probe tool unavailable or returned nothing)',
+        print(f'SKIP: runtime-checks: {pid}: no output (probe tool unavailable or returned nothing)',
               file=sys.stderr)
         continue
     out.append({

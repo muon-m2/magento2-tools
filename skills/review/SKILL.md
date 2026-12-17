@@ -32,89 +32,143 @@ missing tool or unavailable Magento runtime is an environment limitation, not a 
 
 ## Workflow
 
-1. Identify module scope.
-    - Determine module name from `registration.php`, `etc/module.xml`, or `composer.json`.
-    - **If module identity cannot be resolved from any of these three sources, stop immediately.** Report to
-      the user which files are missing or malformed. Do not proceed to step 2 with an unknown module.
-    - Record path, namespace, package type, Magento version hints, and feature surface.
-    - In Claude Code: use the `Read` tool for individual files, `Bash` with `grep -r` for
-      targeted pattern searches, and the `explorer` subagent for broad module discovery
-      (keeps results out of main context). Avoid `rg` unless confirmed available.
-    - After step 1, present a brief module profile (name, path, file counts, surfaces present), then
-      continue to step 2 without waiting for acknowledgment unless the user has asked to approve scope
-      before proceeding.
-    - **Scope selection:** default to **full review** when the user's request contains any of:
-      audit, release-readiness, security review, comprehensive, or report.
-      Treat output format (HTML, Markdown) as a separate, orthogonal choice — do not use it as a scope signal.
-      Default to **quick review** when the user says quick, fast, time-boxed, or brief.
-      Ask only when the request is genuinely ambiguous (e.g. bare "review this module").
-    - **Large module protocol (>50 PHP files or >150 total files):** read all config XML fully; read every
-      file in `Api/`, `Controller/`, `Plugin/`, and `Observer/` fully; sample-read (first 60 lines) all
-      remaining PHP files; state the sampling strategy in the report scope section.
+### Phase 0 — Context Resolution
 
-2. Build the architecture map.
-    - Map registration, Composer metadata, DI, routes/controllers, service contracts, domain models, persistence,
-      config, presentation, cron/queue, APIs, GraphQL, plugins, observers, and tests.
-    - Use `references/review-checklist.md` as the evaluation source for all tier criteria. Load it on demand
-      when entering each tier — do not load it upfront for areas that will not be reached.
+Invoke `context` unless the caller already resolved it. Capture `docs_root`, `magento_root` and
+`execution_mode`. A value it cannot resolve is an environment limitation, so go on.
 
-3. Run optional static tool passes.
-    - Prefer safe file-only commands first: PHP lint, XML lint, JSON validation, Composer validation, grep-pattern
-      scans.
-    - Run Magento/PHP tooling only if present: PHPCS, PHPMD, PHPStan, Psalm, PHPUnit, Rector dry-run, Semgrep.
-    - Use `${CLAUDE_SKILL_DIR}/scripts/static-tool-probe.sh` to list available tools and suggested commands without
-      assuming they exist.
-    - Use `${CLAUDE_SKILL_DIR}/scripts/discover-module.sh <module-path>` for a quick source inventory.
-    - Use `${CLAUDE_SKILL_DIR}/scripts/collect-evidence.sh <module-path>` for grep-based risk and surface scans.
-    - **Script output:** summarise grep/tool output to the top 30 most relevant file:line references before proceeding.
-      Do not dump raw script output into context; extract only patterns that warrant further investigation.
-    - See `references/static-analysis-tools.md` for the full command list and failure-classification rules.
+### Phase 1 — Module Scope
 
-4. Review code quality and architecture.
-    - Validate Magento architectural requirements and framework best practices.
-    - Check security, persistence, API boundaries, DI patterns, frontend escaping, admin ACL/config, cron/queue safety,
-      and test coverage.
-    - Check code style and PHPDoc against `references/phpdoc-code-style.md`.
-    - Check DRY/SOLID/KISS/SRP and separation of concerns as maintainability concerns.
+- Determine module name from `registration.php`, `etc/module.xml`, or `composer.json`.
+- **If module identity cannot be resolved from any of these three sources, stop immediately.** Report to
+  the user which files are missing or malformed. Do not proceed to Phase 2 with an unknown module.
+- Record path, namespace, package type, Magento version hints, and feature surface.
+- In Claude Code: use the `Read` tool for individual files, `Bash` with `grep -r` for
+  targeted pattern searches, and the `explorer` subagent for broad module discovery
+  (keeps results out of main context). Avoid `rg` unless confirmed available.
+- After this phase, present a brief module profile (name, path, file counts, surfaces present), then
+  continue to Phase 2 without waiting for acknowledgment unless the user has asked to approve scope
+  before proceeding.
+- **Scope selection:** default to **full review** when the user's request contains any of:
+  audit, release-readiness, security review, comprehensive, or report.
+  Treat output format (HTML, Markdown) as a separate, orthogonal choice — do not use it as a scope signal.
+  Default to **quick review** when the user says quick, fast, time-boxed, or brief.
+  Ask only when the request is genuinely ambiguous (e.g. bare "review this module").
+- **Large module protocol (>50 PHP files or >150 total files):** read all config XML fully; read every
+  file in `Api/`, `Controller/`, `Plugin/`, and `Observer/` fully; sample-read (first 60 lines) all
+  remaining PHP files; state the sampling strategy in the report scope section.
 
-5. Produce a report.
-    - Use findings-first structure: severity, impact, evidence, recommendation, verification.
-    - Include tool results and skipped checks.
-    - For Markdown output: use `references/report-template.md`.
-    - For HTML output: use `templates/report.html`. Load this file only when the user requests HTML.
-    - For JSON output (default when invoked from another skill or with `--format=json`):
-      build the findings array per `context/references/findings-schema.md`, then
-      pipe it through `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh`. Writes to
-      `{output_root}/reviews/{Vendor}_{Module}-review-{date}.json` — anchored at the project
-      root, never under `{ctx.magento_root}`. `{output_root}` is the `--docs-root` value when
-      the caller passed one, else `{ctx.docs_root}`. Run as:
-      `SKILL_VERSION="$(sed -n 's/^version: *//p' "${CLAUDE_SKILL_DIR}/SKILL.md" | head -1)" DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh"`
-      with `FINDINGS_FILE`, `TARGET_MODULE` and `TARGET_PATH` set (where `DOCS_ROOT_ARG` is the resolved `--docs-root` value) so an in-`src/` cwd cannot
-      redirect output into the Magento tree. See "Output Root" below.
-    - For SARIF output (CI / GitHub Code Scanning): run `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh` on the JSON
-      output. Writes alongside the JSON file with `.sarif` extension.
-    - Update `Reviewer:` to `Claude Code using review` and include the
-      `Skill versions:` block from `references/report-template.md`.
+### Phase 2 — Architecture Map
 
-6. If fixes are requested.
-    - First route every finding and recommendation per the **Fix Routing** table below. Invoke the
-      routed skill for each item it owns; only items the table marks inline are fixed in this skill.
-    - Fix inline items in severity order: Critical first, then High, then Medium, then Low. Do not
-      silently drop any severity level — anything not fixed is listed as residual risk in the v2 report.
-    - Keep each change scoped to its confirmed finding. Do not clean up surrounding code.
-    - After each fix, rerun the best available static check on the modified file before proceeding to the
-      next finding. If a fix introduces a new finding, report it to the user rather than fixing it silently.
-    - Add/update tests for behaviour changes.
-    - Create a v2 report summarising resolved findings, items delegated to other skills (naming the
-      skill per item), and residual risk.
+- Map registration, Composer metadata, DI, routes/controllers, service contracts, domain models, persistence,
+  config, presentation, cron/queue, APIs, GraphQL, plugins, observers, and tests.
+- Use `references/review-checklist.md` as the evaluation source for all tier criteria. Load it on demand
+  when entering each tier — do not load it upfront for areas that will not be reached.
 
-### Output root (`--docs-root`)
+### Phase 3 — Optional Static Tool Passes
 
-This skill accepts `--docs-root=<path>` (see
-`context/references/artifact-layout.md`). When set, run the emitter with
-`DOCS_ROOT=<path>` so artifacts land under `<path>/reviews/`; otherwise they default
-to `{ctx.docs_root}/reviews/`. Orchestrators such as `feature`
-pass this to collect a run's artifacts under one folder.
+- Prefer safe file-only commands first: PHP lint, XML lint, JSON validation, Composer validation, grep-pattern
+  scans.
+- Run Magento/PHP tooling only if present: PHPCS, PHPMD, PHPStan, Psalm, PHPUnit, Rector dry-run, Semgrep.
+- Use `${CLAUDE_SKILL_DIR}/scripts/static-tool-probe.sh` to list available tools and suggested commands without
+  assuming they exist.
+- Use `${CLAUDE_SKILL_DIR}/scripts/discover-module.sh <module-path>` for a quick source inventory.
+- Use `${CLAUDE_SKILL_DIR}/scripts/collect-evidence.sh <module-path>` for grep-based risk and surface scans.
+- **Script output:** summarise grep/tool output to the top 30 most relevant file:line references before proceeding.
+  Do not dump raw script output into context; extract only patterns that warrant further investigation.
+- See `references/static-analysis-tools.md` for the full command list and failure-classification rules.
+
+### Phase 4 — Code Quality and Architecture
+
+- Validate Magento architectural requirements and framework best practices.
+- Check security, persistence, API boundaries, DI patterns, frontend escaping, admin ACL/config, cron/queue safety,
+  and test coverage.
+- Check code style and PHPDoc against `references/phpdoc-code-style.md`.
+- Check DRY/SOLID/KISS/SRP and separation of concerns as maintainability concerns.
+
+### Phase 5 — Report
+
+- Use findings-first structure: severity, impact, evidence, recommendation, verification.
+- Include tool results and skipped checks.
+- For Markdown output: use `references/report-template.md`.
+- For HTML output: use `templates/report.html`. Load this file only when the user requests HTML.
+- For JSON output (default when invoked from another skill or with `--format=json`):
+  build the findings array per `context/references/findings-schema.md`, then
+  pipe it through `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh`. Writes to
+  `{output_root}/reviews/{Vendor}_{Module}-review-{date}.json` — anchored at the project
+  root, never under `{ctx.magento_root}`. `{output_root}` is the `--docs-root` value when
+  the caller passed one, else `{ctx.docs_root}`. Run as:
+  `SKILL_VERSION="$(sed -n 's/^version: *//p' "${CLAUDE_SKILL_DIR}/SKILL.md" | head -1)" DOCS_ROOT="${DOCS_ROOT_ARG:-.docs}" bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh"`
+  with `FINDINGS_FILE`, `TARGET_MODULE` and `TARGET_PATH` set (where `DOCS_ROOT_ARG` is the resolved `--docs-root` value) so an in-`src/` cwd cannot
+  redirect output into the Magento tree. See "Output root" below.
+- For SARIF output (CI / GitHub Code Scanning): run `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh` on the JSON
+  output. Writes alongside the JSON file with `.sarif` extension.
+- Update `Reviewer:` to `Claude Code using review`, and fill `{skill_versions}` with the output of
+  `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh review context`.
+
+### Phase 6 — Fixes, If Requested
+
+- First route every finding and recommendation per the **Fix Routing** table below. Invoke the
+  routed skill for each item it owns; only items the table marks inline are fixed in this skill.
+- Fix inline items in severity order: Critical first, then High, then Medium, then Low. Do not
+  silently drop any severity level — anything not fixed is listed as residual risk in the v2 report.
+- Keep each change scoped to its confirmed finding. Do not clean up surrounding code.
+- After each fix, rerun the best available static check on the modified file before proceeding to the
+  next finding. If a fix introduces a new finding, report it to the user rather than fixing it silently.
+- Add/update tests for behaviour changes.
+- Create a v2 report summarising resolved findings, items delegated to other skills (naming the
+  skill per item), and residual risk.
+
+## Execution Mode
+
+Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
+above its threshold, `inline` otherwise. `--agents` (or `execution_mode` in `.claude/m2.json`, surfaced as
+`{ctx.execution_mode}`) dispatches one
+read-only `reviewer` subagent per review dimension and this skill owns synthesis — the
+selection contract, precedence, and invariants are in
+`context/references/execution-modes.md`. Read `references/parallel-review.md` before
+delegating: it defines the subtask split, tie-breaking, and model guidance.
+
+## Diff Mode
+
+Use when the user invokes with `--diff [<ref>]` or when this skill is called from
+`feature` / `fix` / `upgrade` after a
+code change. Read `references/diff-mode.md` for the full algorithm.
+
+- Run `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh <module-path> <ref>` (default ref `origin/main`) to obtain
+  the changed-file list — committed, uncommitted and untracked changes since the branch left `<ref>`,
+  so a review run straight after a task sees that task's uncommitted work. If exit 1, report "no
+  findings — nothing to review" and stop.
+- Restrict mapping, tool passes and the checklist to the changed files, and set the diff fields of
+  the report and the JSON, as that file's override table says. Cross-file findings cite the outside
+  file with `crossFile: true`.
+
+## Quick Review Mode
+
+Use when the user requests a quick review, or after the Phase 1 profile check when the user confirms. A module qualifies
+for quick review when it has **fewer than 20 PHP files AND none of** `webapi.xml`, `etc/schema.graphqls`,
+`etc/frontend/routes.xml`, or `etc/adminhtml/routes.xml` present — any of these files warrants a full review regardless
+of size.
+
+Cover all **Tier 1 areas** (matching the checklist) plus a registration sanity check. Do not include Testing (Tier 2) in
+quick reviews.
+
+- **Security:** ACL, CSRF, escaping, input validation, secrets, SQL safety.
+- **Persistence and setup:** declarative schema, parameterised queries, idempotent patches, schema whitelist.
+- **Dependency injection:** constructor injection only, no ObjectManager in production code, proxies for heavy deps.
+- **Controllers and CSRF:** HTTP interface compliance, form-key validation, GET idempotency, explicit authorisation.
+- **Service contracts and APIs:** ACL on all exposed endpoints, anonymous access justified, no raw-array API types.
+- **Registration sanity:** `registration.php`, `composer.json`, `etc/module.xml` — naming, constraints, autoload.
+
+Note explicitly which Tier 2 and 3 areas were skipped. If any Critical or High finding appears, recommend a full review.
+
+## Severity
+
+Use the shared five-point scale (Critical / High / Medium / Low / Info) defined in
+`context/references/severity.md` — including its adjustment rules and the
+suspected-but-unconfirmed handling. Every finding must include impact, evidence,
+recommendation, and a verification or test suggestion. See `references/severity-examples.md`
+for the Magento-specific calibration matrix.
 
 ## Fix Routing
 
@@ -137,64 +191,35 @@ route-finding.sh --skill=review --category=<finding.category> \
   which deleting the code does not do).
 - `owner: unrouted` means no row matched. Report it as unrouted — never fall back to
   `fix` by guesswork.
-- `owner: inline` means this skill fixes it directly, in severity order, per step 6 above.
+- `owner: inline` means this skill fixes it directly, in severity order, per Phase 6 above.
 - Exception — invoked from another skill: when this review ran in diff mode on behalf of
   `feature`, `fix`, or `upgrade`, return findings to the calling skill
   instead of routing; the caller owns remediation.
 - To route a whole report rather than one finding, use `triage`, which applies
   waivers, gates by confidence, and emits an ordered remediation plan.
 
-## Diff Mode
+## Inputs
 
-Use when the user invokes with `--diff [<ref>]` or when this skill is called from
-`feature` / `fix` / `upgrade` after a
-code change. Read `references/diff-mode.md` for the full algorithm.
+```
+/review <Vendor>_<Module> | <path> [--diff [<ref>]] [--format=markdown|html|json|sarif] [quick]
+        [--no-tier-3] [--agents|--inline] [--docs-root=<path>]
+```
 
-- Run `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh <module-path> <ref>` (default ref `origin/main`) to obtain
-  the changed-file list — committed, uncommitted and untracked changes since the branch left `<ref>`,
-  so a review run straight after a task sees that task's uncommitted work. If exit 1, report "no
-  findings — nothing to review" and stop.
-- Restrict architecture mapping, tool passes, and checklist application to the changed
-  files. Cross-file findings cite the outside file with `crossFile: true`.
-- JSON output sets `mode: "diff"` and includes `diffRef` in `target`.
-- Report scope reads "Diff against `<ref>` — N files".
+`<ref>` defaults to `origin/main`. `--no-tier-3` skips `references/tier3-checks.md`. The modes are
+described in the sections above; without `quick`, Phase 1 selects the scope.
 
-## Quick Review Mode
+## Outputs
 
-Use when the user requests a quick review, or after the step-1 profile check when the user confirms. A module qualifies
-for quick review when it has **fewer than 20 PHP files AND none of** `webapi.xml`, `etc/schema.graphqls`,
-`etc/frontend/routes.xml`, or `etc/adminhtml/routes.xml` present — any of these files warrants a full review regardless
-of size.
+`{output_root}/reviews/{Vendor}_{Module}-review-{date}.json`, with the `.sarif` next to it when SARIF
+is requested. A Markdown or HTML report follows its template.
 
-Cover all **Tier 1 areas** (matching the checklist) plus a registration sanity check. Do not include Testing (Tier 2) in
-quick reviews.
+### Output root (`--docs-root`)
 
-- **Security:** ACL, CSRF, escaping, input validation, secrets, SQL safety.
-- **Persistence and setup:** declarative schema, parameterised queries, idempotent patches, schema whitelist.
-- **Dependency injection:** constructor injection only, no ObjectManager in production code, proxies for heavy deps.
-- **Controllers and CSRF:** HTTP interface compliance, form-key validation, GET idempotency, explicit authorisation.
-- **Service contracts and APIs:** ACL on all exposed endpoints, anonymous access justified, no raw-array API types.
-- **Registration sanity:** `registration.php`, `composer.json`, `etc/module.xml` — naming, constraints, autoload.
-
-Note explicitly which Tier 2 and 3 areas were skipped. If any Critical or High finding appears, recommend a full review.
-
-## Execution Mode
-
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. `--agents` (or `execution_mode` in `.claude/m2.json`, surfaced as
-`{ctx.execution_mode}`) dispatches one
-read-only `reviewer` subagent per review dimension and this skill owns synthesis — the
-selection contract, precedence, and invariants are in
-`context/references/execution-modes.md`. Read `references/parallel-review.md` before
-delegating: it defines the subtask split, tie-breaking, and model guidance.
-
-## Severity
-
-Use the shared five-point scale (Critical / High / Medium / Low / Info) defined in
-`context/references/severity.md` — including its adjustment rules and the
-suspected-but-unconfirmed handling. Every finding must include impact, evidence,
-recommendation, and a verification or test suggestion. See `references/severity-examples.md`
-for the Magento-specific calibration matrix.
+This skill accepts `--docs-root=<path>` (see
+`context/references/artifact-layout.md`). When set, run the emitter with
+`DOCS_ROOT=<path>` so artifacts land under `<path>/reviews/`; otherwise they default
+to `{ctx.docs_root}/reviews/`. Orchestrators such as `feature`
+pass this to collect a run's artifacts under one folder.
 
 ## Reference Files
 
@@ -205,12 +230,38 @@ for the Magento-specific calibration matrix.
 - `references/severity-examples.md`: Magento severity calibration matrix.
 - `references/evidence-citation.md`: citation rules for grep, XML, missing-file, and cross-file findings.
 - `references/report-template.md`: Markdown report structure.
+- `references/diff-mode.md`: invocation and algorithm for `--diff` mode.
+- `references/tier3-checks.md`: WCAG, plugin/preference collision, PCI scope, GDPR data
+  retention. Runs in full review; skipped in quick mode and with `--no-tier-3`.
+
+## Templates
+
 - `templates/report.html`: HTML report template (load only for HTML output).
+
+## Scripts
+
+- `discover-module.sh`, `static-tool-probe.sh` and `collect-evidence.sh` in
+  `${CLAUDE_SKILL_DIR}/scripts/`: module inventory, available tools, and grep-based scans (Phase 3).
+- `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh`: lists files changed in a module since a git ref (powers diff mode).
 - `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-json.sh`: writes the findings JSON document per
   the shared schema (`context/references/findings-schema.md`). Owned by the `context` hub
   and reused by every findings-emitting skill.
 - `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/emit-sarif.sh`: converts a JSON document to SARIF 2.1.0 for GitHub Code Scanning.
-- `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh`: lists files changed in a module since a git ref (powers diff mode).
-- `references/diff-mode.md`: invocation and algorithm for `--diff` mode.
-- `references/tier3-checks.md`: WCAG, plugin/preference collision, PCI scope, GDPR data
-  retention. Runs in full review; skipped in quick mode and with `--no-tier-3`.
+
+## Acceptance Criteria
+
+- The report states its scope (full, quick or diff) and the areas skipped.
+- Every finding has severity, impact, evidence, a recommendation and a verification step.
+- Missing tools are listed as environment limitations, not as defects.
+- No file changed unless the user asked for fixes. After fixes, the v2 report shows each finding as
+  resolved, delegated to a named skill, or residual risk.
+
+## Related Skills
+
+| Need | Skill |
+|------|-------|
+| Full multi-dimension release audit | `audit` |
+| Security-only depth: CVEs, secrets, EQP | `security` |
+| Performance-only depth | `perf-audit` |
+| An ordered remediation plan from the findings | `triage` |
+| Behaviour change, or a bug fix with RCA | `feature`, `fix` |

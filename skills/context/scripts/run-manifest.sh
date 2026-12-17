@@ -43,7 +43,7 @@ if [ "$1" = start ]; then
 fi
 
 M2_PLUGIN_VERSION="$PLUGIN_VERSION" M2_SKILL_VERSIONS="$VERSIONS" DOCS_ROOT="${DOCS_ROOT:-.docs}" \
-python3 - "$@" <<'PY'
+python3 -I - "$@" <<'PY'
 import fcntl
 import json
 import os
@@ -107,8 +107,8 @@ def parse(argv):
 
 
 def write(path, doc):
-    tmp = f'{path}.tmp.{os.getpid()}'
-    with open(tmp, 'w', encoding='utf-8') as fh:
+    tmp = f'{path}.tmp.{secrets.token_hex(6)}'
+    with open(tmp, 'x', encoding='utf-8') as fh:
         json.dump(doc, fh, indent=2, ensure_ascii=False)
         fh.write('\n')
     os.replace(tmp, path)
@@ -155,7 +155,11 @@ if not os.path.isfile(path):
 
 # The lock is a separate file: os.replace swaps the manifest's inode, so a lock held on the
 # manifest itself would not exclude a writer that opened it after the swap.
-lock = open(os.path.join(runs, '.lock'), 'w')
+# O_NOFOLLOW and no truncation: a symlink planted at .lock must not reach another file.
+try:
+    lock = os.open(os.path.join(runs, '.lock'), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+except OSError as exc:
+    stop(1, f'cannot lock {runs}: {exc}')
 fcntl.flock(lock, fcntl.LOCK_EX)
 try:
     with open(path, encoding='utf-8') as fh:

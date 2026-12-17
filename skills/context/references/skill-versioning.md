@@ -72,9 +72,8 @@ Skill versions:
   - context@{Version}
 ```
 
-Substitute concrete values from the table above when writing an artefact. The
-registry-consistency test recognises these tokens as placeholders and does not
-flag them as drift.
+Fill the list with `context/scripts/skill-version.sh <lead skill> <skill>… context`. Templates
+hold it as `{skill_versions}`.
 
 ## Semver Rules
 
@@ -84,9 +83,9 @@ flag them as drift.
 | Minor | New checklist category, new mode, new template, new optional flag                                   |
 | Patch | Bugfix only — no behaviour change to outputs                                                        |
 
-Bumping a skill means editing this file AND updating any template strings that emit the
-version (`templates/feature-blueprint.md`, `templates/final-report.md`,
-`templates/plan.md`, `references/report-template.md`, `templates/report.html`).
+Bumping a skill means editing its `SKILL.md` frontmatter and running `gen-versions.sh`. Nothing
+else holds a version: scripts and report templates read it at run time
+(`test-version-single-source.sh`).
 
 ## Why This Matters
 

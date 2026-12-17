@@ -11,18 +11,26 @@
 #       {"source": "Service/PriceCalculator.php", "expected_test": "Test/Unit/Service/PriceCalculatorTest.php", "type": "service"}
 #     ]
 #   }
+#
+# Exits: 0 ok; 2 usage error; 3 python3 not available.
 
 set -uo pipefail
 
-MODULE_PATH="${1:?usage: coverage-gap.sh <module-path>}"
-[ -d "$MODULE_PATH" ] || { echo "coverage-gap: not a directory: $MODULE_PATH" >&2; exit 2; }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_PATH="${1:-}"
+[ -n "$MODULE_PATH" ] || m2_usage_error "usage: coverage-gap.sh <module-path>"
+[ -d "$MODULE_PATH" ] || m2_usage_error "not a directory: $MODULE_PATH"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "coverage-gap: python3 required" >&2
+    m2_fail "python3 required"
     exit 3
 fi
 
-python3 - "$MODULE_PATH" <<'PY'
+python3 -I - "$MODULE_PATH" <<'PY'
 import json
 import os
 import sys

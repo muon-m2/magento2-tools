@@ -179,7 +179,7 @@ The allowlist is intentionally not stored in the skill — it is per-site and pe
 |------|---------|
 | 0 | no signals |
 | 1 | at least one gating signal — 6B fails, findings route to fix delegates |
-| 2 | baseline missing or malformed |
+| 2 | usage error, or baseline missing or malformed |
 | 3 | live log path could not be located |
 | 4 | non-gating signals only — recorded in findings.md, does not fail the iteration |
 | 5 | **scan degraded**: python3 unavailable, or the baseline predates the manifest sections. `exception.log` was still diffed, but sources 2 and 3 were **not** checked. Record a Medium finding for reduced coverage and say so in the run report — never read a 5 as a clean run. |

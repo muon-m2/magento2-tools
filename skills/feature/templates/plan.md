@@ -5,8 +5,7 @@ Status: Awaiting Approval
 Blueprint: `.docs/{FeatureName}/blueprint.md`
 Skill versions:
 
-- feature@2.16.0
-  - context@1.16.1
+{skill_versions}
 
 ---
 

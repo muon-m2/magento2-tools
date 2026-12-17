@@ -19,34 +19,40 @@
 #   SCOPE           "module" (default) | "site".
 #   DOCS_ROOT       default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR      default: {DOCS_ROOT}/audits.
-#   SKILL_VERSION   default: 1.1.1.
+#   SKILL_VERSION   default: the version in SKILL.md.
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-audit-{date}.json (+ .sarif; site scope: audit-site-...).
 #   Echoes the consolidated JSON to stdout.
+#
+# Exits: 0 ok; 2 usage or environment error; 3 no dimension document found; 4 the merge step failed
+#        or the document could not be written.
 
 set -uo pipefail
 
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
 
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/audits}"
-SKILL_VERSION="${SKILL_VERSION:-1.1.1}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
+CONTEXT_VERSION="$(m2_skill_version context)" || exit 2
 INPUT_DIR="${INPUT_DIR:-}"
 INPUT_JSONS="${INPUT_JSONS:-}"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "consolidate: python3 required" >&2
-    exit 2
+    m2_usage_error "python3 required"
 fi
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EMIT_FINDINGS="${SCRIPT_DIR}/../../context/scripts/emit-findings.sh"
 if [ ! -f "$EMIT_FINDINGS" ]; then
-    echo "consolidate: shared emitter not found at $EMIT_FINDINGS" >&2
-    exit 2
+    m2_usage_error "shared emitter not found at $EMIT_FINDINGS"
 fi
 
 # Resolve the list of dimension JSON documents.
@@ -60,7 +66,7 @@ elif [ -n "$INPUT_DIR" ] && [ -d "$INPUT_DIR" ]; then
 fi
 
 if [ "${#INPUTS[@]}" -eq 0 ]; then
-    echo "consolidate: no dimension JSON documents found (set INPUT_DIR or INPUT_JSONS)" >&2
+    m2_fail "no dimension JSON documents found (set INPUT_DIR or INPUT_JSONS)"
     exit 3
 fi
 
@@ -75,7 +81,7 @@ META_FILE="${TMP_DIR}/audit-meta.json"
 FINDINGS_FILE="$FINDINGS_FILE" \
 SCANNER_ERRORS_FILE="$SCANNER_ERRORS_FILE" \
 META_FILE="$META_FILE" \
-python3 - "${INPUTS[@]}" <<'PY'
+python3 -I - "${INPUTS[@]}" <<'PY'
 import json, os, sys
 
 SEV_RANK = {'critical': 4, 'high': 3, 'medium': 2, 'low': 1, 'info': 0}
@@ -170,7 +176,7 @@ PY
 # empty document downstream (which would read as "audited, nothing found").
 merge_rc=$?
 if [ "$merge_rc" -ne 0 ] || [ ! -f "$FINDINGS_FILE" ]; then
-    echo "consolidate: merge/dedup step failed (rc=$merge_rc)" >&2
+    m2_fail "merge/dedup step failed (rc=$merge_rc)"
     exit 4
 fi
 
@@ -180,7 +186,7 @@ export TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR
 export SKILL_NAME="audit"
 export SKILL_VERSION
 export OUTPUT_KIND="audit"
-export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@1.16.1\"]"
+export SKILL_VERSIONS_JSON="[\"audit@${SKILL_VERSION}\",\"context@${CONTEXT_VERSION}\"]"
 export META_FILE
 
 DATE="$DATE" BASENAME_KIND="audit" \

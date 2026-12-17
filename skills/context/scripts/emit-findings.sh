@@ -30,22 +30,27 @@
 #   OUTPUT_BASENAME      explicit basename; overrides BASENAME_KIND/resolve-basename.
 #   DATE                 default: today (UTC); passed to resolve-basename.sh.
 #   POST_JSON_HOOK       optional script path, invoked as `bash $POST_JSON_HOOK $JSON_FILE`.
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the JSON document could not be produced.
 
 set -uo pipefail
 
-: "${FINDINGS_FILE:?FINDINGS_FILE is required}"
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
-: "${OUTPUT_DIR:?OUTPUT_DIR is required}"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require FINDINGS_FILE
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
+m2_require OUTPUT_DIR
+
 EMIT_JSON="${SCRIPT_DIR}/emit-json.sh"
 EMIT_SARIF="${SCRIPT_DIR}/emit-sarif.sh"
 RESOLVE_BASENAME="${SCRIPT_DIR}/resolve-basename.sh"
 
 if [ ! -f "$EMIT_JSON" ]; then
-    echo "emit-findings: shared JSON emitter not found at $EMIT_JSON" >&2
-    exit 2
+    m2_usage_error "shared JSON emitter not found at $EMIT_JSON"
 fi
 
 SCOPE="${SCOPE:-module}"
@@ -53,7 +58,7 @@ DATE="${DATE:-$(date -u +%Y-%m-%d)}"
 
 # Resolve the output basename (explicit wins; else derive from the audit kind).
 if [ -z "${OUTPUT_BASENAME:-}" ]; then
-    : "${BASENAME_KIND:?BASENAME_KIND or OUTPUT_BASENAME is required}"
+    m2_require BASENAME_KIND "or OUTPUT_BASENAME"
     if [ -f "$RESOLVE_BASENAME" ]; then
         OUTPUT_BASENAME="$(DATE="$DATE" SCOPE="$SCOPE" TARGET_MODULE="$TARGET_MODULE" \
             bash "$RESOLVE_BASENAME" "$BASENAME_KIND")"
@@ -72,13 +77,13 @@ export FINDINGS_FILE TARGET_MODULE TARGET_PATH SCOPE OUTPUT_DIR OUTPUT_BASENAME
 # now with a clear cause rather than continuing and cat-ing a file that was never written. SARIF
 # emission below stays non-fatal by design.
 if ! bash "$EMIT_JSON" > /dev/null; then
-    echo "emit-findings: emit-json.sh failed for '${OUTPUT_BASENAME}'" >&2
+    m2_fail "emit-json.sh failed for '${OUTPUT_BASENAME}'"
     exit 4
 fi
 
 OUTPUT_FILE="${OUTPUT_DIR}/${OUTPUT_BASENAME}.json"
 if [ ! -f "$OUTPUT_FILE" ]; then
-    echo "emit-findings: expected JSON document not produced at $OUTPUT_FILE" >&2
+    m2_fail "expected JSON document not produced at $OUTPUT_FILE"
     exit 4
 fi
 
@@ -92,7 +97,7 @@ SARIF_OUTPUT="${OUTPUT_DIR}/${OUTPUT_BASENAME}.sarif"
 if [ -f "$EMIT_SARIF" ] && [ -f "$OUTPUT_FILE" ]; then
     SARIF_ERR="$(mktemp)"
     if ! bash "$EMIT_SARIF" "$OUTPUT_FILE" > "$SARIF_OUTPUT" 2> "$SARIF_ERR"; then
-        python3 - "$OUTPUT_FILE" "$SARIF_ERR" <<'PY'
+        python3 -I - "$OUTPUT_FILE" "$SARIF_ERR" <<'PY'
 import json, os, sys
 doc_path, err_path = sys.argv[1], sys.argv[2]
 try:

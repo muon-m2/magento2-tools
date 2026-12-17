@@ -1,13 +1,13 @@
 ---
 name: a11y-audit
 version: 1.2.1
-description:
-    Audit a Magento 2 module's/theme's storefront templates for WCAG accessibility issues
-    — missing alt text, unlabelled form controls, ARIA misuse, heading-order breaks,
-    keyboard/tab-index problems, and LESS color-contrast heuristics — and emit ranked
-    findings (Markdown + JSON + SARIF). Static-first (no running instance needed); optional
-    opt-in pa11y runtime pass. For building accessible frontend assets use
-    `magento2-tools:frontend`; for general module quality use `magento2-tools:review`.
+description: >-
+  Audit a Magento 2 module's/theme's storefront templates for WCAG accessibility issues — missing
+  alt text, unlabelled form controls, ARIA misuse, heading-order breaks, keyboard/tab-index
+  problems, and LESS color-contrast heuristics — and emit ranked findings (Markdown + JSON +
+  SARIF). Static-first (no running instance needed); optional opt-in pa11y runtime pass. For
+  building accessible frontend assets use `magento2-tools:frontend`; for general module quality
+  use `magento2-tools:review`.
 ---
 
 # Magento 2 Accessibility Audit
@@ -38,29 +38,6 @@ never modifies templates and does not require a running Magento instance.
   advisory structural suggestion = `low`/`info`.
 - **HONEST GAPS.** If no templates are found, state so. If the runtime pa11y pass is
   unavailable, record a `scanner_errors` entry — never emit fabricated findings.
-
-## Execution Mode
-
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a frontend/accessibility
-dimension brief, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
-
-## Severity Calibration (a11y-specific)
-
-| Severity | A11y example                                                         |
-|----------|----------------------------------------------------------------------|
-| High     | `<img>` missing `alt`; form input with no label/`aria-label`        |
-| High     | `<a>`/`<button>` with no accessible text                            |
-| Medium   | Heading order skip (h1→h3); positive `tabindex`; missing skip-link  |
-| Medium   | ARIA role misuse (e.g. `role="button"` on `<div>` without keyboard) |
-| Medium   | Color-contrast heuristic flag in LESS/CSS (1.4.3 — heuristic only)  |
-| Low      | Missing `lang` attribute on root `<html>`                           |
-| Low      | Missing `<title>` on partial layouts                                |
-| Info     | Runtime pa11y pass skipped (no URL or pa11y absent)                 |
 
 ## Workflow
 
@@ -137,6 +114,16 @@ Produce three deliverables:
    Run `build-findings.sh` with `DOCS_ROOT=<output_root>` (the resolved `--docs-root`
    value, or `.docs` by default) so both artifacts land under `{output_root}/accessibility/`.
 
+## Execution Mode
+
+Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
+above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
+`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
+`context/references/execution-modes.md`) the judgement
+passes of this skill are dispatched to the read-only `reviewer` agent with a frontend/accessibility
+dimension brief, and this skill owns synthesis. The scripted scanners
+(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+
 ## WCAG Checks (Summary)
 
 See `references/wcag-rules.md` for the full static check catalog.
@@ -153,24 +140,18 @@ See `references/wcag-rules.md` for the full static check catalog.
 | Missing skip-link | 2.4.1 | medium |
 | Color-contrast heuristic in LESS/CSS | 1.4.3 | medium |
 
-## Scripts
+## Severity Calibration (a11y-specific)
 
-- `${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh` — read-only static scan; outputs a
-  JSON array of findings conforming to `context/references/findings-schema.md`.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates scan output and emits
-  via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
-  `OUTPUT_KIND=accessibility`, `SKILL_NAME=a11y-audit`.
-
-## Reference Files
-
-- `references/wcag-rules.md` — static check catalog, each mapped to a WCAG SC.
-- `references/theme-discovery.md` — template location rules; Luma vs. Hyva differences;
-  how to use `{ctx.theme}`.
-- `references/runtime-pa11y.md` — the OPT-IN runtime pa11y pass specification.
-- `context/references/severity.md` — shared severity scale.
-- `context/references/findings-schema.md` — JSON document structure and
-  finding object shape.
-- `context/references/theme-detection.md` — `{ctx.theme}` resolution algorithm.
+| Severity | A11y example                                                         |
+|----------|----------------------------------------------------------------------|
+| High     | `<img>` missing `alt`; form input with no label/`aria-label`        |
+| High     | `<a>`/`<button>` with no accessible text                            |
+| Medium   | Heading order skip (h1→h3); positive `tabindex`; missing skip-link  |
+| Medium   | ARIA role misuse (e.g. `role="button"` on `<div>` without keyboard) |
+| Medium   | Color-contrast heuristic flag in LESS/CSS (1.4.3 — heuristic only)  |
+| Low      | Missing `lang` attribute on root `<html>`                           |
+| Low      | Missing `<title>` on partial layouts                                |
+| Info     | Runtime pa11y pass skipped (no URL or pa11y absent)                 |
 
 ## Inputs
 
@@ -207,6 +188,36 @@ This skill accepts `--docs-root=<path>` (see
 `DOCS_ROOT=<path>` so artifacts land under `<path>/accessibility/`; otherwise they default
 to `{ctx.docs_root}/accessibility/`. Orchestrators such as `feature`
 pass this to collect a run's artifacts under one folder.
+
+## Reference Files
+
+- `references/wcag-rules.md` — static check catalog, each mapped to a WCAG SC.
+- `references/theme-discovery.md` — template location rules; Luma vs. Hyva differences;
+  how to use `{ctx.theme}`.
+- `references/runtime-pa11y.md` — the OPT-IN runtime pa11y pass specification.
+- `context/references/severity.md` — shared severity scale.
+- `context/references/findings-schema.md` — JSON document structure and
+  finding object shape.
+- `context/references/theme-detection.md` — `{ctx.theme}` resolution algorithm.
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/scan-templates.sh` — read-only static scan; outputs a
+  JSON array of findings conforming to `context/references/findings-schema.md`.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregates scan output and emits
+  via the shared `context/scripts/emit-findings.sh` pipeline (JSON + SARIF).
+  `OUTPUT_KIND=accessibility`, `SKILL_NAME=a11y-audit`.
+
+## Acceptance Criteria
+
+- Markdown, JSON and SARIF exist under `{output_root}/accessibility/` with the same basename, and
+  the JSON has `outputKind=accessibility`.
+- Every finding has a severity, `file:line` evidence, a category bucket, and the WCAG success
+  criterion it violates.
+- When the runtime pass did not run, `scanner_errors` says why, and no finding claims a runtime
+  result.
+- When the target has no templates, the report says so instead of reading as clean.
+- No template was changed and nothing was installed.
 
 ## Related Skills
 

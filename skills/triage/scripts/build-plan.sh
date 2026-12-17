@@ -27,7 +27,7 @@
 #                    recommendation/verification, so its findings are always held in
 #                    verify_first and can never drive an automated patch.
 #   RUN_DATE         default: today (UTC). Drives the basename and waiver expiry.
-#   SKILL_VERSION    default: 1.0.0
+#   SKILL_VERSION    default: the version in SKILL.md
 #   MIN_SEVERITY     optional: drop findings below this severity into skipped[].
 #   INCLUDE_OWNERS   optional: comma-separated owner allow-list (filters batches).
 #   EXCLUDE_OWNERS   optional: comma-separated owner deny-list (filters batches).
@@ -39,16 +39,20 @@
 #   {OUTPUT_DIR}/{TARGET_MODULE}-plan-{RUN_DATE}.json (+ .sarif), outputKind=remediation.
 #   Stdout echoes the JSON document.
 #
-# Exit: 0 on success; 2 on a missing prerequisite; 3 when there is no document to triage;
-#       4 on a major schemaVersion mismatch (a 2.x document is not ours to interpret).
+# Exits: 0 ok; 1 plan assembly failed; 2 usage or environment error; 3 no document to triage;
+#        4 a major schemaVersion mismatch (a 2.x document is not ours to interpret), or the plan
+#        document could not be written.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 CTX_SCRIPTS="$(cd "${SCRIPT_DIR}/../../context/scripts" 2>/dev/null && pwd)"
 if [ -z "${CTX_SCRIPTS:-}" ]; then
-    echo "build-plan: context scripts dir not found next to ${SCRIPT_DIR}" >&2
-    exit 2
+    m2_usage_error "context scripts dir not found next to ${SCRIPT_DIR}"
 fi
 
 FINDINGS_LIB="${CTX_SCRIPTS}/findings-lib.sh"
@@ -58,19 +62,19 @@ EMIT_FINDINGS="${CTX_SCRIPTS}/emit-findings.sh"
 INJECT_HOOK="${SCRIPT_DIR}/inject-plan-sections.sh"
 
 for _req in "$FINDINGS_LIB" "$WAIVERS_LIB" "$ROUTER" "$EMIT_FINDINGS" "$INJECT_HOOK"; do
-    [ -f "$_req" ] || { echo "build-plan: required script not found: $_req" >&2; exit 2; }
+    [ -f "$_req" ] || m2_usage_error "required script not found: $_req"
 done
 
-command -v python3 >/dev/null 2>&1 || { echo "build-plan: python3 required" >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || m2_usage_error "python3 required"
 
-: "${TARGET_MODULE:?TARGET_MODULE is required}"
-: "${TARGET_PATH:?TARGET_PATH is required}"
+m2_require TARGET_MODULE
+m2_require TARGET_PATH
 
 SCOPE="${SCOPE:-module}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/remediation}"
 RUN_DATE="${RUN_DATE:-$(date -u +%Y-%m-%d)}"
-SKILL_VERSION="${SKILL_VERSION:-1.0.0}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
 WAIVERS_FILE="${WAIVERS_FILE:-${DOCS_ROOT}/findings/waivers.yml}"
 MIN_SEVERITY="${MIN_SEVERITY:-}"
 INCLUDE_OWNERS="${INCLUDE_OWNERS:-}"
@@ -93,8 +97,7 @@ if [ -z "$INPUT_JSON" ]; then
     INPUT_JSON="$_newest"
 fi
 if [ -z "$INPUT_JSON" ] || [ ! -e "$INPUT_JSON" ]; then
-    echo "build-plan: no findings document to triage — pass INPUT_JSON=<path>, or run" >&2
-    echo "build-plan: an audit first so ${DOCS_ROOT}/audits/*-audit-*.json exists." >&2
+    m2_fail "no findings document to triage — pass INPUT_JSON=<path>, or run an audit first so ${DOCS_ROOT}/audits/*-audit-*.json exists."
     exit 3
 fi
 
@@ -122,7 +125,7 @@ if [ "${#WAIVER_VERDICT[@]}" -gt 0 ]; then
 fi
 # The (fp, status, verdict, reason, author, expires) 6-tuples travel via argv, not stdin —
 # the heredoc that carries the program already owns stdin.
-python3 - ${_wargs[@]+"${_wargs[@]}"} > "$WAIVERS_JSON" <<'PY'
+python3 -I - ${_wargs[@]+"${_wargs[@]}"} > "$WAIVERS_JSON" <<'PY'
 import json
 import sys
 
@@ -151,7 +154,7 @@ INCLUDE_OWNERS="$INCLUDE_OWNERS" EXCLUDE_OWNERS="$EXCLUDE_OWNERS" \
 PLAN_FINDINGS="$PLAN_FINDINGS" PLAN_SECTIONS="$PLAN_SECTIONS" \
 SKIPPED_FILE="$SKIPPED_FILE" SCANNER_ERRORS_FILE="$SCANNER_ERRORS_FILE" \
 TOOLS_FILE="$TOOLS_FILE" FINGERPRINTS="$FINGERPRINTS" \
-python3 <<'PY'
+python3 -I <<'PY'
 import glob
 import json
 import os
@@ -235,7 +238,7 @@ if os.path.isdir(target):
 else:
     paths = [target]
 if not paths:
-    sys.stderr.write(f"build-plan: no *.json documents under {target}\n")
+    sys.stderr.write(f"FAIL: build-plan: no *.json documents under {target}\n")
     sys.exit(3)
 
 
@@ -353,14 +356,14 @@ for path in paths:
                                          "assuming 1.1"})
     if major != SUPPORTED_MAJOR:
         sys.stderr.write(
-            f"build-plan: {path} is findings schema {raw_ver}; this builder speaks "
+            f"FAIL: build-plan: {path} is findings schema {raw_ver}; this builder speaks "
             f"{SUPPORTED_MAJOR}.{SUPPORTED_MINOR}. A major-version mismatch is a hard "
             "error — the field semantics are not ours to guess.\n")
         sys.exit(4)
     if minor > SUPPORTED_MINOR:
         msg = (f"{path}: schema {raw_ver} is newer than {SUPPORTED_MAJOR}."
                f"{SUPPORTED_MINOR}; unknown fields are ignored.")
-        sys.stderr.write("build-plan: " + msg + "\n")
+        sys.stderr.write("WARN: build-plan: " + msg + "\n")
         scanner_errors.append({"scanner": "triage-ingest", "stderr": msg})
 
     doc_skill = doc.get("skill", "")
@@ -557,7 +560,7 @@ dump(env["TOOLS_FILE"], {"route-finding.sh": "executed", "waivers-lib.sh": "exec
 PY
 RC=$?
 if [ "$RC" -ne 0 ]; then
-    echo "build-plan: plan assembly failed (exit $RC)" >&2
+    m2_fail "plan assembly failed (exit $RC)"
     exit "$RC"
 fi
 
@@ -574,7 +577,7 @@ while IFS= read -r _s; do
     [ -n "$_s" ] && _stale+=("$_s")
 done < <(waivers_stale ${_fps[@]+"${_fps[@]}"})
 
-python3 - "$PLAN_SECTIONS" ${_stale[@]+"${_stale[@]}"} <<'PY'
+python3 -I - "$PLAN_SECTIONS" ${_stale[@]+"${_stale[@]}"} <<'PY'
 import json
 import sys
 

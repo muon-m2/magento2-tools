@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # execute-plan.sh — run a deploy plan step by step, log each result.
 #
-# Inputs:
+# Inputs (env vars):
 #   PLAN_FILE     Path to a text file with one shell command per non-blank, non-comment line.
 #   OUTPUT_FILE   Where to append per-step JSON results.
 #
@@ -13,10 +13,19 @@
 #
 # Output format (line per step):
 #   {"step":1,"command":"...","exit":0,"duration_ms":N,"stdout":"...","stderr":"..."}
+#
+# Exits: 0 every step succeeded; 2 PLAN_FILE is missing; otherwise the exit code of the step
+#   that failed.
 
 set -uo pipefail
 
-PLAN_FILE="${PLAN_FILE:?PLAN_FILE is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require PLAN_FILE
+[ -r "$PLAN_FILE" ] || m2_usage_error "plan file not found: $PLAN_FILE"
 OUTPUT_FILE="${OUTPUT_FILE:-/dev/null}"
 
 # Portable epoch-milliseconds. GNU `date +%s%3N` is not supported on BSD/macOS date (no %N),
@@ -28,7 +37,7 @@ now_ms() {
     if [[ "$t" =~ ^[0-9]+$ ]]; then
         printf '%s' "$t"
     elif command -v python3 >/dev/null 2>&1; then
-        python3 -c 'import time; print(int(time.time()*1000))'
+        python3 -I -c 'import time; print(int(time.time()*1000))'
     else
         printf '%s000' "$(date +%s)"
     fi
@@ -63,9 +72,9 @@ while IFS= read -r line; do
         "$n" "$cmd_esc" "$exit_code" "$duration" "$stdout" "$stderr")
     echo "$json" | tee -a "$OUTPUT_FILE"
     if [ "$exit_code" -ne 0 ]; then
-        echo "execute-plan: step $n exited $exit_code — stopping" >&2
+        m2_fail "step $n exited $exit_code — stopping"
         exit "$exit_code"
     fi
 done < "$PLAN_FILE"
 
-echo "execute-plan: completed $n steps" >&2
+m2_info "completed $n steps"

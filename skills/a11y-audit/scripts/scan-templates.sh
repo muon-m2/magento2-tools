@@ -19,13 +19,18 @@
 # Output:
 #   JSON array of finding objects written to stdout.
 #   Never installs anything, never modifies files.
+#
+# Exits: 0 ok, findings included; 2 TARGET_PATH is missing.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
-: "${TARGET_PATH:?TARGET_PATH is required (pass as env var or \$1)}"
+m2_require TARGET_PATH "pass as env var or \$1"
 
 TARGET_MODULE="${TARGET_MODULE:-}"
 THEME="${THEME:-}"
@@ -51,7 +56,7 @@ TARGET_PATH="$TARGET_PATH" \
 TARGET_MODULE="$TARGET_MODULE" \
 THEME="$THEME" \
 EXTRA_SCAN_ROOTS="$EXTRA_SCAN_ROOTS" \
-python3 <<'PY'
+python3 -I <<'PY'
 import bisect
 import json
 import os

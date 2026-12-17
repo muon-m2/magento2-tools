@@ -10,16 +10,20 @@
 #                    [--severity=<sev>] [--file=<path>] [--breeze]
 #
 # Output: one TSV line — owner<TAB>gate<TAB>rationale
-# Exit:   always 0. An unmatched finding prints owner `unrouted`; it is data to report,
-#         not an error to raise.
+# Exits:  0 for every finding. An unmatched one prints owner `unrouted`; it is data to report,
+#         not an error to raise. 2 = usage error, or the matrix is missing.
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
 MATRIX="skills/context/references/fix-routing.md"
 if [ ! -f "$MATRIX" ]; then
-    echo "route-finding: matrix not found at $MATRIX" >&2
-    exit 2
+    m2_usage_error "matrix not found at $MATRIX"
 fi
 
 SKILL="" CATEGORY="" SUBCATEGORY="" SEVERITY="" FILE="" BREEZE=0
@@ -31,16 +35,15 @@ for arg in "$@"; do
         --severity=*)    SEVERITY="${arg#*=}" ;;
         --file=*)        FILE="${arg#*=}" ;;
         --breeze)        BREEZE=1 ;;
-        *) echo "route-finding: unknown argument '$arg'" >&2; exit 2 ;;
+        *) m2_usage_error "unknown argument '$arg'" ;;
     esac
 done
 if [ -z "$SKILL" ] || [ -z "$CATEGORY" ]; then
-    echo "route-finding: --skill and --category are required" >&2
-    exit 2
+    m2_usage_error "--skill and --category are required"
 fi
 
 MATRIX="$MATRIX" SKILL="$SKILL" CATEGORY="$CATEGORY" SUBCATEGORY="$SUBCATEGORY" \
-SEVERITY="$SEVERITY" FILE="$FILE" BREEZE="$BREEZE" python3 <<'PY'
+SEVERITY="$SEVERITY" FILE="$FILE" BREEZE="$BREEZE" python3 -I <<'PY'
 import fnmatch
 import os
 import re
@@ -51,7 +54,7 @@ RANK = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 text = open(os.environ["MATRIX"], encoding="utf-8").read()
 m = re.search(r"<!-- BEGIN ROUTING TABLE.*?-->(.*?)<!-- END ROUTING TABLE -->", text, re.S)
 if not m:
-    sys.stderr.write("route-finding: ROUTING TABLE markers not found in matrix\n")
+    sys.stderr.write("FAIL: route-finding: ROUTING TABLE markers not found in matrix\n")
     sys.exit(2)
 
 skill = os.environ["SKILL"]

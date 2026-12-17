@@ -27,8 +27,15 @@
 #                     tree (default: "1"). CVE_PATCH_STATUS is honoured as a legacy alias.
 #
 # Output: a findings-schema JSON array on stdout. Degradations on stderr.
+#
+# Exits: 0 ok, findings included and degraded runs too.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 COMPOSER_LOCK="${1:-$([[ -f composer.lock ]] && echo composer.lock || echo src/composer.lock)}"
 
@@ -43,13 +50,13 @@ fi
 # pass surface any parse failure on stderr.
 AUDIT_OUTPUT=""
 if [ ! -f "$COMPOSER_LOCK" ]; then
-    echo "advisory-scan: no composer.lock at ${COMPOSER_LOCK} — dependency advisories were NOT checked" >&2
+    m2_skip "no composer.lock at ${COMPOSER_LOCK} — dependency advisories were NOT checked"
 elif ! command -v composer >/dev/null 2>&1; then
-    echo "advisory-scan: composer not on PATH — dependency advisories were NOT checked" >&2
+    m2_skip "composer not on PATH — dependency advisories were NOT checked"
 else
     AUDIT_OUTPUT="$(composer audit --working-dir="$(dirname "$COMPOSER_LOCK")" --format=json 2>/dev/null)" || true
     if [ -z "$AUDIT_OUTPUT" ]; then
-        echo "advisory-scan: composer audit produced no output (composer error, missing deps, or no network) — dependency advisories were NOT checked" >&2
+        m2_warn "composer audit produced no output (composer error, missing deps, or no network) — dependency advisories were NOT checked"
     fi
 fi
 
@@ -77,7 +84,7 @@ if [ "$PATCH_STATUS" != "0" ] && [ -x "${MAGENTO_ROOT}/vendor/bin/patch-status" 
     fi
     _ps_cmd+=(vendor/bin/patch-status --format json)
     (cd "$MAGENTO_ROOT" && timeout 120 "${_ps_cmd[@]}") > "$_ps_raw" 2>/dev/null || true
-    if python3 -c "
+    if python3 -I -c "
 import json, sys
 try:
     d = json.load(open(sys.argv[1]))
@@ -88,10 +95,10 @@ sys.exit(0 if isinstance(d.get('vulnerability_status'), dict) else 1)
         PATCH_STATUS_FILE="$_ps_raw"
     else
         rm -f "$_ps_raw"
-        echo "advisory-scan: vendor/bin/patch-status present but produced no usable JSON — it failed to run, or emitted something unparseable. Most often patch(1) is missing or it needs the app container (pass RUNNER=...); a PHP error, a missing timeout(1), or permissions look the same. Adobe patch-state verdicts unavailable this run." >&2
+        m2_warn "vendor/bin/patch-status present but produced no usable JSON — it failed to run, or emitted something unparseable. Most often patch(1) is missing or it needs the app container (pass RUNNER=...); a PHP error, a missing timeout(1), or permissions look the same. Adobe patch-state verdicts unavailable this run."
     fi
 elif [ "$PATCH_STATUS" != "0" ]; then
-    echo "advisory-scan: vendor/bin/patch-status not installed — Adobe patch-state verdicts (is APSB-XX applied?) unavailable; composer-level advisories above still apply" >&2
+    m2_skip "vendor/bin/patch-status not installed — Adobe patch-state verdicts (is APSB-XX applied?) unavailable; composer-level advisories above still apply"
 fi
 
 AUDIT_OUTPUT="$AUDIT_OUTPUT" \
@@ -99,7 +106,7 @@ COMPOSER_LOCK="$COMPOSER_LOCK" \
 PATCH_STATUS_FILE="$PATCH_STATUS_FILE" \
 ADV_SCOPE="${SCOPE:-module}" \
 ADV_TARGET_PATH="${TARGET_PATH:-}" \
-python3 <<'PY'
+python3 -I <<'PY'
 import json
 import os
 import sys
@@ -120,7 +127,7 @@ if audit_raw.strip():
         # Do NOT swallow this: a parse failure here means real advisories may be going
         # unreported. Surface it on stderr so build-findings.sh records it in scanner_errors.
         sys.stderr.write(
-            "advisory-scan: composer audit output was not valid JSON; dependency advisories "
+            "WARN: advisory-scan: composer audit output was not valid JSON; dependency advisories "
             "were NOT parsed — investigate manually with `composer audit`.\n"
         )
         audit = {}
@@ -179,7 +186,7 @@ if os.environ.get('ADV_SCOPE', 'module') != 'site' and target_path:
             closure = dependency_closure(target_json, lock)
             target_name = target_json.get('name') or os.path.basename(os.path.abspath(target_path))
         except (OSError, ValueError, AttributeError) as exc:
-            sys.stderr.write(f"advisory-scan: could not resolve the dependency tree of {tj} ({exc}); "
+            sys.stderr.write(f"WARN: advisory-scan: could not resolve the dependency tree of {tj} ({exc}); "
                              "all advisories reported at their own severity.\n")
             closure = None
 

@@ -21,7 +21,8 @@ for sample in ('- review@2.5.1', 'SKILL_VERSION="${SKILL_VERSION:-1.4.2}"', '#  
         sys.exit(f'FAIL: the guard no longer recognises {sample!r}')
 bad, seen = [], 0
 for top in ('skills', 'agents', 'commands'):
-    for root, _, files in os.walk(top):
+    for root, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if not d.startswith('.')]  # local caches, never shipped
         for name in files:
             path = os.path.join(root, name)
             if path == 'skills/context/references/skill-versioning.md':

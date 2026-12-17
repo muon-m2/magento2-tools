@@ -30,8 +30,8 @@
 // Exit codes:
 //   0  — command succeeded with no findings
 //   1  — command completed but recorded one or more findings
+//   2  — bad CLI usage
 //   78 — no headless-browser backend available (skill skips browser suites)
-//   64 — bad CLI usage
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -42,7 +42,7 @@ const cmd = args._[0];
 
 if (!cmd) {
   process.stderr.write("usage: smoke-browser.mjs <command> [--key=value ...]\n");
-  process.exit(64);
+  process.exit(2);
 }
 
 const backend = await pickBackend();
@@ -61,7 +61,7 @@ try {
     case "cleanup":             await cleanup(backend, args); break;
     default:
       emit({ ok: false, error: `unknown command: ${cmd}` });
-      process.exit(64);
+      process.exit(2);
   }
 } catch (err) {
   emit({ ok: false, error: String(err?.stack || err) });
@@ -572,7 +572,7 @@ async function applyGridFilter(page, key, val) {
 function required(args, key) {
   if (args[key] === undefined || args[key] === "") {
     emit({ ok: false, error: `missing --${key}` });
-    process.exit(64);
+    process.exit(2);
   }
   return args[key];
 }

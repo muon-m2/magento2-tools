@@ -40,6 +40,9 @@ deployment, auditing, upgrading, and releasing.
 
 ## Contributing to the toolkit itself
 
+Read the [authoring standard](authoring-standard.md) first: the `SKILL.md` skeleton, the rules for
+shell scripts, and where versions live. Contract tests enforce all three.
+
 The repository [README](../README.md) covers the repo layout, the contract-test harness
 (`bash tests/run-all.sh`), and skill versioning. Each skill's version lives in its own
 `SKILL.md` frontmatter; the registry table in

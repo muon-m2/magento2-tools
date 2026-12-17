@@ -6,6 +6,31 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Foundations for 3.0.0. Skills take the same arguments and write the same reports as before.
+
+### Security
+- **Python runs isolated:** every script and both hooks start Python with `-I`. Before, Python also
+  looked for modules in the current directory, so a file such as `json.py` planted in a project ran
+  when a hook or script ran there. The hooks run unasked, so opening such a project and typing one
+  of this plugin's commands was enough.
+
+### Added
+- **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
+  messages read `LEVEL: script: text` on stderr with INFO, WARN, FAIL or SKIP.
+- **Run manifest:** a schema and the helper `run-manifest.sh`, for recording phases, approvals,
+  subagents, artifacts and skipped checks. No skill writes one yet.
+- **CLI contract** (`context/references/cli-contract.md`): the target spelling and meaning of shared
+  flags, what `--yes` never approves, `--dry-run`, and project overrides. Not adopted by skills yet.
+- **Authoring standard** (`docs/authoring-standard.md`) for SKILL.md files, scripts and versions.
+
+### Changed
+- **Versions:** a skill's version is written only in its SKILL.md frontmatter. Scripts and report
+  templates read it through `skill-version.sh`.
+- **SKILL.md files** share one set of sections in one order, including Acceptance Criteria.
+- **Exit codes:** a script called with missing or invalid input exits 2. Some exited 1 or 64.
+
 ## [2.4.2] — 2026-12-16 — Broken admin forms and hooks that failed open
 
 ### Fixed

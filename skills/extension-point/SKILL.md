@@ -1,12 +1,12 @@
 ---
 name: extension-point
 version: 1.1.2
-description:
-    Wire behaviour onto an *existing* Magento 2 class without editing it — a **plugin**
-    (before/after/around interceptor + di.xml), an **observer** (events.xml + Observer),
-    or a **preference**. Use when the user wants to intercept a core/3rd-party method,
-    react to an event, or swap an implementation. For a whole new module use
-    `magento2-tools:module-create`; for multi-surface work use `magento2-tools:feature`.
+description: >-
+  Wire behaviour onto an *existing* Magento 2 class without editing it — a **plugin**
+  (before/after/around interceptor + di.xml), an **observer** (events.xml + Observer),
+  or a **preference**. Use when the user wants to intercept a core/3rd-party method,
+  react to an event, or swap an implementation. For a whole new module use
+  `magento2-tools:module-create`; for multi-surface work use `magento2-tools:feature`.
 ---
 
 # Magento 2 Extension Point

@@ -267,7 +267,7 @@ that came from reading a release note instead of the tag. So:
    support, and it is the same thing composer will enforce:
    ```bash
    curl -s https://raw.githubusercontent.com/magento/magento2/2.4.9/composer.json \
-     | python3 -c 'import json,sys; print(json.load(sys.stdin)["require"]["php"])'
+     | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["require"]["php"])'
    ```
 2. **Diff the trees for removals**, rather than trusting a changelog's framing. Comparing
    `require`/`require-dev` and `lib/web` across two tags surfaces removals the notes omit —

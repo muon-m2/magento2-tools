@@ -37,13 +37,20 @@
 #                       document's `skipped`, so it never reads as clean.
 #   DOCS_ROOT           default: .docs — project-root artifact dir ({ctx.docs_root}).
 #   OUTPUT_DIR          default: {DOCS_ROOT}/quality
-#   SKILL_VERSION       default: 1.4.2
+#   SKILL_VERSION       default: the version in SKILL.md
 #
 # Output:
 #   Writes {OUTPUT_DIR}/{TARGET_MODULE}-quality-{YYYY-MM-DD}.json (module scope) or
 #   {OUTPUT_DIR}/quality-{SCOPE}-{YYYY-MM-DD}.json (site/diff scope) + .sarif. Stdout echoes JSON.
+#
+# Exits: 0 ok; 2 usage or environment error; 4 the findings document could not be written.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 SCOPE="${SCOPE:-module}"
 SCAN_ROOT="${SCAN_ROOT:-$( [ -d app/code ] && echo app/code || echo src/app/code )}"
@@ -57,9 +64,9 @@ RECTOR_FORCE="${RECTOR_FORCE:-0}"
 PHPSTAN_MEMORY_LIMIT="${PHPSTAN_MEMORY_LIMIT:-2G}"
 DOCS_ROOT="${DOCS_ROOT:-.docs}"
 OUTPUT_DIR="${OUTPUT_DIR:-${DOCS_ROOT}/quality}"
-SKILL_VERSION="${SKILL_VERSION:-1.4.2}"
+SKILL_VERSION="${SKILL_VERSION:-$(m2_skill_version)}" || exit 2
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/findings-lib.sh
 source "${SCRIPT_DIR}/../../context/scripts/findings-lib.sh"
 
 findings_init

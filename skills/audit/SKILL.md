@@ -61,14 +61,6 @@ set from `references/dimensions.md`:
 
 Present the chosen dimension set and any skipped dimensions with the reason.
 
-## Execution Mode
-
-Default: **agents** — the fan-out below is this skill's whole point. `--inline` (or
-`execution_mode` in `.claude/m2.json`, surfaced as `{ctx.execution_mode}`; selection
-contract in `context/references/execution-modes.md`) runs the same dimensions sequentially in the
-main conversation instead — same dimension set, same consolidation, same artifacts;
-slower, but every intermediate step is visible and steerable.
-
 ### Phase 2 — Fan-out (parallel)
 
 Dispatch the selected dimensions concurrently. Two mechanisms (see
@@ -131,6 +123,14 @@ distinguishable from "awaiting a human action the plan named".
 Author the Markdown closure report alongside the JSON: the bucket counts, the
 `verdict_delta` and `score_delta`, every regression in full, and the residual risk.
 
+## Execution Mode
+
+Default: **agents** — the Phase 2 fan-out is this skill's whole point. `--inline` (or
+`execution_mode` in `.claude/m2.json`, surfaced as `{ctx.execution_mode}`; selection
+contract in `context/references/execution-modes.md`) runs the same dimensions sequentially in the
+main conversation instead — same dimension set, same consolidation, same artifacts;
+slower, but every intermediate step is visible and steerable.
+
 ## Fix Routing
 
 This skill never fixes; it routes. The mapping is a **contract, not a judgement call** — it
@@ -183,13 +183,30 @@ Per-dimension artifacts remain under their own category dirs (`reviews/`, `audit
 - `references/parallel-dispatch.md` — how to fan out subagents (authorization, model tiers,
   sequential fallback).
 - `references/consolidation.md` — the dedup key, severity-normalization, and verdict/score rules.
-- `${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh` — `--compare`: diffs a re-run against its
-  baseline by fingerprint and emits the `closure` document (JSON + SARIF).
-- `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` — merges the per-dimension JSON documents into one
-  `audit` document (JSON + SARIF) via `context/scripts/emit-findings.sh`.
 - `context/references/severity.md` — the shared five-point severity scale.
 - `context/references/findings-schema.md` — the findings-document structure
   (`outputKind=audit`).
+
+## Scripts
+
+- `${CLAUDE_SKILL_DIR}/scripts/consolidate.sh` — merges the per-dimension JSON documents into one
+  `audit` document (JSON + SARIF) via `context/scripts/emit-findings.sh`.
+- `${CLAUDE_SKILL_DIR}/scripts/compare-findings.sh` — `--compare`: diffs a re-run against its
+  baseline by fingerprint and emits the `closure` document (JSON + SARIF).
+- `${CLAUDE_SKILL_DIR}/scripts/audit-verdict.sh` — the `POST_JSON_HOOK` of both: adds the verdict,
+  score, coverage and closure fields to the JSON. Not called directly.
+
+## Acceptance Criteria
+
+- One consolidated document set exists under `{output_root}/audits/`, and its JSON has
+  `outputKind=audit`, `audit_verdict`, `audit_score` and `dimension_coverage`.
+- The report names every dimension that ran and every dimension that was skipped, with the reason.
+- An issue raised by several dimensions appears once, at its highest severity, with all of them
+  named.
+- Every finding has an owner from `route-finding.sh` or is reported as unrouted.
+- With `--compare`, every identifiable baseline finding is in one bucket, and nothing from a
+  crashed, `degraded` or `skipped` scanner is in `closed`.
+- No code was changed.
 
 ## Related Skills
 

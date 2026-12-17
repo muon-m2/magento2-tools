@@ -10,7 +10,7 @@ GraphQL, General Rules.
 Apply it to every identifier — classes, interfaces, tables, columns, ACL resources, routes,
 config paths, events, cron jobs, queue topics. Violations cause review Category 3 failures. All
 patterns use `{Vendor}` / `{vendor_lower}`; resolve these from project context before generating
-(see SKILL.md Step 1).
+(see SKILL.md Phase 0).
 
 This file previously inlined a copy of those rules. It is now a pointer so the conventions stay
 single-sourced and cannot drift — `naming.md` is a strict superset of what this skill needs

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Resolve a BOUNDED composer version constraint for a dependency — never `*`.
+# resolve-dep-constraint.sh — resolve a BOUNDED composer version constraint for a dependency, never `*`.
 #
 # Usage: ./resolve-dep-constraint.sh <vendor/package> [project_root]
 #
@@ -18,15 +17,19 @@
 # and exits 1 — callers must ask the user, never fall back to `*`.
 #
 # Set NO_COMPOSER=1 to skip the composer probe (used by the test harness).
-# =============================================================================
+
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 pkg="${1:-}"
 root="${2:-.}"
 
 if [[ -z "$pkg" ]]; then
-    echo "Usage: $0 <vendor/package> [project_root]" >&2
-    exit 2
+    m2_usage_error "usage: resolve-dep-constraint.sh <vendor/package> [project_root]"
 fi
 
 # floor: vX.Y.Z | X.Y.Z(.anything) -> >=X.Y.0  (empty if not a recognisable version)
@@ -60,7 +63,7 @@ parse_lock_version() { # <lockfile> <package>
     local lock="$1" p="$2"
     [[ -f "$lock" ]] || return 1
     if command -v python3 >/dev/null 2>&1; then
-        python3 - "$lock" "$p" <<'PY' || return 1
+        python3 -I - "$lock" "$p" <<'PY' || return 1
 import json, sys
 lock, pkg = sys.argv[1], sys.argv[2]
 try:
@@ -91,7 +94,7 @@ done
 for cj in "$root/src/composer.json" "$root/composer.json"; do
     [[ -f "$cj" ]] || continue
     if command -v python3 >/dev/null 2>&1; then
-        existing="$(python3 - "$cj" "$pkg" <<'PY' || true
+        existing="$(python3 -I - "$cj" "$pkg" <<'PY' || true
 import json, sys
 cj, pkg = sys.argv[1], sys.argv[2]
 try:

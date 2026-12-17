@@ -5,18 +5,26 @@
 #   validate-csv.sh <csv-path>
 #
 # Output: JSON document with validation results.
+#
+# Exits: 0 ok; 2 usage error; 3 python3 not available.
 
 set -uo pipefail
 
-CSV="${1:?usage: validate-csv.sh <csv-path>}"
-[ -f "$CSV" ] || { echo "validate-csv: file not found: $CSV" >&2; exit 2; }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+CSV="${1:-}"
+[ -n "$CSV" ] || m2_usage_error "usage: validate-csv.sh <csv-path>"
+[ -f "$CSV" ] || m2_usage_error "file not found: $CSV"
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "validate-csv: python3 required" >&2
+    m2_fail "python3 required"
     exit 3
 fi
 
-python3 - "$CSV" <<'PY'
+python3 -I - "$CSV" <<'PY'
 import csv
 import json
 import os

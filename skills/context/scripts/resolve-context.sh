@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Resolve Magento 2 project context and emit JSON to stdout.
+# resolve-context.sh — resolve Magento 2 project context and emit JSON to stdout.
 #
 # Usage:
 #   ./scripts/resolve-context.sh [--no-cache]
@@ -8,8 +7,13 @@
 # Reads from project root (./, ./src/, ./CLAUDE.md, ./.claude/.cache/).
 # Returns a single JSON object matching the schema in SKILL.md.
 # Exits 0 on success, even when some fields can't be resolved (those become null).
-# =============================================================================
+
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "${SCRIPT_DIR}/lib/common.sh"
+m2_handle_help "$@"
 
 CACHE_FILE=".claude/.cache/context.json"
 USE_CACHE=true
@@ -142,7 +146,7 @@ MAGENTO_ROOT=""
 if [[ -n "${M2_MAGENTO_ROOT:-}" ]]; then
     MAGENTO_ROOT="$M2_MAGENTO_ROOT"
 elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_ROOT=$(python3 -c "import json; print(json.load(open('.claude/m2.json')).get('magento_root',''))" 2>/dev/null || echo "")
+    MAGENTO_ROOT=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('magento_root',''))" 2>/dev/null || echo "")
 fi
 if [[ -z "$MAGENTO_ROOT" ]]; then
     if [[ -f "bin/magento" || -d "app/code" ]]; then
@@ -169,7 +173,7 @@ MODULE_DIR="${MAGENTO_ROOT}/app/code"
 EXECUTION_MODE=""
 EXECUTION_MODE_SRC=""
 if [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-    raw_mode=$(python3 -c "
+    raw_mode=$(python3 -I -c "
 import json
 try:
     v = json.load(open('.claude/m2.json')).get('execution_mode')
@@ -303,7 +307,7 @@ if [[ "$RUNNER_KIND" == "null" ]] && command -v docker >/dev/null 2>&1; then
         container="$M2_PHP_CONTAINER"
         container_src="M2_PHP_CONTAINER env"
     elif [[ -f ".claude/m2.json" ]] && command -v python3 >/dev/null 2>&1; then
-        container=$(python3 -c "import json; print(json.load(open('.claude/m2.json')).get('php_container',''))" 2>/dev/null || echo "")
+        container=$(python3 -I -c "import json; print(json.load(open('.claude/m2.json')).get('php_container',''))" 2>/dev/null || echo "")
         [[ -n "$container" ]] && container_src=".claude/m2.json"
     fi
     # Drop a configured-but-not-running container so the patterns can try.
@@ -885,6 +889,7 @@ T_HEADLESS_BROWSER=$(probe_headless_browser)
 
 # --- Assemble JSON ---
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+CONTEXT_SKILL_VERSION="$(m2_skill_version context)"
 
 mkdir -p "$(dirname "$CACHE_FILE")"
 
@@ -895,7 +900,7 @@ cat > "$CACHE_TMP" <<EOF
 {
   "schemaVersion": "1.0",
   "skill": "context",
-  "skillVersion": "1.16.1",
+  "skillVersion": "${CONTEXT_SKILL_VERSION}",
   "resolvedAt": "${TIMESTAMP}",
   "cacheKey": $(json_or_null "$CACHE_KEY"),
 

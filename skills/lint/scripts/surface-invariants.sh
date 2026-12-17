@@ -33,15 +33,19 @@
 # `scanner_errors`, which is how "checked and clean" stays distinguishable from "not checked".
 # A check that cannot be decided is skipped and reported; it never reports a pass.
 #
-# Exit codes: 0 always when the scan itself ran (findings are data, not an error); 2 = bad usage.
+# Exits: 0 ok, findings included (they are data, not an error); 2 usage or environment error.
 
 set -uo pipefail
 
-: "${TARGET_PATH:?TARGET_PATH is required}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+m2_require TARGET_PATH
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "surface-invariants: python3 required — surface completeness was NOT checked" >&2
-    exit 2
+    m2_usage_error "python3 required — surface completeness was NOT checked"
 fi
 
 # The default output is created OUTSIDE any directory this script cleans up, because its path is
@@ -58,7 +62,7 @@ MAGENTO_ROOT="${MAGENTO_ROOT:-}" \
 DATE="${DATE:-$(date -u +%Y-%m-%d)}" \
 ID_PREFIX="${ID_PREFIX:-quality}" \
 SEQ_START="${SEQ_START:-900}" \
-python3 - > "$FINDINGS_FILE" <<'PY'
+python3 -I - > "$FINDINGS_FILE" <<'PY'
 import json
 import os
 import re
@@ -98,7 +102,7 @@ findings = []
 
 
 def warn(msg):
-    print('surface-invariants: %s' % msg, file=sys.stderr)
+    print('WARN: surface-invariants: %s' % msg, file=sys.stderr)
 
 
 def add(rule, severity, title, description, evidence, recommendation, verification):
@@ -859,7 +863,7 @@ PY
 
 rc=$?
 if [ "$rc" -ne 0 ]; then
-    echo "surface-invariants: checker aborted (exit $rc) — surface completeness was NOT checked" >&2
+    m2_warn "checker aborted (exit $rc) — surface completeness was NOT checked"
     echo "[]" > "$FINDINGS_FILE"
 fi
 

@@ -8,10 +8,17 @@
 # / <type name> matches <fqcn> exactly. It does NOT resolve plugins inherited from
 # parent classes or implemented interfaces, and does NOT expand virtualType entries.
 # For authoritative inheritance-aware resolution use `bin/magento dev:di:info`.
+#
+# Exits: 0 ok; 2 usage or environment error.
 
 # `set -uo` (no -e) is deliberate: a single unreadable di.xml or a failing `find`
 # branch must not abort the whole walk — partial results are more useful than none.
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 # Detect the module root like the rest of this repo's scripts do: root-layout
 # projects keep app/code at the repo root, src-layout projects under src/. A
@@ -24,19 +31,19 @@ for arg in "$@"; do
     esac
 done
 
-FQCN="${1:?usage: di-walk.sh <fqcn> [--root=<module-dir>]}"
+FQCN="${1:-}"
+[ -n "$FQCN" ] || m2_usage_error "usage: di-walk.sh <fqcn> [--root=<module-dir>]"
 
 CONTEXT_FILE=".claude/.cache/context.json"
 if [ -z "$MODULE_ROOT" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MODULE_ROOT="$(python3 -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
+    MODULE_ROOT="$(python3 -I -c "import json; print(json.load(open('${CONTEXT_FILE}')).get('module_dir') or '')" 2>/dev/null || echo "")"
 fi
 MODULE_ROOT="${MODULE_ROOT:-$([[ -d app/code ]] && echo app/code || echo src/app/code)}"
 
 ROOTS=("$MODULE_ROOT" "vendor")
 
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "di-walk: python3 required" >&2
-    exit 2
+    m2_usage_error "python3 required"
 fi
 
 # Collect candidate di.xml paths. Only search roots that exist so a missing
@@ -46,12 +53,11 @@ for r in "${ROOTS[@]}"; do
     [ -d "$r" ] && EXISTING_ROOTS+=("$r")
 done
 if [ "${#EXISTING_ROOTS[@]}" -eq 0 ]; then
-    echo "di-walk: no DI roots found (looked in: ${ROOTS[*]})" >&2
-    exit 2
+    m2_usage_error "no DI roots found (looked in: ${ROOTS[*]})"
 fi
 FILES="$(find "${EXISTING_ROOTS[@]}" -type f -name 'di.xml' 2>/dev/null || true)"
 
-FQCN="$FQCN" FILES="$FILES" python3 <<'PY'
+FQCN="$FQCN" FILES="$FILES" python3 -I <<'PY'
 import json
 import os
 import re

@@ -4,17 +4,27 @@
 # Emits a single Markdown document (to stdout) suitable for pasting into a ticket. Every probe
 # is best-effort: a missing tool/command is reported in-line rather than aborting the run.
 #
-# Resolution (no args needed): MAGENTO_CLI / RUNNER come from the env, else from the
-# context cache at .claude/.cache/context.json.
+# Usage: snapshot.sh
+#
+# Inputs (env vars, optional): MAGENTO_CLI and RUNNER. Default: the context cache at
+# .claude/.cache/context.json.
+#
+# Exits: 0 always; a probe that fails is noted in the document.
+
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 CONTEXT_FILE=".claude/.cache/context.json"
 
 if [ -z "${MAGENTO_CLI:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json;print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')" 2>/dev/null || echo "")"
+    MAGENTO_CLI="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')" 2>/dev/null || echo "")"
 fi
 if [ -z "${RUNNER:-}" ] && [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    RUNNER="$(python3 -c "import json;print(json.load(open('$CONTEXT_FILE')).get('runner') or '')" 2>/dev/null || echo "")"
+    RUNNER="$(python3 -I -c "import json;print(json.load(open('$CONTEXT_FILE')).get('runner') or '')" 2>/dev/null || echo "")"
 fi
 MAGENTO_CLI="${MAGENTO_CLI:-}"
 RUNNER="${RUNNER:-}"

@@ -19,7 +19,7 @@ screenshot-appendix format, and Mermaid recipes defined in
 `${CLAUDE_SKILL_DIR}/references/doc-structure.md`.
 
 **API description artifacts** are not composed by hand. Run
-`${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` with `MODULE_PATH`, the
+`${CLAUDE_SKILL_DIR}/scripts/emit-api-artifacts.sh` with `TARGET_PATH`, the
 `SURFACE_FILE` from Phase 2, and `FORMATS` set to the selected subset of
 `openapi,http-client,postman`. It fills these five templates:
 
@@ -34,8 +34,8 @@ The script — not the model — owns this rendering because the artifacts must 
 Postman collection id is a UUIDv5 derived from `{Vendor}_{Module}` rather than random).
 It runs the Phase 4 secret/privacy gate itself and returns a JSON report naming what it
 wrote, what it blocked and why, and the `rest_warnings` it carried through. Its exit
-code is `0` for a clean run, `2` when at least one artifact was blocked, `1` on a hard
-error. Generation rules per format are in `references/doc-structure.md` → *REST API
+code is `0` for a clean run, `3` when at least one artifact was blocked, `1` on a hard
+error, `2` when `TARGET_PATH` or `SURFACE_FILE` is missing. Generation rules per format are in `references/doc-structure.md` → *REST API
 Description Artifacts*.
 
 Each table row in the technical reference must include the source file path so readers

@@ -4,9 +4,7 @@ Released: {YYYY-MM-DD}
 Bump: {major | minor | patch}
 Skill versions:
 
-- release@1.2.1
-- deploy@1.5.0
-  - context@1.16.1
+{skill_versions}
 
 ## Highlights
 

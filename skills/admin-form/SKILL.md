@@ -207,6 +207,10 @@ All templates follow the placeholder registry in
 `{Entity}` / `{entity}` convention. Every token used must be registered there —
 `tests/test-placeholder-tokens.sh` enforces it.
 
+## Scripts
+
+- `scripts/verify-form.sh <module_root>`: XML and PHP lints over the generated form, in one pass.
+
 ## Acceptance Criteria
 
 - The five naming-contract names agree; the form loads existing data and saves it.

@@ -9,13 +9,21 @@
 #
 # scanner_errors is already included by emit-json.sh via SCANNER_ERRORS_FILE — this hook
 # only adds the readiness score/verdict.
+#
+# Exits: 0 ok, or no such file; 1 the document could not be rewritten; 2 no file named.
 
 set -uo pipefail
 
-OUTPUT_FILE="${1:?usage: compute-readiness-score.sh <output-json-file>}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+OUTPUT_FILE="${1:-}"
+m2_require OUTPUT_FILE "usage: compute-readiness-score.sh <output-json-file>"
 [ -f "$OUTPUT_FILE" ] || exit 0
 
-python3 - "$OUTPUT_FILE" <<'PY'
+python3 -I - "$OUTPUT_FILE" <<'PY'
 import json
 import sys
 

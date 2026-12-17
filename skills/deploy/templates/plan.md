@@ -6,8 +6,7 @@ Runner: `{ctx.runner}`
 Magento CLI: `{ctx.magento_cli}`
 Skill versions:
 
-- deploy@1.5.0
-  - context@1.16.1
+{skill_versions}
 
 ## Pre-Flight Result
 

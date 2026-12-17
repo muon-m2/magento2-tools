@@ -38,6 +38,11 @@ refuses 1 "unknown run"               show 20260101T000000Z-fix-abcdef
 refuses 1 "unknown skill"             start nope
 refuses 2 "start without a skill"     start
 
+echo precious > "$WORK/victim"; rm "$DOCS_ROOT/runs/.lock"; ln -s "$WORK/victim" "$DOCS_ROOT/runs/.lock"
+refuses 1 "a symlinked lock file"     phase "$id" 7 started
+[ "$(cat "$WORK/victim")" = precious ] || fail "the lock file followed a symlink"
+rm "$DOCS_ROOT/runs/.lock"
+
 bash "$RM" finish "$id" completed || fail "finish"
 refuses 1 "write after finish"        phase "$id" 8 started
 

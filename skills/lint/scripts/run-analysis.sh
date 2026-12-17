@@ -28,15 +28,22 @@
 # Output:
 #   Writes a JSON array of finding objects (findings-schema.md shape) to FINDINGS_FILE.
 #   Prints FINDINGS_FILE path to stdout for callers that chain into build-findings.sh.
+#   Messages go to stderr as "LEVEL: run-analysis: <tool>: …"; build-findings.sh records them.
+#
+# Exits: 0 ok, findings included and degraded scanners too; 2 TARGET_PATH is missing.
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 # shellcheck source=exclude-lib.sh
 source "${SCRIPT_DIR}/exclude-lib.sh"
 
 TARGET_PATH="${TARGET_PATH:-${1:-}}"
-: "${TARGET_PATH:?TARGET_PATH is required (pass as env var or \$1)}"
+m2_require TARGET_PATH "pass as env var or \$1"
 
 SCOPE="${SCOPE:-module}"
 RUNNER="${RUNNER:-}"
@@ -108,7 +115,7 @@ else
 fi
 
 # Per-scanner status for TOOLS_FILE. A parser exits DEGRADED (after still printing what it could)
-# when its tool's output cannot be read as a trustworthy result.
+# when its tool's output cannot be read as a trustworthy result. Internal: this script never exits 3.
 DEGRADED=3
 STATUS_PHPCS="unavailable"
 STATUS_PHPSTAN="unavailable"
@@ -151,7 +158,8 @@ def is_test(path):
     return rel.startswith(('Test/', 'tests/')) or '/Test/' in rel or '/tests/' in rel
 PY
 export LINT_TARGET_ANCHOR="$TARGET_ANCHOR" LINT_TARGET_PATH="$TARGET_PATH" LINT_INCLUDE_TESTS
-export PYTHONPATH="${TMP_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+# python3 -I ignores PYTHONPATH, so the parsers add this directory to sys.path themselves.
+export LINT_PY_DIR="$TMP_DIR"
 
 # strip_json_preamble <raw-file> <err-file> <tool> — drop anything a tool printed on stdout ahead of
 # its JSON document, and note that it did. Without this the file is not JSON, the parser falls back
@@ -161,7 +169,7 @@ strip_json_preamble() {
     if [ -s "$raw_file" ] && ! head -c 1 "$raw_file" | grep -q '{'; then
         sed -n '/^{/,$p' "$raw_file" > "${raw_file}.stripped" 2>/dev/null || true
         if [ -s "${raw_file}.stripped" ]; then
-            echo "run-analysis/${tool}: stripped non-JSON preamble from ${tool} stdout" >> "$err_file"
+            echo "stripped non-JSON preamble from ${tool} stdout" >> "$err_file"
             mv "${raw_file}.stripped" "$raw_file"
         fi
     fi
@@ -172,7 +180,7 @@ strip_json_preamble() {
 # ---------------------------------------------------------------------------
 run_phpcs() {
     if [ -z "$PHPCS_BIN" ]; then
-        echo "run-analysis: phpcs not found — skipping" >&2
+        m2_skip "phpcs not found — skipping"
         return 0
     fi
 
@@ -196,10 +204,12 @@ run_phpcs() {
     # violation. Drop everything before the first line that starts an object.
     strip_json_preamble "$raw_file" "$PHPCS_ERR" phpcs
 
-    if python3 - "$raw_file" "$TARGET_PATH" "$TARGET_HAS_PHP" "$DEGRADED" > "$PHPCS_OUT" 2>> "$PHPCS_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$TARGET_PATH" "$TARGET_HAS_PHP" "$DEGRADED" > "$PHPCS_OUT" 2>> "$PHPCS_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PY_DIR'])
 from lint_testpath import INCLUDE, is_test
 
 raw_path, target, has_php, degraded = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
@@ -207,7 +217,7 @@ try:
     with open(raw_path, encoding='utf-8') as fh:
         raw = json.load(fh)
 except Exception as exc:
-    print(f"run-analysis/phpcs: could not parse phpcs JSON: {exc}", file=sys.stderr)
+    print(f"WARN: run-analysis: phpcs: could not parse phpcs JSON: {exc}", file=sys.stderr)
     print("[]")
     sys.exit(degraded)
 
@@ -247,7 +257,7 @@ print(json.dumps(out, indent=2))
 # phpcs's JSON report lists EVERY file it scanned, clean ones included, so an empty `files` map means
 # it looked at nothing. That is a clean result only when there was nothing to look at.
 if not files and has_php != 'no':
-    print(f"run-analysis/phpcs: phpcs scanned 0 files under {target} — an --ignore pattern or a "
+    print(f"WARN: run-analysis: phpcs: phpcs scanned 0 files under {target} — an --ignore pattern or a "
           "path mismatch excluded everything, so coding standards were NOT checked; this is not a "
           "clean result", file=sys.stderr)
     sys.exit(degraded)
@@ -264,7 +274,7 @@ PY
 # ---------------------------------------------------------------------------
 run_phpstan() {
     if [ -z "$PHPSTAN_BIN" ]; then
-        echo "run-analysis: phpstan not found — skipping" >&2
+        m2_skip "phpstan not found — skipping"
         return 0
     fi
 
@@ -312,7 +322,7 @@ run_phpstan() {
     if [ -n "$phpstan_config" ]; then
         run_cmd+=("-c" "$phpstan_config")
     else
-        echo "run-analysis/phpstan: no config found (looked for phpstan.neon in ${TARGET_PATH%/}/, phpstan-devpath.neon and phpstan.neon in $(dirname "${TARGET_PATH%/}")/, and phpstan.neon/phpstan.neon.dist in ${MAGENTO_ROOT_GUESS}/ and the cwd; PHPSTAN_CONFIG overrides) — running without a config, so framework classes will not resolve and 'unknown class' errors are likely to be false positives" >&2
+        m2_warn "phpstan: no config found (looked for phpstan.neon in ${TARGET_PATH%/}/, phpstan-devpath.neon and phpstan.neon in $(dirname "${TARGET_PATH%/}")/, and phpstan.neon/phpstan.neon.dist in ${MAGENTO_ROOT_GUESS}/ and the cwd; PHPSTAN_CONFIG overrides) — running without a config, so framework classes will not resolve and 'unknown class' errors are likely to be false positives"
     fi
 
     run_cmd+=("$TARGET_PATH")
@@ -327,10 +337,12 @@ run_phpstan() {
     # phpstan exits 1 when errors found — expected.
     "${run_cmd[@]}" > "$raw_file" 2> "$PHPSTAN_ERR" || true
 
-    if python3 - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" "$phpstan_tests" "${TMP_DIR}/phpstan.dropped" > "$PHPSTAN_OUT" 2>> "$PHPSTAN_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PY_DIR'])
 from lint_testpath import is_test
 
 raw_path, degraded = sys.argv[1], int(sys.argv[2])
@@ -340,7 +352,7 @@ try:
     with open(raw_path, encoding='utf-8') as fh:
         raw = json.load(fh)
 except Exception as exc:
-    print(f"run-analysis/phpstan: could not parse phpstan JSON: {exc}", file=sys.stderr)
+    print(f"WARN: run-analysis: phpstan: could not parse phpstan JSON: {exc}", file=sys.stderr)
     print("[]")
     sys.exit(degraded)
 
@@ -351,7 +363,7 @@ seq = 1
 # then returns files: []. Dropping those made a crashed run indistinguishable from a clean one.
 run_errors = raw.get('errors', []) or []
 for run_error in run_errors:
-    print(f"run-analysis/phpstan: {run_error}", file=sys.stderr)
+    print(f"WARN: run-analysis: phpstan: {run_error}", file=sys.stderr)
 
 # "files" is a dict keyed by path on success, but phpstan emits a LIST (usually []) when the run
 # failed. Calling .values() on that raised an uncaught AttributeError, so nothing was written.
@@ -407,7 +419,7 @@ PY
 # ---------------------------------------------------------------------------
 run_phpmd() {
     if [ -z "$PHPMD_BIN_RESOLVED" ]; then
-        echo "run-analysis: phpmd not found — skipping" >&2
+        m2_skip "phpmd not found — skipping"
         return 0
     fi
 
@@ -450,7 +462,7 @@ run_phpmd() {
     # findings reflect the rules that module chose for itself, not the built-in set. Appended
     # AFTER the run — `2> "$PHPMD_ERR"` truncates, so anything written earlier is lost.
     if [ "$phpmd_ruleset" != "cleancode,codesize,controversial,design,naming,unusedcode" ]; then
-        echo "run-analysis/phpmd: using the module's own ruleset ${phpmd_ruleset} \
+        echo "using the module's own ruleset ${phpmd_ruleset} \
 (findings reflect the rules this module selected, not the built-in set)" >> "$PHPMD_ERR"
     fi
 
@@ -464,10 +476,12 @@ run_phpmd() {
     # is what keeps it from excluding the target itself.
     strip_json_preamble "$raw_file" "$PHPMD_ERR" phpmd
 
-    if python3 - "$raw_file" "$DEGRADED" "${TMP_DIR}/phpmd.dropped" > "$PHPMD_OUT" 2>> "$PHPMD_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" "${TMP_DIR}/phpmd.dropped" > "$PHPMD_OUT" 2>> "$PHPMD_ERR" <<'PY'
 import json
+import os
 import sys
 
+sys.path.insert(0, os.environ['LINT_PY_DIR'])
 from lint_testpath import INCLUDE, is_test
 
 raw_path, degraded, dropped_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -476,7 +490,7 @@ try:
     with open(raw_path, encoding='utf-8') as fh:
         raw = json.load(fh)
 except Exception as exc:
-    print(f"run-analysis/phpmd: could not parse phpmd JSON: {exc}", file=sys.stderr)
+    print(f"WARN: run-analysis: phpmd: could not parse phpmd JSON: {exc}", file=sys.stderr)
     print("[]")
     sys.exit(degraded)
 
@@ -556,7 +570,7 @@ PY
 # ---------------------------------------------------------------------------
 run_rector_dry() {
     if [ -z "$RECTOR_BIN" ]; then
-        echo "run-analysis: rector not found — skipping" >&2
+        m2_skip "rector not found — skipping"
         return 0
     fi
 
@@ -577,7 +591,7 @@ run_rector_dry() {
 
         case "${rector_php}|${rector_ver}" in
             8.5*\|1.*|8.6*\|1.*|9.*\|1.*)
-                echo "run-analysis/rector: SKIPPED — rector ${rector_ver} is not compatible with PHP ${rector_php}. It floods stderr with ReflectionProperty::setAccessible deprecations and emits no parseable JSON, so refactoring opportunities were NOT checked. Upgrade to rector ^2.5, which runs clean on 8.5. Set RECTOR_FORCE=1 to run it anyway." >&2
+                m2_skip "rector: SKIPPED — rector ${rector_ver} is not compatible with PHP ${rector_php}. It floods stderr with ReflectionProperty::setAccessible deprecations and emits no parseable JSON, so refactoring opportunities were NOT checked. Upgrade to rector ^2.5, which runs clean on 8.5. Set RECTOR_FORCE=1 to run it anyway."
                 STATUS_RECTOR="skipped"
                 return 0
                 ;;
@@ -595,7 +609,7 @@ run_rector_dry() {
     # rector --dry-run exits non-zero when changes are proposed.
     "${run_cmd[@]}" > "$raw_file" 2> "$RECTOR_ERR" || true
 
-    if python3 - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
+    if python3 -I - "$raw_file" "$DEGRADED" > "$RECTOR_OUT" 2>> "$RECTOR_ERR" <<'PY'
 import json
 import sys
 
@@ -613,7 +627,7 @@ try:
     with open(raw_path, encoding='utf-8') as fh:
         raw = json.load(fh)
 except Exception as exc:
-    print(f"run-analysis/rector: could not parse rector JSON: {exc}", file=sys.stderr)
+    print(f"WARN: run-analysis: rector: could not parse rector JSON: {exc}", file=sys.stderr)
     print("[]")
     sys.exit(degraded)
 
@@ -659,8 +673,8 @@ run_surface_invariants() {
     # Module scope only: every rule reasons about ONE module's file set (a topic here needs a
     # publisher there). At site/diff scope the caller should invoke it per changed module.
     if [ "$SCOPE" != "module" ]; then
-        echo "run-analysis/surface-invariants: scope '$SCOPE' is not module — surface \
-completeness was NOT checked; invoke per module to cover it" >&2
+        m2_skip "surface-invariants: scope '$SCOPE' is not module — surface \
+completeness was NOT checked; invoke per module to cover it"
         STATUS_SURFACE="skipped"
         return
     fi
@@ -681,9 +695,9 @@ completeness was NOT checked; invoke per module to cover it" >&2
     # "checked and clean" from "not checked". The other scanners write to *_ERR temp files instead,
     # which forward_tool_errors() streams to this same stderr once every pass has run; writing here
     # directly is equivalent, just without a temp file to relay.
-    if ! python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$SURFACE_OUT" 2>/dev/null; then
-        echo "run-analysis/surface-invariants: produced invalid JSON — surface completeness \
-findings were dropped" >&2
+    if ! python3 -I -c "import json,sys; json.load(open(sys.argv[1]))" "$SURFACE_OUT" 2>/dev/null; then
+        m2_warn "surface-invariants: produced invalid JSON — surface completeness \
+findings were dropped"
         echo "[]" > "$SURFACE_OUT"
         STATUS_SURFACE="degraded"
     fi
@@ -702,7 +716,7 @@ run_surface_invariants
 # is what let three separate parser failures each report findings: [] with scanner_errors: [] —
 # a false clean, the worst failure mode a quality gate has.
 forward_tool_errors() {
-    local name err line
+    local name err
     for name in phpcs phpstan phpmd rector; do
         case "$name" in
             phpcs) err="$PHPCS_ERR" ;;
@@ -712,17 +726,13 @@ forward_tool_errors() {
         esac
         [ -s "$err" ] || continue
 
-        # Streamed line by line rather than flattened through a command substitution: a tool's
-        # stderr can be long (phpstan prints multi-line traces), and collapsing it would cost the
-        # structure that makes it readable in `scanner_errors`. Lines the parsers already tagged
-        # keep their own prefix instead of being tagged twice.
-        while IFS= read -r line || [ -n "$line" ]; do
-            case "$line" in
-                '') ;;
-                run-analysis/*) printf '%s\n' "$line" >&2 ;;
-                *) printf 'run-analysis/%s: %s\n' "$name" "$line" >&2 ;;
-            esac
-        done < "$err"
+        # A tool's stderr can be long (phpstan prints multi-line traces, rector thousands of lines),
+        # so one awk pass tags it instead of one m2_warn call per line. Same line form as m2_warn.
+        # Lines the parsers already tagged keep one prefix instead of getting two.
+        LC_ALL=C awk -v tag="WARN: ${M2_RUN_ID:+[${M2_RUN_ID}] }run-analysis: ${name}: " \
+            -v own="WARN: run-analysis: ${name}: " \
+            '$0 == "" {next} index($0, own) == 1 {$0 = substr($0, length(own) + 1)} {print tag $0}' \
+            "$err" >&2
     done
 }
 forward_tool_errors
@@ -732,7 +742,7 @@ forward_tool_errors
 if [ -n "${TOOLS_FILE:-}" ]; then
     STATUS_PHPCS="$STATUS_PHPCS" STATUS_PHPSTAN="$STATUS_PHPSTAN" STATUS_PHPMD="$STATUS_PHPMD" \
     STATUS_RECTOR="$STATUS_RECTOR" STATUS_SURFACE="$STATUS_SURFACE" \
-        python3 - "$TOOLS_FILE" <<'PY'
+        python3 -I - "$TOOLS_FILE" <<'PY'
 import json
 import os
 import sys
@@ -752,7 +762,7 @@ fi
 # What was deliberately left out, so an omitted Test/ never reads as a clean one.
 if [ -n "${SKIPPED_FILE:-}" ]; then
     STATUS_PHPMD="$STATUS_PHPMD" STATUS_PHPSTAN="$STATUS_PHPSTAN" \
-        python3 - "$SKIPPED_FILE" "${TMP_DIR}/phpmd.dropped" "${TMP_DIR}/phpstan.dropped" <<'PY'
+        python3 -I - "$SKIPPED_FILE" "${TMP_DIR}/phpmd.dropped" "${TMP_DIR}/phpstan.dropped" <<'PY'
 import json
 import os
 import sys
@@ -783,7 +793,7 @@ if [ -z "${FINDINGS_FILE:-}" ]; then
     FINDINGS_FILE="$(mktemp "${TMPDIR:-/tmp}/run-analysis-findings.XXXXXX")"
 fi
 
-python3 - "$PHPCS_OUT" "$PHPSTAN_OUT" "$PHPMD_OUT" "$RECTOR_OUT" "$SURFACE_OUT" > "$FINDINGS_FILE" <<'PY'
+python3 -I - "$PHPCS_OUT" "$PHPSTAN_OUT" "$PHPMD_OUT" "$RECTOR_OUT" "$SURFACE_OUT" > "$FINDINGS_FILE" <<'PY'
 import json
 import sys
 

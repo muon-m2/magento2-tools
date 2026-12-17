@@ -173,22 +173,21 @@ The skill produces **two automation artifacts** and **one LLM deliverable**:
    by a script. It is intended as a human-readable narrative on top of the JSON/SARIF
    artifacts.
 
-## Reference Files
+## Execution Mode
 
-- `references/security-checklist.md` — full audit catalogue.
-- `references/secret-patterns.md` — provider-specific secret patterns + regex pack.
-- `references/eqp-rules.md` — Marketplace EQP rule map.
-- `references/pci-context.md` — when findings are PCI-scope-elevating.
-- `references/severity-security.md` — calibration anchors (shared scale + security adds).
+Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
+above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
+`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
+`context/references/execution-modes.md`) the judgement
+passes of this skill are dispatched to the read-only `reviewer` agent with a security
+dimension brief, and this skill owns synthesis. The scripted scanners
+(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
 
-## Scripts
+## Severity Calibration
 
-- `${CLAUDE_SKILL_DIR}/scripts/secret-scan.sh` — `gitleaks` / `trufflehog` wrapper + regex pack fallback.
-- `${CLAUDE_SKILL_DIR}/scripts/advisory-scan.sh` — live `composer audit` + Adobe
-  patch-state verdicts from `vendor/bin/patch-status`. Honours `RUNNER` and
-  `PATCH_STATUS` (Phase 2). Degrades loudly into `scanner_errors` when offline.
-- `${CLAUDE_SKILL_DIR}/scripts/cross-module-scan.sh` — di.xml + composer.json graph walker.
-- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — assemble per-phase findings into a single JSON array.
+Use the shared five-point scale (`context/references/severity.md`) with the
+security-specific anchors **and the PCI / GDPR severity bumps** in
+`references/severity-security.md` (the authoritative calibration matrix for this skill).
 
 ## Inputs
 
@@ -221,21 +220,22 @@ This skill accepts `--docs-root=<path>` (see
 to `{ctx.docs_root}/audits/`. Orchestrators such as `feature`
 pass this to collect a run's artifacts under one folder.
 
-## Execution Mode
+## Reference Files
 
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a security
-dimension brief, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+- `references/security-checklist.md` — full audit catalogue.
+- `references/secret-patterns.md` — provider-specific secret patterns + regex pack.
+- `references/eqp-rules.md` — Marketplace EQP rule map.
+- `references/pci-context.md` — when findings are PCI-scope-elevating.
+- `references/severity-security.md` — calibration anchors (shared scale + security adds).
 
-## Severity Calibration
+## Scripts
 
-Use the shared five-point scale (`context/references/severity.md`) with the
-security-specific anchors **and the PCI / GDPR severity bumps** in
-`references/severity-security.md` (the authoritative calibration matrix for this skill).
+- `${CLAUDE_SKILL_DIR}/scripts/secret-scan.sh` — `gitleaks` / `trufflehog` wrapper + regex pack fallback.
+- `${CLAUDE_SKILL_DIR}/scripts/advisory-scan.sh` — live `composer audit` + Adobe
+  patch-state verdicts from `vendor/bin/patch-status`. Honours `RUNNER` and
+  `PATCH_STATUS` (Phase 2). Degrades loudly into `scanner_errors` when offline.
+- `${CLAUDE_SKILL_DIR}/scripts/cross-module-scan.sh` — di.xml + composer.json graph walker.
+- `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — assemble per-phase findings into a single JSON array.
 
 ## Acceptance Criteria
 

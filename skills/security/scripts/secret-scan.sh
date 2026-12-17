@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 # secret-scan.sh — find committed secrets.
 #
+# Usage: secret-scan.sh [<scan-path>]
+#   <scan-path>  default: the app/ tree, else src/app, app/code or src/app/code.
+#
 # Strategy:
 #   1. Try gitleaks (preferred — purpose-built).
 #   2. Try trufflehog (alternative).
 #   3. Fall back to regex pack from references/secret-patterns.md.
 #
 # Output: JSON array of finding objects per the shared findings schema.
+#
+# Exits: 0 ok, findings included; any other code means the last scanner failed.
 
 set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
 
 # Secrets live OUTSIDE app/code too — most importantly the crypt key in app/etc/env.php. Default
 # to the whole `app/` tree (custom code + app/etc + design/i18n) so env.php is covered, but NOT
@@ -24,7 +34,6 @@ elif [ -d app/code ]; then
 else
     SCAN_PATH="src/app/code"
 fi
-SCRIPT_DIR="$(dirname "$0")"
 
 # Hits in test code (unit/MFTF/API tests) are usually dummy keys, but a live key pasted into a
 # test still leaks. So an UNVERIFIED test-code hit drops to medium/candidate (no longer a
@@ -33,7 +42,7 @@ SCRIPT_DIR="$(dirname "$0")"
 # top-level `tests/`, or a JS *.test|spec file. Paths are relative to the scan root, so a root
 # that itself sits under tests/ is unaffected.
 _downgrade_test_hits() {
-    python3 -c '
+    python3 -I -c '
 import json, os, re, sys
 root = os.path.abspath(sys.argv[1])
 JS_TEST = re.compile(r"\.(test|spec)\.(m?js|ts)$")
@@ -80,7 +89,7 @@ if command -v gitleaks >/dev/null 2>&1; then
         --report-path="$GL_REPORT" --source="$SCAN_PATH" >/dev/null 2>"$GL_ERR"
     gl_rc=$?
     if [ "$gl_rc" -le 1 ]; then
-        python3 -c '
+        python3 -I -c '
 import json, sys
 try:
     data = json.load(open(sys.argv[1]))
@@ -104,13 +113,13 @@ print(json.dumps(out, indent=2))
     fi
     # gitleaks errored — do NOT exit 0 with empty results. Surface it and fall through to the
     # next available tool / regex fallback so secret detection still runs.
-    echo "secret-scan: gitleaks failed (exit ${gl_rc}): $(head -c 300 "$GL_ERR" | tr -d '\n') — falling back" >&2
+    m2_warn "gitleaks failed (exit ${gl_rc}): $(head -c 300 "$GL_ERR" | tr -d '\n') — falling back"
     rm -f "$GL_REPORT" "$GL_ERR"
 fi
 
 if command -v trufflehog >/dev/null 2>&1; then
     trufflehog filesystem --json "$SCAN_PATH" 2>/dev/null \
-        | python3 -c '
+        | python3 -I -c '
 import json, sys
 out = []
 for i, line in enumerate(sys.stdin):
@@ -137,7 +146,7 @@ print(json.dumps(out, indent=2))
 fi
 
 # Regex fallback
-python3 - "$SCAN_PATH" <<'PY' | _downgrade_test_hits
+python3 -I - "$SCAN_PATH" <<'PY' | _downgrade_test_hits
 import json
 import os
 import re

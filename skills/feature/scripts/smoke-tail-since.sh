@@ -34,7 +34,7 @@
 # Exit codes:
 #   0 — no signals
 #   1 — at least one GATING signal (Critical/High): the iteration fails
-#   2 — baseline file missing or malformed
+#   2 — usage error, or baseline file missing or malformed
 #   3 — live log path could not be located
 #   4 — only non-gating signals (Medium): recorded, iteration may still pass
 #   5 — scan degraded (python3 unavailable, or baseline captured without manifest sections):
@@ -47,9 +47,14 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 if [[ "${1:-}" == "" || "${2:-}" == "" ]]; then
-  echo "usage: $0 <baseline-file> <output-diff-file> [--json=<path>] [--namespace=<list>] [--surfaces=<list>] [--allowlist=<path>]" >&2
-  exit 64
+  m2_usage_error "usage: smoke-tail-since.sh <baseline-file> <output-diff-file> [--json=<path>]" \
+    "[--namespace=<list>] [--surfaces=<list>] [--allowlist=<path>]"
 fi
 
 BASELINE="$1"
@@ -66,13 +71,12 @@ for arg in "$@"; do
     --namespace=*) NAMESPACES="${arg#*=}" ;;
     --surfaces=*)  SURFACES="${arg#*=}" ;;
     --allowlist=*) ALLOWLIST="${arg#*=}" ;;
-    *) echo "unknown option: ${arg}" >&2; exit 64 ;;
+    *) m2_usage_error "unknown option: ${arg}" ;;
   esac
 done
 
 if [[ ! -f "${BASELINE}" ]]; then
-  echo "baseline file not found: ${BASELINE}" >&2
-  exit 2
+  m2_usage_error "baseline file not found: ${BASELINE}"
 fi
 
 BASE_FILE=""
@@ -87,8 +91,7 @@ while IFS='=' read -r key val; do
 done < "${BASELINE}"
 
 if [[ -z "${BASE_FILE}" || -z "${BASE_SIZE}" ]]; then
-  echo "baseline file malformed: ${BASELINE}" >&2
-  exit 2
+  m2_usage_error "baseline file malformed: ${BASELINE}"
 fi
 
 OUT_DIR="$(dirname "${OUT}")"
@@ -145,9 +148,8 @@ fi
 # Sources 2 + 3 — other log files and var/report. Needs python3 and a v2 baseline.
 # ---------------------------------------------------------------------------
 degrade() {
-  echo "WARNING: $1" >&2
-  echo "         Sources 2 (other var/log/*.log) and 3 (var/report/**) were NOT checked." >&2
-  echo "         Record a Medium finding for reduced smoke coverage." >&2
+  m2_warn "$1 Sources 2 (other var/log/*.log) and 3 (var/report/**) were NOT checked." \
+    "Record a Medium finding for reduced smoke coverage."
   exit 5
 }
 
@@ -155,7 +157,7 @@ command -v python3 >/dev/null 2>&1 || degrade "python3 not available."
 grep -q '^\[logs\]' "${BASELINE}" || degrade "baseline has no [logs] section (captured by an older smoke-baseline.sh)."
 
 set +e
-python3 - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" <<'PY'
+python3 -I - "${BASELINE}" "${OUT}" "${JSON_OUT}" "${NAMESPACES}" "${SURFACES}" "${ALLOWLIST}" "${EXCEPTION_MISSING}" <<'PY'
 import json
 import os
 import re

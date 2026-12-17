@@ -9,13 +9,21 @@
 #   extract.sh <module-path> [output-csv]
 #
 # Output: CSV with one row per unique source phrase: `"Phrase",""`.
+#
+# Exits: 0 ok; 2 usage error; 3 python3 not available for the fallback.
 
 set -uo pipefail
 
-MODULE_PATH="${1:?usage: extract.sh <module-path> [output-csv]}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
+MODULE_PATH="${1:-}"
+[ -n "$MODULE_PATH" ] || m2_usage_error "usage: extract.sh <module-path> [output-csv]"
 OUTPUT="${2:-/dev/stdout}"
 
-[ -d "$MODULE_PATH" ] || { echo "extract: not a directory: $MODULE_PATH" >&2; exit 2; }
+[ -d "$MODULE_PATH" ] || m2_usage_error "not a directory: $MODULE_PATH"
 
 CONTEXT_FILE=".claude/.cache/context.json"
 
@@ -29,9 +37,9 @@ CONTEXT_FILE=".claude/.cache/context.json"
 # docker layout) and copy it back to $OUTPUT on the host afterwards. For bare PHP the
 # var/ path is already on the host, so the copy is a no-op-ish local move.
 if [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
-    MAGENTO_CLI="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')")"
-    RUNNER_KIND="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('runner_kind') or 'null')")"
-    MAGENTO_ROOT="$(python3 -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_root') or '.')")"
+    MAGENTO_CLI="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_cli') or '')")"
+    RUNNER_KIND="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('runner_kind') or 'null')")"
+    MAGENTO_ROOT="$(python3 -I -c "import json; print(json.load(open('$CONTEXT_FILE')).get('magento_root') or '.')")"
     if [ -n "$MAGENTO_CLI" ]; then
         # argv discipline: word-split the CLI prefix into an array instead of re-splitting
         # via eval (which mangles paths containing spaces/globs). Mirrors deploy preflight.
@@ -52,23 +60,23 @@ if [ -f "$CONTEXT_FILE" ] && command -v python3 >/dev/null 2>&1; then
                 else
                     mv -f "$host_out" "$OUTPUT"
                 fi
-                echo "extract: used magento i18n:collect-phrases (runner_kind=$RUNNER_KIND)" >&2
+                m2_info "used magento i18n:collect-phrases (runner_kind=$RUNNER_KIND)"
                 exit 0
             fi
             # CLI succeeded but the output isn't visible on the host mount: fall through to
             # the regex scan rather than letting the merge read a nonexistent file.
-            echo "extract: collect-phrases output not visible on host ($host_out); using regex fallback" >&2
+            m2_warn "collect-phrases output not visible on host ($host_out); using regex fallback"
         fi
     fi
 fi
 
 # Regex fallback
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "extract: python3 required for fallback" >&2
+    m2_fail "python3 required for fallback"
     exit 3
 fi
 
-python3 - "$MODULE_PATH" "$OUTPUT" <<'PY'
+python3 -I - "$MODULE_PATH" "$OUTPUT" <<'PY'
 import csv
 import os
 import re
@@ -191,5 +199,5 @@ for p in phrases:
 if out_path != '/dev/stdout':
     out.close()
 
-print(f"extract: emitted {len(phrases)} unique phrases", file=sys.stderr)
+print(f"INFO: extract: emitted {len(phrases)} unique phrases", file=sys.stderr)
 PY

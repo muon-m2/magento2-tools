@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Create the directory structure for a new Magento 2 module.
+# create-dirs.sh — create the directory structure for a new Magento 2 module.
 #
 # Usage:
-#   ./scripts/create-dirs.sh VendorName ModuleName [surface...]
+#   create-dirs.sh VendorName ModuleName [surface...]
 #
 # VendorName — PascalCase vendor prefix (e.g. Acme). Derived from CLAUDE.md or provided by the
 #              skill after resolving context; never hardcoded.
@@ -24,21 +23,20 @@
 #               field should be exported by callers.
 #
 # Example:
-#   ./scripts/create-dirs.sh Acme OrderExport persistence service_contracts admin_ui
-#   MODULE_DIR=app/code ./scripts/create-dirs.sh Acme OrderExport core
-# =============================================================================
+#   create-dirs.sh Acme OrderExport persistence service_contracts admin_ui
+#   MODULE_DIR=app/code create-dirs.sh Acme OrderExport core
+#
+# Exits: 0 ok; 1 the module already exists and --augment is not set; 2 usage or environment error.
+
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=../../context/scripts/lib/common.sh
+source "${SCRIPT_DIR}/../../context/scripts/lib/common.sh"
+m2_handle_help "$@"
+
 if [[ -z "${1:-}" || -z "${2:-}" ]]; then
-    echo "Usage: $0 <VendorName> <ModuleName> [surface...]" >&2
-    echo "" >&2
-    echo "  VendorName  PascalCase vendor prefix (from CLAUDE.md or project context)" >&2
-    echo "  ModuleName  PascalCase module name" >&2
-    echo "  Surfaces:   core persistence service_contracts admin_config" >&2
-    echo "              admin_ui frontend_ui rest_api graphql cron queue" >&2
-    echo "" >&2
-    echo "  Env: MODULE_DIR overrides the module root (default: auto-detect)." >&2
-    exit 1
+    m2_usage_error "Usage: create-dirs.sh <VendorName> <ModuleName> [surface...], see --help"
 fi
 
 VENDOR="$1"
@@ -51,32 +49,26 @@ if [[ -z "${MODULE_DIR:-}" ]]; then
     elif [[ -d "app/code" ]]; then
         MODULE_DIR="app/code"
     else
-        echo "Error: cannot find a module directory ('src/app/code' or 'app/code')." >&2
-        echo "  Pass MODULE_DIR=<path> or run from a Magento project root." >&2
-        echo "  Current directory: $(pwd)" >&2
-        exit 1
+        m2_usage_error "cannot find a module directory ('src/app/code' or 'app/code')." \
+            "Pass MODULE_DIR=<path> or run from a Magento project root. Current directory: $(pwd)"
     fi
 fi
 
 if [[ ! -d "$MODULE_DIR" ]]; then
-    echo "Error: MODULE_DIR='${MODULE_DIR}' does not exist." >&2
-    exit 1
+    m2_usage_error "MODULE_DIR='${MODULE_DIR}' does not exist."
 fi
 
 MODULE_PATH="${MODULE_DIR}/${VENDOR}/${MODULE_NAME}"
 
 # --- Validate vendor name ---
 if ! [[ "$VENDOR" =~ ^[A-Z][a-zA-Z]{1,49}$ ]]; then
-    echo "Error: VendorName must be PascalCase, letters only, 2–50 characters." >&2
-    exit 1
+    m2_usage_error "VendorName must be PascalCase, letters only, 2–50 characters."
 fi
 
 # --- Validate module name ---
 if ! [[ "$MODULE_NAME" =~ ^[A-Z][a-zA-Z]{1,49}$ ]]; then
-    echo "Error: ModuleName must be PascalCase, letters only, 2–50 characters." >&2
-    echo "  Valid:   OrderExport, CustomerSegment, ConnectorCore" >&2
-    echo "  Invalid: order_export, 123Module, helper" >&2
-    exit 1
+    m2_usage_error "ModuleName must be PascalCase, letters only, 2–50 characters." \
+        "Valid: OrderExport, CustomerSegment, ConnectorCore. Invalid: order_export, 123Module, helper"
 fi
 
 # --- Check for existing module ---
@@ -97,9 +89,8 @@ done
 
 if [[ -d "$MODULE_PATH" ]]; then
     if [[ "$AUGMENT" != "true" ]]; then
-        echo "Error: ${VENDOR}_${MODULE_NAME} already exists at ${MODULE_PATH}" >&2
-        echo "  Pass --augment to add surfaces to an existing module." >&2
-        exit 1
+        m2_die "${VENDOR}_${MODULE_NAME} already exists at ${MODULE_PATH}." \
+            "Pass --augment to add surfaces to an existing module."
     fi
     echo "Augment mode: adding surfaces to existing ${VENDOR}_${MODULE_NAME}"
 fi

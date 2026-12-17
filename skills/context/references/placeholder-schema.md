@@ -216,6 +216,12 @@ are filled only for a module whose `rest_routes` surface is non-empty.
 | `{POSTMAN_ENV_VALUES}` | the environment `values` array | `templates/postman-environment.json` |
 | `{API_SLUG}` | the URL-derived slug that names the `.http` and Postman files | `templates/http-client.http` |
 
+## Skill versions
+
+| Token | Meaning | Used in |
+|-------|---------|---------|
+| `{skill_versions}` | One `- skill@version` line per contributing skill, printed by `context/scripts/skill-version.sh <skill>…` | report templates of the skills that save a report |
+
 ## Substitution rules
 
 - Substitution is whole-token: replace the literal text `{ModuleName}` with the resolved
@@ -469,6 +475,7 @@ reproducedArgs
 reproducedReturn
 route
 runner
+skill_versions
 slug
 source_table
 sum

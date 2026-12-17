@@ -30,9 +30,9 @@ Other examples:
 
 ## Workflow Overrides for Diff Mode
 
-| Step             | Override                                                                                 |
+| Phase            | Override                                                                                 |
 |------------------|------------------------------------------------------------------------------------------|
-| Scope (step 1)   | Run `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh <module-path> <ref>` to get the file list |
+| Scope (Phase 1)  | Run `${CLAUDE_SKILL_DIR}/scripts/diff-scope.sh <module-path> <ref>` to get the file list |
 | Architecture map | Build only for files in the diff (skip whole-module mapping)                             |
 | Tool passes      | Run PHPCS/PHPMD/PHPStan only on changed files (use the file list)                        |
 | Checklist tiers  | Only checklist items touching changed files apply                                        |

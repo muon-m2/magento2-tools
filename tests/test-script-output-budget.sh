@@ -94,7 +94,7 @@ grep -q 'size_bytes=' "$WORK/sbv.out" || fail "smoke-baseline VERBOSE=1 lost the
 run sbf - bash "$ROOT/skills/feature/scripts/smoke-baseline.sh" --verbose "$WORK/base3.txt" "$MG"
 grep -q 'size_bytes=' "$WORK/sbf.out" && [[ -f "$WORK/base3.txt" ]] || fail "smoke-baseline --verbose flag not honoured / mistaken for the output path"
 run sbn - bash "$ROOT/skills/feature/scripts/smoke-baseline.sh"
-[[ $RC -eq 64 ]] || fail "smoke-baseline with no args exit $RC, expected 64"
+[[ $RC -eq 2 ]] || fail "smoke-baseline with no args exit $RC, expected 2"
 run sbr - bash "$ROOT/skills/feature/scripts/smoke-baseline.sh" "$WORK/none.txt" "$WORK/empty-root-does-not-exist"
 [[ $RC -eq 0 || $RC -eq 2 ]] || fail "smoke-baseline unexpected exit $RC"
 

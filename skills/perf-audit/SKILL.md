@@ -1,13 +1,13 @@
 ---
 name: perf-audit
 version: 1.3.0
-description:
-    Performance audit of Magento 2 modules or the overall site. Use when the user reports
-    slowness, wants a pre-launch performance check, suspects N+1 queries, or wants to
-    review caching/indexer/queue behaviour. Produces severity-ranked findings in Markdown,
-    JSON, and SARIF. Combines static analysis with optional runtime checks; never assumes
-    a running Magento instance. Produces actionable, severity-ranked findings — vs the lighter
-    read-only slow-query inspection in magento2-tools:debug.
+description: >-
+  Performance audit of Magento 2 modules or the overall site. Use when the user reports slowness,
+  wants a pre-launch performance check, suspects N+1 queries, or wants to review
+  caching/indexer/queue behaviour. Produces severity-ranked findings in Markdown, JSON, and SARIF.
+  Combines static analysis with optional runtime checks; never assumes a running Magento instance.
+  Produces actionable, severity-ranked findings — vs the lighter read-only slow-query inspection
+  in magento2-tools:debug.
 ---
 
 # Magento 2 Performance Audit
@@ -117,6 +117,22 @@ bash ${CLAUDE_SKILL_DIR}/scripts/build-findings.sh
 
 where `DOCS_ROOT_ARG` is the resolved `--docs-root` value (empty ⇒ default `.docs`).
 
+## Execution Mode
+
+Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
+above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
+`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
+`context/references/execution-modes.md`) the judgement
+passes of this skill are dispatched to the read-only `reviewer` agent with a performance/operations
+dimension brief, and this skill owns synthesis. The scripted scanners
+(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
+
+## Severity
+
+Use the shared five-point scale (`context/references/severity.md`) with the
+performance-specific calibration anchors, the storefront-vs-admin bias, and the
+profile-backed severity bands in `references/severity-perf.md`.
+
 ## Inputs
 
 ```
@@ -127,7 +143,7 @@ Flags:
 - `--runtime` — opt in to runtime checks (Phase 3, 4)
 - `--scope=site` — audit all custom modules + runtime
 - `--format=markdown|json|sarif` — output format
-- `--docs-root=<path>` — output-root override; see "Output Root" below
+- `--docs-root=<path>` — output-root override; see "Output root" below
 
 ## Outputs
 
@@ -166,6 +182,8 @@ pass this to collect a run's artifacts under one folder.
 - `references/queue-health.md` — backlog thresholds, dead-letter handling.
 - `references/blackfire-integration.md` — Blackfire profile parsing.
 - `references/severity-perf.md` — severity calibration anchored to shared scale.
+- `context/references/findings-schema.md` — JSON findings-document structure the emitted
+  `.json` conforms to (`outputKind=performance`).
 
 ## Scripts
 
@@ -174,24 +192,6 @@ pass this to collect a run's artifacts under one folder.
 - `${CLAUDE_SKILL_DIR}/scripts/build-findings.sh` — aggregate scanner output; emit JSON + SARIF via the
   shared `context/scripts/emit-findings.sh` pipeline. Structurally identical to
   `security/scripts/build-findings.sh`.
-- `context/references/findings-schema.md` — JSON findings-document structure the emitted
-  `.json` conforms to (`outputKind=performance`).
-
-## Execution Mode
-
-Default: **auto** — `agents` when the plugin's context-budget hook reports this conversation
-above its threshold, `inline` otherwise. In `agents` mode (`--agents` flag, or `execution_mode` in
-`.claude/m2.json` surfaced as `{ctx.execution_mode}` — selection contract in
-`context/references/execution-modes.md`) the judgement
-passes of this skill are dispatched to the read-only `reviewer` agent with a performance/operations
-dimension brief, and this skill owns synthesis. The scripted scanners
-(`scripts/build-findings.sh`) are deterministic and run identically in both modes.
-
-## Severity
-
-Use the shared five-point scale (`context/references/severity.md`) with the
-performance-specific calibration anchors, the storefront-vs-admin bias, and the
-profile-backed severity bands in `references/severity-perf.md`.
 
 ## Acceptance Criteria
 
