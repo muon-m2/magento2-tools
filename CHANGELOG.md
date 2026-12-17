@@ -8,8 +8,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-First two parts of 3.0.0: shared foundations, and one set of flags, approvals and report names in
-every skill.
+First three parts of 3.0.0: shared foundations; one set of flags, approvals and report names in every
+skill; and the same work for fewer tokens.
 
 ### Added
 - **Shared script library** (`context/scripts/lib/common.sh`): every script answers `--help`, and
@@ -25,6 +25,14 @@ every skill.
 - **Commands** `/magento2-tools:a11y`, `:breeze` and `:migrate`. `/scaffold` reaches every generator.
 - **Reviewer dimensions** for accessibility and Marketplace readiness.
 - **Authoring standard** (`docs/authoring-standard.md`) for SKILL.md files, scripts and versions.
+- **Wiring lookup:** `context/scripts/wiring-query.sh` shows which plugins, observers, preferences and other
+  declarations touch a class, event, table, route, layout handle, topic or module. Its index checks itself
+  against the files on every call, and a gap is reported.
+- **Task brief:** `context/scripts/task-brief.sh` summarises a module for a subagent: files, extension points,
+  dependents and risks.
+- **Theme presets** for Luma, Hyva, Breeze and custom themes, with project corrections in `.claude/m2/themes/`.
+  The context JSON has a new `theme.chain`: the active theme and its parents.
+- **feature:** a finished task also gets a check mark in the Task Dependency Graph of `plan.md`.
 
 ### Changed
 - **Report file names (breaking for scripts that look for them):** every report is now
@@ -56,6 +64,16 @@ every skill.
   directory, `triage` and `audit` read only the newest report of each kind.
 - **marketplace** checks one module. The site scope it documented never existed; `SCOPE=site` exits 2.
 - **feature:** per-task commits start with `[feature]`, not `[feature-implement]`.
+- **Less to read:** skill descriptions are about 40% shorter and skill bodies 12% shorter, rules that many
+  skills share are in one file, and a reviewer reads 12 to 20 KB of rules, not 37. Skills reuse the project
+  context that is already in the conversation, and show the exact script commands.
+- **One source per template:** `module-create` uses the templates of the specialised skills, and `breeze-theme`
+  two of `frontend`. Move your own copies in `.claude/m2/templates/` to the folder of the skill that owns them.
+- **module-create:** the data provider of a form is `Model/{Entity}/DataProvider.php`. A queue surface also
+  generates the message, handler and publisher, and uses the `db` connection unless you have RabbitMQ.
+- **module-create:** the creation check fails on template text that was not filled in, and starts the PHP
+  container once, not once per file.
+- **explorer agent:** starts from the wiring lookup, and searches files only when that is incomplete.
 
 ### Fixed
 - **Wrong container:** without a configured container, any running one with a name such as `*-php` was
@@ -88,6 +106,19 @@ every skill.
 - **Verdicts:** `audit` and `marketplace` no longer say PASS when a scanner failed. The verdict is then
   CONDITIONAL. A tool that is not installed is listed in the report as before.
 - **Context file:** `perf-audit`, `deploy`, `debug` and `i18n` scripts keep the caller's `CONTEXT_FILE`.
+- **admin-form, saving:** the generated Save controller wrote every posted value to the record, also columns
+  the form does not show, and cleared columns the form does not have. It now writes only the fields in its
+  `EDITABLE_FIELDS`. Forms generated earlier: replace `$model->setData($data)` in `Save.php` with `addData()`
+  of an explicit list of the form's fields.
+- **module-create, graphql:** resolvers call `getEntityId()`, which the generated interface has.
+- **module-create:** the queue surface generates the message interface that its consumer uses, and the schema
+  whitelist command uses the project's Magento CLI.
+- **admin-form, admin-listing:** the verify scripts fail when they found nothing to check. They said OK.
+- **frontend, a11y-audit:** a child of a Hyva theme is recognised whatever its name. `frontend` runs the Hyva
+  build in `web/tailwind` and creates no LESS file there.
+- **audit:** a custom `--docs-root` reaches the scanner scripts.
+- **debug:** traces work in projects with a very long list of XML files, and say which file they could not read.
+
 
 ## [2.4.3] — 2026-12-16 — Python no longer loads modules from your project
 
