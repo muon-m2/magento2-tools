@@ -42,6 +42,8 @@ Drives a Magento 2 feature or change from analysis to tested, reviewed, reported
 - **Deploy delegation.** D* tasks delegate to `deploy` (module list + environment); `feature` never runs `bin/magento` itself.
 - **One artifact home.** Never invoke a sub-skill without `--docs-root=.docs/{FeatureName}`: all reports of the run belong
   in the feature folder (`context/references/artifact-layout.md`).
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Only the
+  `plan.md` checklist decides what is done.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 - **Source of truth.** Never scan unrelated modules under `app/code`, `vendor/` or Magento core to learn how something is
@@ -70,7 +72,9 @@ request is a new feature.
     3. Announce the feature: name, mode (from blueprint), and a summary of completed vs
        pending tasks from `plan.md`'s **Current State** checklist (`[x]` vs `[ ]`,
        and the next unchecked task).
-    4. Jump directly to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the blueprint
+    4. Write on to the folder's open run manifest (`run-manifest.sh open feature`), else start one. Its absence
+       never blocks a resume.
+    5. Jump directly to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the blueprint
        and plan approvals. All Phase 5 rules apply unchanged.
 
 ### Phase 1 — Elicit and Analyze
@@ -86,7 +90,7 @@ Pick the mode, resolve `{Vendor}` (`{ctx.vendor}`, never hardcoded), ask in one 
 
 4. Create the feature folder `{ctx.docs_root}/{FeatureName}/` if it does not exist (anchored at the
    project root per the **Artifact location** rule — never under `{ctx.magento_root}`). Read
-   `references/feature-folder-structure.md` first.
+   `references/feature-folder-structure.md` first. Start the run manifest with `DOCS_ROOT=.docs/{FeatureName}`.
    **Write** the blueprint to `.docs/{FeatureName}/blueprint.md` with `Status: Awaiting Approval`
    as the first line. Never present a blueprint that has not been saved. Fill `{skill_versions}`, here and in
    `plan.md`, with the output of
@@ -129,7 +133,7 @@ re-run a task marked `[x]`.
 
 #### Environment context (resolve once, before Phase 5 tool steps)
 
-Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). `{runner}` = `{ctx.runner}`, `{magento}` = `{ctx.magento_cli}` (null ⇒ manual next steps), tools = `{ctx.tools.*}` (null ⇒ skip and report). Never hardcode a runner.
+Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Never hardcode a runner.
 
 Work through the approved tasks in dependency order; `Parallel: yes` tasks may run as sub-agents (`references/task-breakdown-guide.md`).
 
@@ -151,11 +155,11 @@ once per wave.
 
 #### Fallback discipline (applies to every delegating task below)
 
-Fall back inline only when the `Skill` call actually fails; then keep the type prefix (never relabel to `X`), generate from the skill's own `references/`, and record the failure on the `Skill:` line. `D*` never runs inline.
+On an inline fallback keep the type prefix (never relabel to `X`), generate from the skill's own `references/`, and record the failure on the `Skill:` line. `D*` never runs inline.
 
 #### Task types (M*, X*, R*, T*, E*, G*, I*, C*, L*, Q*, V*, D*)
 
-Each delegates with `--docs-root=.docs/{FeatureName}`.
+Each delegates with `--docs-root=.docs/{FeatureName}`, and `--parent=<run id>` where the skill's Inputs list it.
 
 ### Phase 6 — Test
 
@@ -174,6 +178,7 @@ After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 ```
 /feature "<feature request(s)>" | resume ./.docs/<FeatureName>
          [--mode=hotfix|extend|spike] [--tdd|--no-tdd] [--per-task-commits] [--dry-run]
+         [--parent=<run id>]
 ```
 
 Without `--mode`, the request's wording picks the mode (`references/modes.md`).
@@ -183,13 +188,12 @@ Shared flags and old spellings: `context/references/cli-contract.md`. This skill
 
 Each feature lives in `.docs/{FeatureName}/` at the project root: `blueprint.md`, `plan.md`, the task
 records, the Phase 7A documents and `report.md`, which is also printed. Sub-skill reports nest by
-category, e.g. `.docs/{FeatureName}/reviews/`. Full tree: `references/feature-folder-structure.md`.
+category, e.g. `.docs/{FeatureName}/reviews/`.
 
 ## Reference Files
 
 Besides the files each phase names:
 
-- `references/core-rules-detail.md` — the long form of a Core Rule.
 - `references/mode-hotfix.md`, `mode-extend.md`, `mode-spike.md` — only the chosen mode.
 - `references/feature-blueprint-format.md` — Phase 2; `references/module-schema-guide.md` — Phase 3.
 - `references/tdd-mode.md`, `references/per-task-commits.md` — only when that option is on.
@@ -222,10 +226,8 @@ Besides the files each phase names:
 
 ## Related Skills
 
-Invoke them with the `Skill` tool, never through a separate agent, which would lose the conversation.
-
-Task types: `module-create` M*, `review` R* (`--diff`), `test-generate` T* and 6A, `eav-attribute` E*, `graphql` G*,
-`extension-point` I*, `system-config` C*, `cli-command` L*, `message-queue` Q*, `lint` V*, `deploy` D* and 6B fixes.
+Invoke them with the `Skill` tool, never through an agent, which would lose the conversation. The skill of each task
+type is in `references/phase5-task-types.md`.
 
 Smoke findings (6B S9): `fix` by default, `debug` for error signals, `perf-audit` for slow or N+1, `security` for ACL and
 CSRF, `frontend` for storefront changes, `data-migration` for patches. Phase 7A: `docs`, per module.

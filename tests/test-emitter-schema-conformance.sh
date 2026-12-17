@@ -85,11 +85,11 @@ PY
 PYRC=$?
 [ "$PYRC" -eq 0 ] || FAIL=1
 
-# schemaVersion 1.1 — every finding carries a stable fingerprint, and the two
+# schemaVersion 1.2 — every finding carries a stable fingerprint, and the two
 # remediation-cycle output kinds are accepted.
 VER="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["schemaVersion"])' "$OUT_JSON")"
-if [ "$VER" != "1.1" ]; then
-    echo "FAIL: schemaVersion is '$VER', expected '1.1'"
+if [ "$VER" != "1.2" ]; then
+    echo "FAIL: schemaVersion is '$VER', expected '1.2'"
     FAIL=1
 fi
 

@@ -33,7 +33,8 @@ to the name. Skills with their own report template
 Sources: templates + references[ + docs]; no unrelated modules scanned.
 ```
 
-- `{skill_versions}` is the output of `context/scripts/skill-version.sh <skill> context`.
+- `{skill_versions}` is the output of `context/scripts/skill-version.sh <skill> context`: skill and plugin
+  versions, and the run id inside a recorded run.
 - A check that did not run is listed with its reason. Never leave it out.
 - Add a section only for what the reader cannot see in the files, such as a decision taken.
 - A dry run is titled `Dry run: …` and its Files table says "would be created".

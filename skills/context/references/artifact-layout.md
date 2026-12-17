@@ -132,6 +132,11 @@ It is hand-maintained and belongs in version control. When the output root is gi
 suppressions are local only and reset on the next clone — `triage` warns and suggests
 moving it to `.claude/m2/waivers.yml`, which is read when this file does not exist.
 
+## Run manifests
+
+`{output_root}/runs/{run id}.json` is the record of one run, not a report: `run-manifest.md`. What a run needs to be
+continued and no report holds, such as the approved plan of `upgrade`, is beside it in `{output_root}/runs/{run id}/`.
+
 ## Orchestrated runs
 
 `feature` sets `--docs-root=.docs/{FeatureName}` on every sub-skill

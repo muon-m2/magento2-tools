@@ -478,6 +478,7 @@ end of its name, so an earlier one is never replaced:
 ├── remediation/{Vendor}_{Module}-plan-{date}.*      # triage remediation plan
 ├── remediation/{Vendor}_{Module}-report-{date}.md   # remediate run report
 ├── audits/{Vendor}_{Module}-closure-{date}.*        # audit --compare closure diff
+├── runs/{run id}.json                             # one record per run: phases, approvals, files, where it stands
 ├── findings/waivers.yml                            # INPUT: per-fingerprint suppressions
 ├── findings/history.jsonl                          # audit: one line per audit, for the trend
 ├── upgrades/{Vendor}_{Module}-upgrade-{from}-to-{to}-{date}.*

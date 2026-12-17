@@ -24,6 +24,8 @@ module defect.
 - Evaluate code style, PHPDoc, DRY, SOLID, KISS, and SRP as maintainability criteria; only escalate when they create
   concrete risk or violate Magento standards.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -94,7 +96,7 @@ Read the project's house rules, `.claude/m2/rules.md` in the project root, when 
   then run the shared emitter, which writes both:
 
   ```bash
-  SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> DIFF_REF=<ref> \
+  M2_RUN_ID=<run id> SKILL_NAME=review OUTPUT_KIND=review BASENAME_KIND=review MODE=<full|quick|diff> DIFF_REF=<ref> \
   SKILL_VERSION="$(bash "${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh" review | sed 's/.*@//')" \
   FINDINGS_FILE=<findings.json> TARGET_MODULE=<Vendor_Module> TARGET_PATH=<path> \
   OUTPUT_DIR="${DOCS_ROOT_ARG:-.docs}/reviews" \
@@ -102,10 +104,8 @@ Read the project's house rules, `.claude/m2/rules.md` in the project root, when 
   ```
 
   `DIFF_REF` counts only with `MODE=diff`: the ref `diff-scope.sh` compared with.
-  `DOCS_ROOT_ARG` is the resolved `--docs-root` value. Run it from the project root: an in-`src/` cwd
-  would write into the Magento tree.
-  It prints `wrote <path>`. The other files take that base name: a second run of the day gets `-2`
-  (`context/references/artifact-layout.md`, "Several runs on one day").
+  `DOCS_ROOT_ARG` is the resolved `--docs-root` value. Run it from the project root, never from `src/`.
+  It prints `wrote <path>`. The other files take that base name: a second run of the day gets `-2`.
 - **Markdown:** write it from `references/report-template.md`. Read `references/evidence-citation.md` first for a finding
   that rests on a grep match, XML, a missing file or more than one file.
 - **Printing** follows `--format`: `markdown` by default, `json` when another skill called. `html`
@@ -124,8 +124,7 @@ Read the project's house rules, `.claude/m2/rules.md` in the project root, when 
   introduces, never fix it silently.
 - Add/update tests for behaviour changes.
 - Save a second report as in Phase 5, emitter first. It gets the next free base name, so the first one
-  stays. It summarises resolved findings, items delegated to other skills (naming the skill per item),
-  and residual risk.
+  stays. It names resolved findings, items delegated (and to which skill) and residual risk.
 
 ## Execution Mode
 
@@ -201,7 +200,7 @@ bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/route-finding.sh --skill=revie
 
 ```
 /review --module=<Vendor>_<Module> | <path> [--diff[=<ref>]] [--quick] [--no-tier-3]
-        [--format=markdown|html|json|sarif] [--agents|--inline] [--docs-root=<path>]
+        [--format=markdown|html|json|sarif] [--agents|--inline] [--docs-root=<path>] [--parent=<run id>]
 /review --explain=<rule-id>
 ```
 

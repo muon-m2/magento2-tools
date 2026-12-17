@@ -219,6 +219,10 @@
           }
         }
       ],
+      "properties": {
+        "pluginVersion": "0.0.0",
+        "runId": "20261216T181500Z-review-a1b2c3"
+      },
       "taxonomies": [
         {
           "name": "CWE",

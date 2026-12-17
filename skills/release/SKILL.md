@@ -27,6 +27,8 @@ Cut a release for a Magento 2 module that lives in this repo.
   user approval.
 - **Never push to main without authorization.** This skill respects the project's branch
   protection rules.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -120,7 +122,7 @@ Read `references/publish-targets.md` when the target needs a step. Mostly a no-o
 
 ```
 /release --module=<Vendor>_<Module> [--version=X.Y.Z] [--no-publish] [--no-github-release] [--simple-tag]
-         [--dry-run] [--docs-root=<path>]
+         [--dry-run] [--docs-root=<path>] [--parent=<run id>]
 ```
 
 A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and the limits of `--yes`:

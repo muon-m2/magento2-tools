@@ -57,6 +57,8 @@ building new behaviour, this skill orchestrates closing known defects.
   `context/references/fix-routing.md` and re-run `triage`.
 - **One artifact home.** Pass the **same** `--docs-root=<path>` to every sub-skill.
 - **Output budget.** Follow `context/references/output-budget.md` — targeted reads, summary-first test/lint output, long logs to files.
+- **Run record.** Keep the run manifest as `context/references/run-manifest.md` §"Use in a skill" says. Read that section
+  in Phase 0.
 - **Shared rules.** Run scripts, do not read them: `--help` shows the inputs. Open a reference at the phase that names
   it, not before. Full text, for a doubtful case: `context/references/shared-rules.md`.
 
@@ -66,12 +68,17 @@ building new behaviour, this skill orchestrates closing known defects.
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`); capture `vendor`, `docs_root`, `runner` and `theme.breeze`.
 
+**Unfinished run.** First look for one as `context/references/run-manifest.md` §"Find an unfinished run"
+says, and ask: continue, start fresh, or stop. The question
+names each gate that "continue" would confirm. Nothing else carries one over.
+A continued run works on the plan and the branch it was started with, not on the newest plan.
+
 Then resolve the working branch:
 
 | Current branch | Action |
 |---|---|
 | default (`main`/`master`) or detached | Create `remediation/{slug}` from it. |
-| already `remediation/*` | Reuse it — this is a resumed run. |
+| already `remediation/*` | Reuse it. |
 | any other feature branch | Ask once whether to branch or to continue on it. |
 
 `{slug}` is the plan's target module lower-kebab plus the date and run number in the plan's file
@@ -136,7 +143,7 @@ evidence, so the owning skill does not re-derive the diagnosis, and says that th
 so the owner does not ask again:
 
 ```
-fix --from-finding=<plan.json>#<finding-id> --docs-root=<root>
+fix --from-finding=<plan.json>#<finding-id> --docs-root=<root> --parent=<run id>
 ```
 
 and, for a generator owner, the finding's evidence and recommendation plus the same
@@ -193,7 +200,8 @@ say.
 
 Write the run report to `{output_root}/remediation/{Vendor}_{Module}-report-{date}.md` (a second one
 that day: `…-2`) from
-`templates/report.md`: per-batch outcomes, deferred findings with reasons, the **human action
+`templates/report.md` (`{skill_versions}`: `${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh remediate
+<each owner> context`): per-batch outcomes, deferred findings with reasons, the **human action
 items** (credential rotations first), the link to the closure document, and residual risk.
 
 Then summarise in the conversation: what closed, what is still open, what a human must do
@@ -204,6 +212,7 @@ next. Never claim a clean run from an unverified batch.
 ```
 /remediate [--module=<Vendor>_<Module>] [--from=<plan.json|audit.json>] [--batch=<owner,…>]
            [--dry-run] [--yes] [--no-closure] [--docs-root=<path>]
+           [--parent=<run id>]
 ```
 
 A bare `<Vendor>_<Module>` argument works too. Shared flags, old spellings and the limits of `--yes`:

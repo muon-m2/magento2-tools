@@ -5,6 +5,10 @@ Branch: `remediation/{slug}`
 Plan: `{path}` (triage, {YYYY-MM-DD})
 Baseline report: `{path}`
 Closure: `{path}` — or **not verified** (`--no-closure`)
+Run: {started in one go | continued on {YYYY-MM-DD}, with what had changed}
+Skill versions:
+
+{skill_versions}
 
 ## Run Summary
 
