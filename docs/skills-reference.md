@@ -462,7 +462,9 @@ End-to-end feature orchestrator: elicit → blueprint (gate) → module schema �
 Resumable via `.docs/{FeatureName}/plan.md` checkboxes.
 
 - **Invocation:** any "add/build/implement" request; resume with an explicit
-  *"resume ./.docs/{FeatureName}"*.
+  *"resume ./.docs/{FeatureName}"*. Or a path to a plan file in any layout, with the step in your
+  own words or without one (`/magento2-tools:feature docs/vendor-plan.md step 3`): the skill
+  picks the step, or proposes the next one that is not started, and never edits the file.
 - **Opt-ins:** per-task commits via `--per-task-commits`, a `CLAUDE.md` line, or
   `MAGENTO2_FI_PER_TASK_COMMITS=1`; **test-first (TDD) mode** via `--tdd`,
   `Feature implement: tdd = on`, or `MAGENTO2_FI_TDD=1` (default off, `spike` exempt) —
@@ -470,7 +472,7 @@ Resumable via `.docs/{FeatureName}/plan.md` checkboxes.
   become the RED test list, `T*` becomes a coverage top-up); production smoke only with
   `Allow smoke on production: true` in `CLAUDE.md`.
 - **Outputs:** `.docs/{FeatureName}/` — blueprint, plan, task records, smoke reports,
-  final report, optional HTML guides.
+  final report, optional HTML guides; `request.md` for a run started from a file.
 - **Related:** delegates to nearly every other skill; smoke findings auto-route to
   `fix` / `debug` / `perf-audit` / `security` / `frontend` /
   `data-migration`.
