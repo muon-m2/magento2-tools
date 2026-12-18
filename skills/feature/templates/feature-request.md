@@ -1,4 +1,4 @@
-Source: {path of the file as the user gave it} — {the unit, named as the file names it}
+Source: {path of the file, relative to the project root} — {the unit, named as the file names it}
 Source read: {YYYY-MM-DD}
 
 # {Feature Name} — Feature Request

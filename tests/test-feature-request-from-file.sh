@@ -29,6 +29,16 @@ for token in 'templates/feature-request.md' 'Not stated' 'Source:' 'says what to
              'AskUserQuestion' 'requested' 'in progress' 'done' 'Depends on' 'Under `--dry-run`'; do
     has "$REF" "$token"
 done
+# rules that keep existing work: each one named by its own words, so that dropping or inverting it fails here
+for token in 'it is the request already' 'not copied into `request.md`' '| A folder with `request.md` only | requested |' \
+             'Match the path first' 'Never guess' 'more than one' 'Never treat the path as an inline request' \
+             'Do not create a second folder' 'Do not write it again' 'never write over' 'do not write into it'; do
+    has "$REF" "$token"
+done
+has "$TPL" 'relative to the project root'
+has "$SKILL" 'nothing to resume and stop'
+has "$SKILL" '`/request.md`'
+has "$SKILL" '`blueprint.md` or task records'
 
 # the skill and its other references point at it
 has "$SKILL" 'references/request-from-file.md'
