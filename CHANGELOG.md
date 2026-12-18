@@ -6,6 +6,22 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.3.1] — 2026-12-18 — The edges of a feature run from a plan file
+
+Small corrections to 3.3.0.
+
+### Fixed
+- **feature:** with no step named, a step that was requested but never planned is proposed again. Before, it was
+  skipped as if it were started.
+- **feature:** `--dry-run` with a step name that fits no step, or more than one, lists the steps and stops. Before,
+  the rule said to ask, and a dry run asks nothing.
+- **feature:** after the final report of a resumed run, the steps that remain are read from the plan file again.
+- **feature:** a file with several steps is no longer read as "several specs, run the first": the step you name is
+  the one that runs.
+- **feature:** "nothing to resume" for a folder that holds only a `request.md` names that file as the way to go on.
+- **feature:** the mode is picked after the file is read, and the `Requested by:` line of the blueprint cites
+  `request.md` also when the run was compacted before Phase 2.
+
 ## [3.3.0] — 2026-12-18 — A feature starts from a plan file
 
 A long-term plan with several steps, each of them one Magento feature, can be given to `feature` as a file. The plan

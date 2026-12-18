@@ -18,7 +18,8 @@ an edge case of a Core Rule.
 
 **Goal:** understand the feature well enough to write a complete blueprint.
 
-0. **Pick a mode.** Read `references/modes.md`, then the file of the chosen mode that its table names
+0. **Pick a mode.** A request that is a file has no wording to judge yet: do step 2 first, and
+   pick the mode from `request.md`. Read `references/modes.md`, then the file of the chosen mode that its table names
    (none for `feature`). Choose `feature` (default), `hotfix`,
    `extend`, or `spike` based on the request. State the chosen mode explicitly:
    > Mode: `hotfix`. Skipping Phases 3-4 — small change scope.

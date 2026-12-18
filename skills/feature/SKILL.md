@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 2.19.0
+version: 2.19.1
 description: >-
   Build, add, change or implement Magento 2 functionality end to end, from one change to a
   multi-module integration: blueprint, plan, code, review, tests, report. Also resumes a
@@ -65,24 +65,23 @@ Only when the request names a feature folder. Never scan `.docs/` for one.
 3. A path is present:
     1. Resume only a folder that has a `plan.md`. Without one, a path to an existing file that is not the folder's
        `blueprint.md` or task records is the request (Phase 1, `references/request-from-file.md`); anything else:
-       say there is nothing to resume and stop.
+       say there is nothing to resume, name its `request.md` if it has one, and stop.
     2. Verify `.docs/{FeatureName}/blueprint.md` exists and read its `Status:` line.
-        - `Status: Complete` — say that the feature is done and ask whether to extend it (another mode) first.
+        - `Status: Complete` — say the feature is done and ask whether to extend it (another mode).
         - `Status: Awaiting Approval` — present the existing blueprint + plan and go to the Phase 4 approval prompt.
         - `Status: Approved` or `Status: In Progress` — go on to step 3.
-    3. Announce the feature: name, mode (from the blueprint), the done and pending tasks of the **Current State**
+    3. Announce the feature: name, mode, the done and pending tasks of the **Current State**
        checklist in `plan.md`, and the next unchecked task.
     4. Write on to the folder's open run manifest (`run-manifest.sh open feature`), else start one. Its absence
        never blocks a resume.
-    5. Jump directly to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the blueprint
-       and plan approvals.
+    5. Jump to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the two approvals.
 
 ### Phase 1 — Elicit and Analyze
 
 Pick the mode, resolve `{Vendor}` (`{ctx.vendor}`, never hardcoded), ask in one batch, state your understanding.
 **Read `references/phase1-4-design.md` before starting this phase.**
 
-**Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). After Phase 7B, `AskUserQuestion`: "N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of context)" Options: **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>` to run after `/clear`; **Continue here** — proceed to the next spec in place. Never hard-stop; no queue file.
+**Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). A request file: `references/request-from-file.md` §5 picks. After Phase 7B, `AskUserQuestion`: "N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of context)" Options: **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>` to run after `/clear`; **Continue here** — the next spec in place. Never hard-stop; no queue file.
 
 ### Phase 2 — Feature Blueprint (APPROVAL GATE)
 
@@ -95,11 +94,11 @@ Pick the mode, resolve `{Vendor}` (`{ctx.vendor}`, never hardcoded), ask in one 
    as the first line. Fill `{skill_versions}`, here and in
    `plan.md`, with the output of
    `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh feature context`.
-5. **Confirm the file is on disk** (read it back), then present the complete blueprint to the user
-   and cite its path: *"Blueprint saved to `.docs/{FeatureName}/blueprint.md` — review there or below."*
-6. Before accepting approval, scan section 12 (Open Questions). Present a blocking, unresolved question with the blueprint
+5. **Confirm the file is on disk** (read it back), then present the complete blueprint and cite its path:
+   *"Blueprint saved to `.docs/{FeatureName}/blueprint.md` — review there or below."*
+6. Before approval, scan section 12 (Open Questions): present a blocking, unresolved question with the blueprint
    and wait for the answer, the one exception to "ask once".
-7. **Wait for explicit approval.** Do not proceed to Phase 3 until the user approves the blueprint.
+7. **Wait for explicit approval.** Do not start Phase 3 until the user approves the blueprint.
    If the user requests changes, revise, save again, and re-confirm on disk before presenting.
 
 ### Phase 3 — Module Schema

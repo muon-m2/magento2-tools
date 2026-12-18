@@ -46,9 +46,10 @@ path matches and the unit is not a clear match: show both and ask.
 ## 5. Pick the unit
 
 - **A step was named:** match it. If it matches no unit, or more than one, show the units and ask. Never guess.
-- **None was named:** show the units with their status, propose the first that is not started, and confirm with one
-  `AskUserQuestion`. A file of one unit needs no confirmation. Under `--dry-run` nothing is asked: take the proposed
-  unit and say which one it is.
+- **None was named:** show the units with their status, propose the first that is not started or only requested, and
+  confirm with one `AskUserQuestion`. A file of one unit needs no confirmation.
+- **Under `--dry-run` nothing is asked.** No step named: take the proposed unit and say which one it is. A named step
+  that matches no unit, or more than one: list the units and stop.
 - **Every unit is done:** say so and stop.
 
 ## 6. The unit already has a folder
@@ -84,5 +85,7 @@ now; Phase 2 finds it there. The path in `Source:` is relative to the project ro
 
 The `Requested by:` line of the blueprint cites `request.md` and its `Source:`.
 
-After 7B, when units of the file are not started, the multi-spec ask (SKILL.md, Phase 1) names them and prints
-`/magento2-tools:feature <path>` as the next command.
+After 7B, when units of the file are not started or only requested, the multi-spec ask (SKILL.md, Phase 1) names
+them and prints `/magento2-tools:feature <path>` as the next command. The list of units is not in the conversation
+any more (a resumed run, a compaction): read the file named in `Source:` again and repeat sections 3 and 4. A named
+step never makes the run take a second unit: the rest waits for that ask.
