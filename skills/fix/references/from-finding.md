@@ -91,11 +91,13 @@ input to the RCA, never a substitute for it.
 | Invoked | Gate |
 |---------|------|
 | Standalone (`/fix --from-finding=…`) | Unchanged — present the RCA and wait for explicit approval. |
+| By `feature`, from its Phase 6 smoke loop (`--parent` is a `feature` run) | Covered by the approved plan. The RCA is written and shown, and this skill goes on without asking. A fix that changes code outside the modules of that plan still asks. |
 | By `remediate` | Delegated upward. The RCA is drafted and included in the batch presentation; `remediate` takes **one** approval for the whole batch, then this skill proceeds without re-prompting per finding. |
 
 This mirrors the carve-out `review` already documents: *when invoked from another
 skill, return to the caller instead of routing; the caller owns remediation.* The user still
-approves before any production code changes — once per batch instead of once per finding.
+approves before any production code changes — once per batch instead of once per finding, or once
+for the plan of the feature whose smoke test found the defect.
 
 ### Phases 4–7 — unchanged
 

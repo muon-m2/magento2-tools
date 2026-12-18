@@ -6,6 +6,13 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.2.0] — 2026-12-17 — A smoke-test fix inside a feature run asks no second time
+
+### Changed
+- **fix, feature:** when `feature` sends a finding of its Phase 6 smoke test to `fix`, the root-cause analysis is
+  still written and shown, but `fix` no longer waits for an approval: the plan you approved covers it. A fix that
+  would change code outside the modules of that plan still asks. Called by itself, `fix` asks as before.
+
 ## [3.1.1] — 2026-12-17 — PHP checks in the container, also for admin forms and grids
 
 Small corrections to 3.1.0 for projects whose PHP runs in a container.

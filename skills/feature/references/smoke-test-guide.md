@@ -67,6 +67,10 @@ mapping is deterministic — do not pick the skill ad-hoc.
 | Schema / patch issue | `data-migration` or direct edit | Direct edit only for trivial cases; data-migration for anything reseed-y. |
 | Anything else | `fix` | Default. |
 
+Invoke `fix` with `--parent=<run id>` and say that the plan is approved. It writes and shows its root-cause
+analysis and does not ask again: the approved plan covers the fix of what the feature broke. It still asks when
+the fix would change code outside the modules of the plan.
+
 After each fix, **re-deploy** via `deploy` if any PHP, XML, JS, or template file changed,
 then re-enter Phase 6 from 6A.
 
