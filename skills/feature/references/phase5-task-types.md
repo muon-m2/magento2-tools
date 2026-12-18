@@ -50,7 +50,8 @@ sanctioned — and the surfaces where it is not. For each task:
 
 The user approved the plan, so a task in it is approved. Say so when you invoke its skill, and the
 skill does not ask again (`context/references/approval-gate.md`). The same holds for
-`test-generate` in Phase 6 and `docs` in Phase 7, which the plan block names. `deploy` keeps its own gate.
+`test-generate` in Phase 6 and `docs` in Phase 7, which the plan block names, and for `fix` when the Phase 6
+smoke loop sends it a finding: it writes and shows its root-cause analysis and goes on. `deploy` keeps its own gate.
 
 ## Fallback discipline (applies to every delegating task below)
 

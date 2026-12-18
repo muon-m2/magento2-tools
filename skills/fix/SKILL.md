@@ -1,6 +1,6 @@
 ---
 name: fix
-version: 1.5.1
+version: 1.6.0
 description: >-
   Fix a Magento 2 bug end to end: reproduce, root cause, approval, minimal patch with a regression
   test. Use when the user reports a defect, error, crash, exception, unexpected behaviour or
@@ -20,7 +20,7 @@ root-cause analysis, the minimal fix, a regression test, and review.
   another flow only when the bug is genuinely untestable (regression-test rule below), and document why.
   The shared loop is in `context/references/tdd-discipline.md`.
 - **One approval gate.** Do not change any production code until the user approves the
-  root cause + proposed fix in Phase 3.
+  root cause + proposed fix in Phase 3. A caller can hold that approval: the two exceptions in Phase 3.
 - **Dry run.** `--dry-run` ends the run once the RCA is saved and shown, without asking. It creates
   no branch, test or commit, and runs a reproduction only if that changes no state
   (`references/rca-format.md` §"Dry Run").
@@ -132,6 +132,9 @@ Save the recipe to `{output_root}/bug-fixes/{slug}/reproduction.md`.
 7. Present RCA. **Wait for explicit approval**, per `context/references/approval-gate.md`.
    **Exception — invoked by `remediate`:** the RCA is still written, but the caller takes ONE approval for the whole
    batch and this skill does not ask again per finding. Invoked standalone, `--from-finding` keeps this gate.
+   **Exception — invoked by `feature` from its Phase 6 smoke loop** (`--parent` is a `feature` run, and the caller
+   says that the plan is approved): the RCA is still written and shown, but this skill does not ask. The approved
+   plan covers the fix of what the feature broke. A fix that changes code outside the modules of that plan still asks.
 
 ### Phase 4 — Patch + Regression Test (TDD)
 

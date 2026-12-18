@@ -432,7 +432,7 @@ Where each skill stops and waits for you:
 |-------|---------|-----------------|
 | `feature` | Blueprint (Phase 2); task plan (Phase 4); smoke-loop halt at 5 iterations | "proceed" / "approved"; halt: `retry` / `accept-known-issues <IDs>` / `abort` |
 | `feature` (multi-spec) | After Phase 7B, when the request named more than one spec: continue here or `/clear` first (recommends `/clear`) | pick an option |
-| `fix` | RCA before any production-code change | "proceed" / "approved" |
+| `fix` | RCA before any production-code change. Not asked again when `remediate` runs an approved batch, or when `feature` sends a smoke-test finding from its approved plan: the RCA is still written and shown | "proceed" / "approved" |
 | `module-create` | Module profile confirm (multi-surface); full plan confirm at ≥3 surfaces or ≥20 files; parallel creation always opt-in | confirmation |
 | `test-generate` | Test plan before generation | "proceed" |
 | `lint` | Fix plan before the fixers run (`--yes` does not open it) | "proceed" |

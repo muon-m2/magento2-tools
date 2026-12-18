@@ -102,7 +102,8 @@ Scripts: `${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1), `smoke-tail-since
 **The loop (S9 decision):** 0 Critical + 0 High → Phase 6 passes → Phase 7. ≥1 Critical/High and
 iteration < 5 → delegate fixes per `smoke-test-guide.md` §Fix Routing — passing
 `--docs-root=.docs/{FeatureName}` to whichever sub-skill handles the fix, per the **One artifact
-home** Core Rule — re-deploy via `deploy --docs-root=.docs/{FeatureName}` if code changed,
+home** Core Rule, and `--parent=<run id>` to `fix`, with the words that the plan is approved: `fix` then writes
+and shows its root-cause analysis and does not ask again — re-deploy via `deploy --docs-root=.docs/{FeatureName}` if code changed,
 then re-enter from 6A. ≥1 Critical/High and iteration == 5 →
 halt and prompt the user. Record each iteration via `templates/smoke-run-report.md` and keep
 `templates/smoke-findings.md` updated (stable finding IDs across iterations).
