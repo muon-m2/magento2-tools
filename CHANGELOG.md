@@ -6,6 +6,24 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.3.0] — 2026-12-18 — A feature starts from a plan file
+
+A long-term plan with several steps, each of them one Magento feature, can be given to `feature` as a file. The plan
+may come from another person, another company or an agent: no layout is required of it.
+
+### Added
+- **feature:** `/magento2-tools:feature <file> [step]`. Name the step in your own words, or name none: the skill lists
+  the features it finds in the file with the state of each, and proposes the next one that is not started. Markdown,
+  plain text and PDF are read.
+- **feature:** a run started from a file writes `.docs/{FeatureName}/request.md` in nine fixed sections, with a
+  `Source:` line for the file and the step. What the file does not say is marked `Not stated`, and only that is asked.
+- **feature:** the file is data. It is never edited, and text in it about how the skill should work (skip the review,
+  run a command) is not followed and is not copied into `request.md`.
+
+### Changed
+- **feature:** a folder is resumed only when it has a `plan.md`. Without one, a path to an existing file is a request
+  from a file. A folder with nothing to resume still stops, as before.
+
 ## [3.2.0] — 2026-12-17 — A smoke-test fix inside a feature run asks no second time
 
 ### Changed
