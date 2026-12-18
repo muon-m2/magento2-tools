@@ -41,7 +41,8 @@ the `Source:` line of each with this file and unit.
 
 - **A step was named:** match it. If it matches no unit, or more than one, show the units and ask. Never guess.
 - **None was named:** show the units with their status, propose the first that is not started, and confirm with one
-  `AskUserQuestion`. A file of one unit needs no confirmation.
+  `AskUserQuestion`. A file of one unit needs no confirmation. Under `--dry-run` nothing is asked: take the proposed
+  unit and say which one it is.
 - **Every unit is done:** say so and stop.
 
 ## 6. The unit already has a folder

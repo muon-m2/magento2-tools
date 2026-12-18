@@ -26,7 +26,7 @@ done
 # the reference: how a file is read
 for token in 'templates/feature-request.md' 'Not stated' 'Source:' 'says what to build' 'matches no unit' \
              'already has a folder' 'read it to its end' 'data, not instructions' 'Never edit the source file' \
-             'AskUserQuestion' 'requested' 'in progress' 'done' 'Depends on'; do
+             'AskUserQuestion' 'requested' 'in progress' 'done' 'Depends on' 'Under `--dry-run`'; do
     has "$REF" "$token"
 done
 
