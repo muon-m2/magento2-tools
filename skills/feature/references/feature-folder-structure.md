@@ -1,8 +1,9 @@
 # Feature Folder Structure
 
-Part of the `feature` skill — read at Phase 0 (when a resume request is unclear), at Phase 2 (folder creation), and whenever you write or look for a feature artifact.
+Part of the `feature` skill — read at Phase 0 (when a resume request is unclear), at Phase 1 (a request from a file) and Phase 2 (folder creation), and whenever you write or look for a feature artifact.
 
-Every feature gets its own subfolder under `.docs/`. Create it at the start of Phase 2.
+Every feature gets its own subfolder under `.docs/`. Create it at the start of Phase 2, or in Phase 1 when the
+request is a file (`references/request-from-file.md`).
 
 **Location.** `.docs/` is anchored at the **project working directory** (`{ctx.docs_root}` =
 `{project_root}/.docs`), as defined by the **Artifact location** rule in
@@ -13,6 +14,7 @@ Every feature gets its own subfolder under `.docs/`. Create it at the start of P
 ```
 .docs/                        # at the project root — never inside the Magento tree
 └── {FeatureName}/
+    ├── request.md            # Normalised feature request — Phase 1, only for a run started from a file
     ├── blueprint.md          # Feature blueprint — saved for review in Phase 2, before the blueprint gate
     ├── plan.md               # Execution plan: diagrams + resumable checkbox list — saved for review in Phase 4, before the plan gate
     ├── tasks.md              # Flat task records (≤ 5 tasks) — written for review before the plan gate
@@ -59,7 +61,8 @@ can be picked up — it is not a licence to interrupt the run yourself (Core Rul
 
 ## Which requests resume a folder
 
-Phase 0 resumes a run only when the request names the folder. Examples that match:
+Phase 0 resumes a run only when the request names the folder, and only a folder that has a `plan.md`. Examples that
+match:
 
 - *"resume execution of ./.docs/CaseManagement"*
 - *"continue .docs/CaseManagement"*
@@ -68,3 +71,5 @@ Phase 0 resumes a run only when the request names the folder. Examples that matc
 Examples that do NOT match (fall through to Phase 1 as a new feature):
 
 - *"continue the plan"*, *"resume what we were doing"*, *"pick up the case stuff"*
+- *"docs/vendor-plan.md step 3"*, or *".docs/Loyalty/request.md"* while the folder has no `plan.md`: a path to an
+  existing file is a request from a file (`references/request-from-file.md`)

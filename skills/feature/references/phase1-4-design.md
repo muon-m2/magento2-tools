@@ -9,7 +9,7 @@ an edge case of a Core Rule.
 
 | Phase | Always | Only when |
 |-------|--------|-----------|
-| 1 | `references/modes.md` | another mode than `feature`: its file, named there |
+| 1 | `references/modes.md` | another mode than `feature`: its file, named there; a request that is a file: `references/request-from-file.md` |
 | 2 | `references/feature-blueprint-format.md`, `references/feature-folder-structure.md` | — |
 | 3 | `references/module-schema-guide.md`, `module-create/references/surfaces.md` | — |
 | 4 | `references/task-breakdown-guide.md` | TDD on: `references/tdd-mode.md` |
@@ -36,8 +36,10 @@ an edge case of a Core Rule.
        Store `{Vendor}` and use it in all subsequent phases wherever a vendor prefix is needed.
        Never default to any hardcoded vendor name.
 
-2. Read `$ARGUMENTS`. If the request is fully specified (clear feature, scope, and constraints),
-   proceed directly to step 4.
+2. Read `$ARGUMENTS`. A request that is a file (a path, alone or with words that pick a part of it): read
+   `references/request-from-file.md` and do what it says first; the `request.md` it writes is the request, and its
+   section 9 is the question batch of step 3. If the request is fully specified (clear feature, scope, and
+   constraints), proceed directly to step 4.
 3. If the request is ambiguous, ask a single batch of 3–6 targeted questions. Choose from:
     - What business problem does this solve? (if not stated)
     - Which Magento areas are involved? (checkout, catalog, customer, order, inventory, EAV, …)
