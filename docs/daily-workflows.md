@@ -14,6 +14,7 @@ changes"*, *"deploy these modules to staging"*.
 |------|-------|--------------------|
 | Fix a reported defect | `fix` | `/magento2-tools:fix "500 on checkout when…"` |
 | Build / change a feature | `feature` | *"Implement a store-pickup-notes feature"* |
+| Build the next step of a long-term plan | `feature` | `/magento2-tools:feature docs/vendor-plan.md` |
 | Resume an interrupted feature | `feature` | *"resume ./.docs/StorePickupNotes"* |
 | Continue an interrupted fix, remediation or upgrade | the same skill | Call it again as before; it finds the run and asks |
 | Review code (full or diff) | `review` | `/magento2-tools:review --diff --module=Acme_Checkout` |
