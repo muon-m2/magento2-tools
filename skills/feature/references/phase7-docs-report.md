@@ -106,8 +106,8 @@ is **mandatory** in `feature` and `extend` modes, **reduced** in `hotfix` mode, 
 9. State explicitly: *"Feature implementation complete. See report above,
    `.docs/{FeatureName}/report.md`, and the documentation set under `.docs/{FeatureName}/`."*
 
-After 7B, if the request named more than one spec, or units of the request file are not started
-(`references/request-from-file.md` §9), run the **Multi-spec requests** ask from `SKILL.md` (Phase 1) before ending.
+After 7B, if the request named more than one spec, or the feature folder has a `request.md`
+(units of the request file may remain: `references/request-from-file.md` §9), run the **Multi-spec requests** ask from `SKILL.md` (Phase 1) before ending.
 
 ---
 

@@ -36,7 +36,16 @@ for token in 'it is the request already' 'not copied into `request.md`' '| A fol
     has "$REF" "$token"
 done
 has "$TPL" 'relative to the project root'
-has "$SKILL" 'nothing to resume and stop'
+has "$SKILL" 'nothing to resume'
+has "$SKILL" 'name its `request.md`'
+has "$SKILL" 'A request file: `references/request-from-file.md`'
+# the edges of a run from a file
+for token in 'not started or only requested' 'list the units and stop' 'read the file named in `Source:` again'; do
+    has "$REF" "$token"
+done
+has skills/feature/references/phase1-4-design.md 'pick the mode from `request.md`'
+has skills/feature/references/phase7-docs-report.md 'has a `request.md`'
+has skills/feature/references/feature-blueprint-format.md '`Requested by:`'
 has "$SKILL" '`/request.md`'
 has "$SKILL" '`blueprint.md` or task records'
 

@@ -154,6 +154,9 @@ Status: Awaiting Approval | Approved | In Progress | Complete
 
 Update the status line as the feature progresses through phases.
 
+`Requested by:` names the user or team. A run started from a file (the folder has a `request.md`) cites
+`request.md` and its `Source:` line there.
+
 ---
 
 ## Size Guidance
