@@ -1,6 +1,6 @@
 ---
 name: context
-version: 1.18.1
+version: 1.19.0
 description: >-
   Resolve the Magento 2 project context once: vendor prefix, edition, Magento and PHP version,
   runner (Docker or bare PHP), Magento CLI, theme, quality tools. Library skill: the other
@@ -125,7 +125,7 @@ The rest is shared. The skill or phase that needs one names it; do not read them
 | Names, PHP style, module hygiene, tokens | `naming.md`, `php-coding-style.md`, `module-hygiene.md`, `placeholder-schema.md` |
 | Findings | `finding-shape.md` to write one, `findings-schema.md` for emitters, `severity.md`, `fix-routing.md` |
 | Artifacts | `artifact-layout.md`, `run-report.md`, `run-manifest.md`, `run-resume.md`, `changelog-format.md`, `skill-versioning.md` |
-| Running a skill | `shared-rules.md`, `source-of-truth.md`, `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `output-budget.md` |
+| Running a skill | `shared-rules.md`, `source-of-truth.md`, `cli-contract.md`, `approval-gate.md`, `execution-modes.md`, `process-skills.md`, `hyva-skills.md`, `output-budget.md` |
 | Tests | `tdd-discipline.md`, `runtime-test-tooling.md` |
 
 ## Scripts

@@ -2,18 +2,44 @@
 
 declare(strict_types=1);
 
-/** @var Magento\Framework\View\Element\Template $block */
-/** @var Magento\Framework\Escaper $escaper */
+use Hyva\Theme\ViewModel\HyvaCsp;
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/** @var Template $block */
+/** @var Escaper $escaper */
+/** @var HyvaCsp $hyvaCsp */
+
+// Attributes hold only property and method names: the component then also runs in the CSP build of Alpine.
 ?>
 <div class="{vendor_lower}-{module_lower}__component"
-        x-data='{
-        label: "<?= $escaper->escapeJs($block->getData("label") ?: "") ?>",
-        setLabel(text) { this.label = text; }
-     }'
-        x-cloak>
+     x-data="init{Vendor}{Module}{Name}"
+     data-label="<?= $escaper->escapeHtmlAttr((string) $block->getData('label')) ?>"
+     x-cloak>
     <h2 class="text-2xl font-semibold" x-text="label"></h2>
-    <button class="bg-primary hover:bg-primary-darker text-white px-4 py-2 rounded"
-            @click="setLabel('Updated')">
+    <button type="button"
+            class="btn btn-primary"
+            data-label="<?= $escaper->escapeHtmlAttr(__('Updated')) ?>"
+            @click="setLabel">
         <?= $escaper->escapeHtml(__('Update')) ?>
     </button>
 </div>
+<script>
+    function init{Vendor}{Module}{Name}() {
+        return {
+            label: '',
+            init() {
+                this.label = this.$root.dataset.label || '';
+            },
+            setLabel() {
+                this.label = this.$el.dataset.label;
+            }
+        };
+    }
+    window.addEventListener(
+        'alpine:init',
+        () => Alpine.data('init{Vendor}{Module}{Name}', init{Vendor}{Module}{Name}),
+        {once: true}
+    );
+</script>
+<?php $hyvaCsp->registerInlineScript() ?>

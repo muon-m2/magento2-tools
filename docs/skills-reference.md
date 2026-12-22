@@ -144,9 +144,12 @@ first); appends to existing `webapi.xml`/`di.xml`/`acl.xml` rather than overwrit
 Theme-aware frontend scaffolding: theme, RequireJS module, Knockout component, Alpine
 component (Hyva), transactional email template, or static asset — one operation per
 invocation, always with the activating layout XML. Append-safe for
-`requirejs-config.js` and `email_templates.xml`. Hyva projects get Alpine, not KO.
+`requirejs-config.js` and `email_templates.xml`. Hyva projects get Alpine, not KO, written for
+Hyva's CSP theme. On Hyva there are five more operations: `tailwind-module`,
+`responsive-image`, `hyva-ui-component`, `hyva-cms-component`, `hyva-cms-field`. When
+[Hyva's own skills](configuration.md#hyvas-own-skills) are installed, they do the Hyva part.
 
-- **Invocation:** `<operation> --module=<Vendor>_<Module>`; the `theme` operation takes
+- **Invocation:** `<operation> --module=<Vendor>_<Module>`; `theme` and `hyva-ui-component` take
   `--theme=<Vendor>/<Theme>` instead.
 - **Phases:** operation plan → generate → verify (`xmllint`, `node --check`, project
   linter if present) → report with activation commands.

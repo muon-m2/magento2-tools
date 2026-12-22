@@ -88,8 +88,8 @@ scanned only when the module is registered — `bin/magento hyva:config:generate
 `app/etc/hyva-themes.json` from modules that hook the `hyva_config_generate_before`
 event, or the theme's `tailwind.config.js` lists the path explicitly. Otherwise utility
 classes in the widget template are silently dropped from the production CSS. Either
-register the module (see the Hyvä docs on Tailwind content settings) or use semantic
-classes styled by the theme.
+register the module with `frontend tailwind-module`, or use semantic classes styled by the
+theme.
 
 ## 12. Stale config after editing `widget.xml`
 

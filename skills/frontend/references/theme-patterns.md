@@ -20,7 +20,8 @@ For a custom theme, ask the user for the parent.
 ## File Layout
 
 On Hyva there is no `web/css/source/`: the child theme has a full copy of the parent's `web/tailwind/` instead, and
-`web/tailwind/hyva.config.json` names the parent theme's path, so that its templates are scanned too.
+`web/tailwind/hyva.config.json` names the parent theme's path, so that its templates are scanned too. Details, also
+for Tailwind 3: `hyva-tailwind.md`.
 
 ```
 app/design/frontend/{Vendor}/{Theme}/

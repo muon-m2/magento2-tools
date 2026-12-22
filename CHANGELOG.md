@@ -6,6 +6,25 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [3.4.0] — 2026-12-21 — Hyva's own skills are used when you have them
+
+### Added
+- **frontend, test-generate, feature:** on Hyva, the skills that Hyva publishes (`hyva-ai-tools`) do the Hyva part of
+  the work when they are installed for the project or the user. Each one is optional: without it the built-in patterns
+  are used, and the report names the missing skill. Approvals, dry runs, the runner and reports do not change.
+- **frontend:** Hyva operations `tailwind-module`, `responsive-image`, `hyva-ui-component`, `hyva-cms-component` and
+  `hyva-cms-field`. The last three need the Hyva skill.
+- **test-generate:** `--types=playwright` for a Hyva storefront, when the project has Playwright and
+  `hyva-playwright-test` is installed.
+- **review:** checks for Hyva templates: Alpine expressions that a strict CSP blocks, unregistered inline scripts,
+  modules missing from the Tailwind build.
+
+### Fixed
+- **frontend:** the Alpine template and patterns had expressions and arguments in attributes, which do not run under
+  `Hyva/default-csp`. They now work with both Hyva parents.
+- **context:** the Hyva preset named only the Tailwind 3 files. It now has those of Tailwind 4 too.
+- **feature:** `F*` frontend tasks were defined but had no execution rule. They now go to `frontend`.
+
 ## [3.3.1] — 2026-12-18 — The edges of a feature run from a plan file
 
 Small corrections to 3.3.0.

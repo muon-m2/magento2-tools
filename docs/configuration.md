@@ -174,6 +174,23 @@ second kind, when the plugin does not recognise the base of your theme. A list r
 after its name it is added. A file with a mistake stops the skill with the reason. All keys:
 [theme-detection.md](../skills/context/references/theme-detection.md#theme-presets).
 
+## Hyva's own skills
+
+Hyva publishes skills for AI agents: [hyva-ai-tools](https://github.com/hyva-themes/hyva-ai-tools). There is nothing to
+configure. When Claude Code lists such a skill, from the project or from your own `~/.claude/skills`, `frontend` and
+`test-generate` use it for the Hyva part of the work, also inside a `feature` run. Approvals, dry runs, the runner,
+new modules, review and reports work as always.
+
+Each skill is looked at by itself. Without one, the built-in patterns are used and the report says so. Only Hyva UI
+components, Hyva CMS components and fields, and Playwright tests need the Hyva skill. The plugin never installs one:
+
+```bash
+git clone https://github.com/hyva-themes/hyva-ai-tools.git
+./hyva-ai-tools/install-hyva-skill.sh hyva-alpine-component claude
+```
+
+The full list is in [hyva-skills.md](../skills/context/references/hyva-skills.md).
+
 ## `CLAUDE.md` hints
 
 Skills read your project's `CLAUDE.md` for these lines:

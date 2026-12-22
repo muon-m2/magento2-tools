@@ -29,10 +29,18 @@ Three rules govern any deferral:
 |---|---|---|
 | Safe parallel sub-agent dispatch (isolation, no shared state) | `superpowers:dispatching-parallel-agents` | `feature/references/task-breakdown-guide.md` § Parallel Execution |
 
-This is currently the **only** sanctioned deferral. The owned reference stays the authority on
+This is currently the **only** sanctioned deferral to a generic skill. The owned reference stays the authority on
 *what* may run in parallel (its Magento rules: never review-with-its-creation, never two tasks
 writing the same module); the generic skill only layers *how-to-dispatch-safely* mechanics on
 top. If it is absent, the owned section is complete on its own.
+
+## Domain skills: Hyva
+
+The policy above is about generic process skills. Hyva's own skills are the opposite case: domain knowledge from the
+vendor of the theme, more current than what this plugin ships. They are preferred for the Hyva part of a task when the
+session lists them. The process around it (gates, dry run, runner, module creation, review, report) stays owned here.
+Which skill, which baseline, and what wins: `hyva-skills.md`. Rule 1 holds, with one difference: Hyva UI and Hyva CMS
+have no baseline, and without their skill the operation stops and says so.
 
 ## Do NOT defer — the orchestrator owns these
 

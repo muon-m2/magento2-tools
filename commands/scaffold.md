@@ -12,7 +12,7 @@ Match the request to the generator skill below and invoke THAT skill directly, f
 - a product/customer/category EAV attribute → `magento2-tools:eav-attribute`
 - a GraphQL query/mutation/type → `magento2-tools:graphql`
 - a REST / Web-API surface for an existing entity → `magento2-tools:webapi`
-- a theme, RequireJS/Knockout/Alpine component, or email template → `magento2-tools:frontend`
+- a theme, RequireJS/Knockout/Alpine component, email template, or Hyva work (Tailwind, image, Hyva UI or CMS component) → `magento2-tools:frontend`
 - an admin UI-component edit form → `magento2-tools:admin-form`
 - an admin UI-component grid/listing → `magento2-tools:admin-listing`
 - a CMS widget (etc/widget.xml + block + template, insertable from Content → Widgets) → `magento2-tools:widget`
