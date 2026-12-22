@@ -1,6 +1,6 @@
 ---
 name: widget
-version: 1.1.1
+version: 1.1.2
 description: >-
   Add a Magento 2 CMS widget (etc/widget.xml, block with parameters, template, tests) to an
   existing module. Use for 'add a widget', or to insert X from Content > Widgets, the WYSIWYG
@@ -154,8 +154,8 @@ Save the run report (shape: `context/references/run-report.md`) to
   the WYSIWYG *Insert Widget* button, and the directive form
   `{{widget type="{Vendor}\{Module}\Block\Widget\{WidgetName}" title="..." items_count="5"}}`
   — plus the layout-XML `<block class="..." template="...">` form for developers
-- Theme notes: Hyvä → register the module for Tailwind scanning if the template uses
-  utility classes; Breeze active → any JS behaviour goes through `breeze-adapt`;
+- Theme notes: Hyvä → if the template uses utility classes and the module is not in
+  `app/etc/hyva-themes.json`, the next step is `frontend tailwind-module --module={Vendor}_{Module}`; Breeze active → any JS behaviour goes through `breeze-adapt`;
   `theme.frontend` null → "active theme unknown"
 
 > **Docs may now be stale.** End the report with: run `docs --module={Vendor}_{Module}` to refresh them.

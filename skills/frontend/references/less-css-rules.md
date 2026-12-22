@@ -50,13 +50,8 @@ In `developer` mode, LESS is compiled on demand (slow first load).
 
 ## Hyva (Tailwind)
 
-Files and build command: the `CSS` lines of `theme-preset.sh`. A rule in a module's `tailwind-source.css`:
-
-```css
-.{vendor-lower}-{module-lower}-cta {
-    @apply bg-primary text-white px-4 py-2 rounded hover:bg-primary-darker;
-}
-```
+No LESS. Utility classes in the templates, custom CSS only where they do not suffice. Files, versions 3 and 4, and how a
+module gets into the build: `hyva-tailwind.md`.
 
 ## Common Mistakes
 

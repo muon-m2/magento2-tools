@@ -351,7 +351,14 @@ header. Existing `schema.graphqls` is appended to, never rewritten. Unit tests c
 ```
 
 One operation per invocation. The skill is **theme-aware** via the context hub: on a
-Hyva project it steers you from Knockout to Alpine.js components automatically.
+Hyva project it steers you from Knockout to Alpine.js components automatically, and it
+uses [Hyva's own skills](configuration.md#hyvas-own-skills) when you have them. Only on Hyva:
+
+```
+/magento2-tools:frontend <tailwind-module|responsive-image|hyva-cms-component|hyva-cms-field> --module=Acme_Catalog
+/magento2-tools:frontend hyva-ui-component --theme=Acme/store
+```
+
 Generated assets ship with the layout XML that activates them. `requirejs-config.js`
 and `email_templates.xml` are appended/merged, never overwritten.
 

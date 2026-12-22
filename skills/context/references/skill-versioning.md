@@ -24,16 +24,16 @@ the rules for bumping.
 | breeze-compat   | 1.2.1   |
 | breeze-theme    | 1.1.0   |
 | cli-command     | 1.2.0   |
-| context         | 1.18.1  |
+| context         | 1.19.0  |
 | data-migration  | 1.4.1   |
 | debug           | 2.0.1   |
 | deploy          | 1.6.1   |
 | docs            | 1.5.0   |
 | eav-attribute   | 1.4.1   |
 | extension-point | 1.2.1   |
-| feature         | 2.19.1  |
+| feature         | 2.20.0  |
 | fix             | 1.6.0   |
-| frontend        | 1.1.0   |
+| frontend        | 1.2.0   |
 | graphql         | 1.1.0   |
 | i18n            | 1.4.1   |
 | indexer         | 1.2.0   |
@@ -44,14 +44,14 @@ the rules for bumping.
 | perf-audit      | 1.4.1   |
 | release         | 1.3.0   |
 | remediate       | 1.1.0   |
-| review          | 2.6.2   |
+| review          | 2.6.3   |
 | security        | 2.2.1   |
 | system-config   | 1.2.0   |
-| test-generate   | 1.3.3   |
+| test-generate   | 1.4.0   |
 | triage          | 1.1.0   |
 | upgrade         | 1.3.2   |
 | webapi          | 1.1.1   |
-| widget          | 1.1.1   |
+| widget          | 1.1.2   |
 <!-- END GENERATED: versions -->
 
 ## Header Format

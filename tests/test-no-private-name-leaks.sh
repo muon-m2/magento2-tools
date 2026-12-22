@@ -35,7 +35,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 #
 # Adding a name here is a deliberate act. Before doing so, be certain it is a public,
 # documentation-appropriate vendor and not the store you happened to be working in.
-SANCTIONED_VENDORS='Acme|Vendor|MyVendor|My|Magento|Zend|Laminas|Symfony|Psr|Mage|Swissup|Adobe|Example|Foo|Bar|Baz|ModuleA|ModuleB|Rector|Magewirephp'
+SANCTIONED_VENDORS='Acme|Vendor|MyVendor|My|Magento|Zend|Laminas|Symfony|Psr|Mage|Hyva|Swissup|Adobe|Example|Foo|Bar|Baz|ModuleA|ModuleB|Rector|Magewirephp'
 
 # Paths that legitimately contain fixture/example data are still checked: a fixture is exactly
 # where a real name gets pasted by accident. Only the build/VCS dirs are skipped.

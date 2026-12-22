@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 2.19.1
+version: 2.20.0
 description: >-
   Build, add, change or implement Magento 2 functionality end to end, from one change to a
   multi-module integration: blueprint, plan, code, review, tests, report. Also resumes a

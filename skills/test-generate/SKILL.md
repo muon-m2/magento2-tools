@@ -1,6 +1,6 @@
 ---
 name: test-generate
-version: 1.3.3
+version: 1.4.0
 description: >-
   Generate tests for an existing Magento 2 module: unit, integration, REST/GraphQL API, JavaScript
   (Jasmine), MFTF. Use when tests are missing or coverage is below a target. Asks before it
@@ -52,7 +52,10 @@ Per module, `bash ${CLAUDE_SKILL_DIR}/scripts/coverage-gap.sh <module-path>` pri
   and constants-only classes need none (`references/test-types.md`)
 - Coverage gap from latest Clover/JUnit reports (if present in `var/log/`)
 - Surfaces warranting non-unit tests (persistence → integration, rest_api/graphql → API,
-  frontend_ui with JS → Jasmine, admin_ui → MFTF)
+  frontend_ui with RequireJS or KO → Jasmine, admin_ui → MFTF)
+- Storefront on Hyva (`{ctx.theme.frontend}` or its chain): Alpine templates have no Jasmine test. When the project has
+  Playwright and the session lists `hyva-playwright-test`, plan browser tests with it, type `playwright`, in the
+  project's own Playwright directory. Otherwise list those templates as uncovered with the reason. Never install Playwright
 
 Read `references/test-types.md` when the type is not clear, and `references/coverage-rules.md` with `--target-coverage`.
 Produce a **test plan**: each missing test by type with the source it targets.
@@ -99,11 +102,17 @@ test, and only for the types in the approved plan.
 
 - For each admin grid: list-render + add-new + edit + delete flows.
 
+#### Playwright, Hyva only — `context/references/hyva-skills.md`
+
+- `hyva-playwright-test` gives the selectors and waits. Approval, assertions and report stay with this skill. Per Alpine
+  component: it renders, and its main interaction changes what the shopper sees.
+
 ### Phase 4 — Verify
 
 - `php -l` on every PHP test file.
 - `node --check` on every JS test file.
 - `xmllint --noout` on every MFTF XML file.
+- Playwright: `npx playwright test --list` on the new files; run them only against a local store.
 - Read `references/running-tests.md` before the first run: paths behind the runner, the config of each suite, what
   to do in a container that shares only part of the project.
 - Run unit tests via `{ctx.runner} vendor/bin/phpunit {paths}`. Fix failures.
@@ -126,7 +135,7 @@ Write to `{output_root}/tests/{Vendor}_{Module}-coverage-{date}.md`:
 ## Inputs
 
 ```
-/test-generate --module=<Vendor>_<Module> [--types=unit,integration,api,js,mftf] [--target-coverage=80]
+/test-generate --module=<Vendor>_<Module> [--types=unit,integration,api,js,mftf,playwright] [--target-coverage=80]
                [--missing-only] [--overwrite] [--dry-run] [--docs-root=<path>]
 ```
 
@@ -166,6 +175,7 @@ A bare `<Vendor>_<Module>` argument works too. Shared flags and old spellings:
 - `references/mftf-patterns.md` — MFTF section/page/test structure.
 - `references/coverage-rules.md` — 80% target, exceptions, exemptions.
 - `references/running-tests.md` — Phase 4: test paths behind the runner, suite configs, coverage command.
+- `context/references/hyva-skills.md` — only when Playwright tests for a Hyva storefront are planned.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates

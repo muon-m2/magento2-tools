@@ -44,7 +44,8 @@ an edge case of a Core Rule.
 3. If the request is ambiguous, ask a single batch of 3–6 targeted questions. Choose from:
     - What business problem does this solve? (if not stated)
     - Which Magento areas are involved? (checkout, catalog, customer, order, inventory, EAV, …)
-    - Does this require admin configuration, a REST/GraphQL endpoint, or a frontend UI?
+    - Does this require admin configuration, a REST/GraphQL endpoint, or a frontend UI? For a storefront UI, plan for the active theme:
+      on Hyva that is Alpine and Tailwind, as `F*` tasks
     - Are there existing modules that already own part of this domain?
     - Are there third-party integrations involved?
     - Are there performance or data-volume constraints to design around?

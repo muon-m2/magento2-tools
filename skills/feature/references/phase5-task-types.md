@@ -150,7 +150,7 @@ Inline fallback (when the skill is absent):
 → run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled) —
 whether the T* task was delegated to `test-generate` or done inline.
 
-## Generator tasks (E*, G*, I*, C*, L*, Q*)
+## Generator tasks (E*, G*, F*, I*, C*, L*, Q*)
 
 One task per row that the blueprint declares. Delegate to the skill with
 `--module={Vendor}_{Module} --docs-root=.docs/{FeatureName}` plus the arguments below.
@@ -159,6 +159,7 @@ One task per row that the blueprint declares. Delegate to the skill with
 |------|--------------------|-------|----------------|-------------|
 | `E*` | declares EAV attributes: one task per attribute | `eav-attribute` | `--entity=product --code={code} --label="{Label}" --type={input_type}` | `Setup/Patch/Data/Add{Code}Attribute.php`, companion models when needed, a brief report |
 | `G*` | declares a GraphQL surface with non-trivial design (batch loaders, auth, schema migration): one task per resolver group. Simple surfaces keep using `module-create`'s graphql templates | `graphql` | `--operation={query\|mutation} --auth={customer\|admin\|anonymous}` | schema, resolver, batch loader if applicable, DI, unit tests |
+| `F*` | has storefront work beyond a plain template: a theme, a JavaScript component, Tailwind setup of a module, a responsive image, a Hyva CMS component. One task per operation | `frontend` | the operation first, e.g. `alpine-component`; `--theme=` in place of `--module=` for a theme | the asset with its layout XML, a brief report. On Hyva it uses Hyva's own skills when they are installed |
 | `I*` | wires a plugin, observer or preference onto existing code | `extension-point` | `--mode={plugin\|observer\|preference}` | the interception class, `di.xml` wiring, a unit test |
 | `C*` | requires admin store configuration | `system-config` | — | `system.xml`, `config.xml`, `acl.xml`, a typed config reader class |
 | `L*` | adds a CLI command or cron job | `cli-command` | `--mode={command\|cron}` | the command class, `di.xml` registration, `crontab.xml` for cron |

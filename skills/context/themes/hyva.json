@@ -7,17 +7,18 @@
     "Hyva/default (hyva-themes/magento2-default-theme): the usual choice",
     "Hyva/default-csp (hyva-themes/magento2-default-theme-csp): for a strict Content Security Policy"
   ],
-  "js": "Alpine.js and vanilla JavaScript; Magewire for server-side reactive components",
+  "js": "Alpine.js and vanilla JavaScript, written for the CSP build: no expression in an attribute; Magewire only when the project has it",
   "css": {
     "pipeline": "Tailwind CSS, utility classes in the templates; custom CSS only where they do not suffice",
     "files": [
-      "theme: web/tailwind, colours and sizes in its tailwind.config.js",
-      "module: view/frontend/tailwind/tailwind-source.css, with @apply"
+      "theme: web/tailwind; colours and sizes: design tokens and @theme (Tailwind 4), tailwind.config.js (Tailwind 3)",
+      "module: view/frontend/tailwind/module.css (Tailwind 4), tailwind.config.js and tailwind-source.css (Tailwind 3)"
     ],
     "build": ["npm --prefix <theme directory>/web/tailwind run build"]
   },
   "templates": [
-    ".phtml with x-data, x-show, x-text, @click; x-cloak on what must not flash before Alpine starts"
+    ".phtml with x-data=\"initName\" registered through Alpine.data(); x-cloak on what must not flash before Alpine starts",
+    "$hyvaCsp->registerInlineScript() directly after every </script>"
   ],
   "avoid": ["RequireJS, Knockout or data-bind, jQuery, LESS: none of them runs or is compiled"],
   "a11y": [
