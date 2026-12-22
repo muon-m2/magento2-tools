@@ -6,7 +6,7 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.4.0] — 2026-12-21 — Hyva's own skills are used when you have them
 
 ### Added
 - **frontend, test-generate, feature:** on Hyva, the skills that Hyva publishes (`hyva-ai-tools`) do the Hyva part of
