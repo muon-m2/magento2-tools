@@ -6,7 +6,7 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.5.0] — 2026-12-29 — The plan shows the order the work really followed
 
 ### Added
 - **feature:** when the order of the tasks changes during execution, the Task Dependency Graph and the checklist in
