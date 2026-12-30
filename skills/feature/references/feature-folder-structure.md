@@ -51,7 +51,8 @@ session, a crash, an explicit stop by the user. It must always contain:
 
 - The implementation flow diagram (Mermaid `flowchart TD`)
 - The module schema diagram (Mermaid `graph TD`)
-- The task dependency graph (Mermaid `graph LR`)
+- The task dependency graph (Mermaid `graph LR`), kept equal to the order that is really followed
+- An **Execution Order Changes** section: what changed in that order after approval, and why (`references/plan-changes.md`)
 - A **Current State** section listing every task as a checkbox (`- [ ]` pending / `- [x]` done).
 
 After each task completes in Phase 5, mark its checkbox `[x]` and its graph node ✅ in `plan.md` and save immediately,

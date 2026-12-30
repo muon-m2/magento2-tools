@@ -79,7 +79,17 @@ graph LR
 
 <!-- Expand or replace with the actual task graph for this feature.
 When a task is marked [x] below, put a check mark in front of its ID in the node's label:
-M1[✅ M1: Create …]. Change nothing else in the line. -->
+M1[✅ M1: Create …]. Change nothing else in the line.
+When the order of the work changes, redraw the arrows and add an entry below. -->
+
+---
+
+## Execution Order Changes
+
+None.
+
+<!-- One entry per change made after approval: numbered C1, C2, …, with Planned, Actual, What changed, Why and
+Effect. Format and steps: `references/plan-changes.md` of the feature skill. -->
 
 ---
 

@@ -6,6 +6,13 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **feature:** when the order of the tasks changes during execution, the Task Dependency Graph and the checklist in
+  `plan.md` are updated before the work goes on, and a new section, Execution Order Changes, says what changed and why.
+  An order that turns out to differ from the graph is corrected the same way, and the final report lists the changes.
+
 ## [3.4.0] — 2026-12-21 — Hyva's own skills are used when you have them
 
 ### Added

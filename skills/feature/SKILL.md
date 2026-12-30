@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 2.20.0
+version: 2.21.0
 description: >-
   Build, add, change or implement Magento 2 functionality end to end, from one change to a
   multi-module integration: blueprint, plan, code, review, tests, report. Also resumes a
@@ -136,6 +136,10 @@ Use the context document already in this conversation, else invoke `context` ("R
 
 Work through the approved tasks in dependency order; `Parallel: yes` tasks may run as sub-agents (`references/task-breakdown-guide.md`).
 
+**The graph shows the real order.** Before a task starts, every task with an arrow into it in `## Task Dependency Graph`
+must be `[x]`. If the order has to change, or a task is added or dropped, first update `plan.md` — graph, checklist and
+an entry with what and why in `## Execution Order Changes` — per `references/plan-changes.md`.
+
 #### Per-task completion protocol (mandatory — closes every task type below)
 
 A task is **not done until its checkbox is flipped in `plan.md`.** Never defer this to Phase 6 or 7: an unchecked
@@ -143,7 +147,8 @@ completed task breaks resume. Once a task's acceptance criteria are met, **befor
 
 1. In `.docs/{FeatureName}/plan.md`, change `- [ ] {ID}: …` to `- [x] {ID}: …` in `## Current State` (no such line:
    add it), and `{ID}: …` to `✅ {ID}: …` in the node's label in `## Task Dependency Graph` (no such node: skip).
-2. Save both in one edit, then read them back to confirm they landed.
+2. Save both in one edit, then read them back to confirm they landed. A task before this one in the graph is still open:
+   the real order differs, so correct the plan now (`references/plan-changes.md`).
 3. If per-task commits are on, make the commit now.
 4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished.
 5. **Immediately begin the next unchecked task**, in the same turn, without a progress summary or check-in; after the
@@ -217,7 +222,7 @@ Besides the files each phase names:
 `references/modes.md` lists what `hotfix`, `extend` and `spike` leave out.
 
 - No code was written before the user approved the blueprint and the task plan.
-- Every task in `plan.md` is checked `[x]`.
+- Every task in `plan.md` is checked `[x]`, its graph matches the order followed, and each change of order has an entry.
 - Every created or modified module was reviewed, with no Critical or High finding open.
 - All unit tests pass, and no Critical or High smoke finding is open unless the user accepted it.
 - The 7A documentation set is on disk and current, and `report.md` links it.

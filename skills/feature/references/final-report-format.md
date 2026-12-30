@@ -123,6 +123,8 @@ List any differences between the approved blueprint and what was implemented. Fo
 
 If none: "No deviations from the approved blueprint."
 
+If `plan.md` has entries under `## Execution Order Changes`, add one line per entry: its number, what changed and why.
+
 ---
 
 ### 7. Test Coverage Summary

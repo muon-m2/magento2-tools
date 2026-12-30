@@ -99,6 +99,7 @@ Risk: {what could go wrong and how it is mitigated}
   Implemented as: {actual}
   Reason: {why it changed}
   Impact: {what caller or admin needs to know}
+- **Task order (C1):** {what changed and why, one line per entry in `plan.md`; omit if none}
 
 ---
 

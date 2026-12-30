@@ -162,7 +162,8 @@ modules are re-deployed and the loop re-enters at 6A (so unit tests are re-valid
 too).
 
 **Resumability:** `plan.md` holds the Mermaid diagrams plus a Current State checkbox
-list; each completed task is checked off immediately. An explicit *"resume
+list; each completed task is checked off immediately. When the order of the tasks changes, the
+graph is redrawn and `## Execution Order Changes` says what changed and why. An explicit *"resume
 ./.docs/{FeatureName}"* jumps straight to the first unchecked task — approvals are not
 re-asked. Blueprint `Status:` transitions: `Awaiting Approval` → `Approved` →
 `In Progress` → `Complete`.
