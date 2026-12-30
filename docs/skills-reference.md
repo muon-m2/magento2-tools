@@ -462,7 +462,8 @@ End-to-end feature orchestrator: elicit → blueprint (gate) → module schema �
 (gate) → execute (create/modify/review/test/EAV/GraphQL/validate/deploy tasks) → test
 (unit+coverage, then smoke battery with bounded fix loop) → final report. Modes:
 `feature`, `hotfix`, `extend` (skip schema/plan phases), `spike` (reduced testing).
-Resumable via `.docs/{FeatureName}/plan.md` checkboxes.
+Resumable via `.docs/{FeatureName}/plan.md` checkboxes. Its task graph follows the real order of the work, and
+each change of order is recorded there with the reason.
 
 - **Invocation:** any "add/build/implement" request; resume with an explicit
   *"resume ./.docs/{FeatureName}"*. Or a path to a plan file in any layout, with the step in your

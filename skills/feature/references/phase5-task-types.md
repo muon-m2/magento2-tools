@@ -9,7 +9,7 @@ an edge case of a Core Rule.
 
 | Phase | Always | Only when |
 |-------|--------|-----------|
-| 5 | — | tasks run in parallel: `references/task-breakdown-guide.md` §"Parallel Execution" · TDD on: `references/tdd-mode.md` · per-task commits on: `references/per-task-commits.md` |
+| 5 | — | tasks run in parallel: `references/task-breakdown-guide.md` §"Parallel Execution" · TDD on: `references/tdd-mode.md` · per-task commits on: `references/per-task-commits.md` · the task order changes, or differs from the graph: `references/plan-changes.md` |
 
 ## Environment context (resolve once, before Phase 5 tool steps)
 

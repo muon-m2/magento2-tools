@@ -104,6 +104,7 @@ an edge case of a Core Rule.
     - Implementation flow diagram (Mermaid `flowchart TD`)
     - Module schema diagram (Mermaid `graph TD` from Phase 3)
     - Task dependency graph (Mermaid `graph LR`)
+    - **Execution Order Changes** — "None." until the order changes in Phase 5
     - **Current State** checklist — every task as an unchecked checkbox: `- [ ] {ID}: {Title}`.
     - The summary table (task count, module counts, total estimate)
 
