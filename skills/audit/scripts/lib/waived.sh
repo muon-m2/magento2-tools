@@ -11,14 +11,14 @@
 _AUDIT_CONTEXT_SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../context/scripts" && pwd)"
 
 audit_waived_fps() {
-    local root="$1" day="$2" file="${WAIVERS_FILE:-}" fp
+    local root="$1" day="$2" file="${WAIVERS_FILE:-}" i
     # shellcheck source=../../../context/scripts/waivers-lib.sh
     source "${_AUDIT_CONTEXT_SCRIPTS}/waivers-lib.sh"
     [ -n "$file" ] || file="$(waivers_default_file "$root")"
     [ -f "$file" ] || return 0
     waivers_load "$file"
     if [ "${3:-}" = --check-ignored ]; then waivers_check_ignored "$file" >&2; fi
-    for fp in "${!WAIVER_VERDICT[@]}"; do
-        if [ "$(waivers_status "$fp" "$day")" = active ]; then printf '%s\n' "$fp"; fi
+    for ((i = 0; i < WAIVER_COUNT; i++)); do
+        if [ "$(waivers_status "${WAIVER_FP[$i]}" "$day")" = active ]; then printf '%s\n' "${WAIVER_FP[$i]}"; fi
     done
 }

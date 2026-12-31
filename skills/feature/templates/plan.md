@@ -106,7 +106,7 @@ When the order of the work changes, redraw the arrows and add an entry below. --
 
 None.
 
-<!-- One entry per change made after approval: numbered C1, C2, …, with Planned, Actual, What changed, Why and
+<!-- One entry per change made after approval: numbered CH1, CH2, …, with Planned, Actual, What changed, Why and
 Effect. Format and steps: `references/plan-changes.md` of the feature skill. -->
 
 ---

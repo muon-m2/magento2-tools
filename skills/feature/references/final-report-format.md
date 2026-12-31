@@ -179,9 +179,9 @@ Summary of Phase 6B. The full per-iteration detail lives in `.docs/{FeatureName}
 
 | Iteration | Date/time | New findings | Resolved | Decision |
 |-----------|-----------|--------------|----------|----------|
-| 1 | {ISO ts} | F1, F2, F3, F4 | — | FAIL — re-enter Phase 6 |
-| 2 | {ISO ts} | — | F2 | FAIL — re-enter Phase 6 |
-| 3 | {ISO ts} | — | F1, F3 | PASS |
+| 1 | {ISO ts} | SF1, SF2, SF3, SF4 | — | FAIL — re-enter Phase 6 |
+| 2 | {ISO ts} | — | SF2 | FAIL — re-enter Phase 6 |
+| 3 | {ISO ts} | — | SF1, SF3 | PASS |
 
 Total iterations: {N} / 5.
 Final decision: {PASS / ACCEPT-KNOWN-ISSUES / ABORT — set by user at halt}.
@@ -204,10 +204,10 @@ Final decision: {PASS / ACCEPT-KNOWN-ISSUES / ABORT — set by user at halt}.
 
 | ID | Severity | Category | Resolved in iter | Fix delegate | Notes |
 |----|----------|----------|------------------|--------------|-------|
-| F1 | Critical | rest_contract | 3 | fix | ACL missing in webapi.xml |
-| F2 | Critical | php_exception | 2 | debug → fix | Class typo in di.xml |
-| F3 | High | frontend | 3 | frontend | KO bind error in vehicle.js |
-| F4 | Medium | performance | n/a | perf-audit | New grid 2.3s; target 2.0s |
+| SF1 | Critical | rest_contract | 3 | fix | ACL missing in webapi.xml |
+| SF2 | Critical | php_exception | 2 | debug → fix | Class typo in di.xml |
+| SF3 | High | frontend | 3 | frontend | KO bind error in vehicle.js |
+| SF4 | Medium | performance | n/a | perf-audit | New grid 2.3s; target 2.0s |
 
 #### Artifacts
 

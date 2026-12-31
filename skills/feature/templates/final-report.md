@@ -99,7 +99,7 @@ Risk: {what could go wrong and how it is mitigated}
   Implemented as: {actual}
   Reason: {why it changed}
   Impact: {what caller or admin needs to know}
-- **Task order (C1):** {what changed and why, one line per entry in `plan.md`; omit if none}
+- **Task order (CH1):** {what changed and why, one line per entry in `plan.md`; omit if none}
 
 ---
 
@@ -164,7 +164,7 @@ Final decision: {PASS / ACCEPT-KNOWN-ISSUES / ABORT}.
 
 | ID | Severity | Category | Resolved in iter | Fix delegate | Notes |
 |----|----------|----------|------------------|--------------|-------|
-| F1 | Critical | rest_contract | 3 | fix | ACL missing in webapi.xml |
+| SF1 | Critical | rest_contract | 3 | fix | ACL missing in webapi.xml |
 
 ### Artifacts
 

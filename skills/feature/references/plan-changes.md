@@ -26,7 +26,8 @@ apply is skipped, and the fix loop from `S9` back to `D1` runs, which the graph 
 Before the first task of the new order starts, in one edit of `plan.md`:
 
 1. **Graph.** Redraw the arrows to the new order. Put a short reason on each new or moved arrow, without quotes or
-   brackets: `X1 -->|C1: needs the new column| M2`. `C1` is the number of the entry in step 3. Add a node for a new
+   brackets: `X1 -->|CH1: needs the new column| M2`. `CH1` is the number of the entry in step 3 (`C1` would be a
+   store configuration task; a plan that already has entries `C1`, `C2`, … keeps that form). Add a node for a new
    task and remove the node of a dropped one. Keep the ✅ marks. The graph must stay free of cycles.
 2. **`## Current State`.** Move the lines of the open tasks into the new order, because a resume starts at the first
    unchecked one. Add a line for a new task and remove the line of a dropped one. Never uncheck finished work.
@@ -34,7 +35,7 @@ Before the first task of the new order starts, in one edit of `plan.md`:
    A plan without this section gets it before `## Current State`.
 
    ```markdown
-   ### C1 — {YYYY-MM-DD} — {short title}
+   ### CH1 — {YYYY-MM-DD} — {short title}
 
    - **Planned:** R1 → M2 → R2 → X1
    - **Actual:** R1 → X1 → M2 → R2
@@ -46,7 +47,7 @@ Before the first task of the new order starts, in one edit of `plan.md`:
    "Why" is a cause, not "a better order". If the cause is not known any more, write that and do not invent one.
 4. **Task records.** Correct `Depends on:` and `Parallel:` of each affected task. In `tasks/`, rename the affected files
    so that `{NNN}` follows the new order. Write a record for a new task. Keep the record of a dropped one, with
-   `Dropped: see C1 in plan.md` as its first line and without a new number.
+   `Dropped: see CH1 in plan.md` as its first line and without a new number.
 5. **Codes.** A new task takes its prefix from the table in `references/task-breakdown-guide.md`; one that is new to the
    plan gets a line in `## Task Codes`. Then run `bash ${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh .docs/{FeatureName}`
    and correct what it names. A plan without `## Task Codes` is older than this rule: skip the check, and keep its IDs.

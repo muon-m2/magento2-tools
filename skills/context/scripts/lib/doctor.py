@@ -440,12 +440,12 @@ def themes(base, ctx, context_file, scripts):
 
 def waivers(path, scripts):
     # The library that triage and audit use, so that this page says what they would read.
-    program = ('source "$1" && waivers_load "$2" && today="$(date -u +%Y-%m-%d)" && for fp in "${!WAIVER_VERDICT[@]}"; do '
-               'printf "%s\\t%s\\t%s\\t%s\\n" "$fp" "${WAIVER_VERDICT[$fp]}" "$(waivers_status "$fp" "$today")" '
-               '"${WAIVER_AUTHOR[$fp]:+signed}"; done')
+    program = ('source "$1" && waivers_load "$2" && today="$(date -u +%Y-%m-%d)" && for ((i = 0; i < WAIVER_COUNT; i++)); do '
+               'printf "%s\\t%s\\t%s\\t%s\\n" "${WAIVER_FP[$i]}" "${WAIVER_VERDICT[$i]}" "$(waivers_status "${WAIVER_FP[$i]}" "$today")" '
+               '"${WAIVER_AUTHOR[$i]:+signed}"; done')
     code, out, _err = run(['bash', '-c', program, '_', os.path.join(scripts, 'waivers-lib.sh'), path], LIMIT)
     if code != 0:
-        note(f'{path} was not checked: the reader needs bash 4 or newer')
+        note(f'{path} was not checked: the waiver reader failed')
         return
     rows = [line.split('\t') for line in out.splitlines() if line.count('\t') == 3]
     if not rows:
