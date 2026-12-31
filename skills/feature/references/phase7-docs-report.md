@@ -93,7 +93,8 @@ is **mandatory** in `feature` and `extend` modes, **reduced** in `hotfix` mode, 
     - Recommended Next Steps
     - Smoke Test Results (per `references/final-report-format.md` §10 — omit in `spike` mode)
 4. Update the blueprint status line to `Status: Complete` in `.docs/{FeatureName}/blueprint.md`.
-   Update the plan status, mark all remaining checkboxes `[x]` and their graph nodes ✅ in `.docs/{FeatureName}/plan.md`.
+   Update the plan status, mark all remaining checkboxes `[x]`, each with its `— {model}` (`model unknown` if you did not see it done), and their
+   graph nodes ✅ in `.docs/{FeatureName}/plan.md`.
 5. Save the report to `.docs/{FeatureName}/report.md`.
 6. Link the Phase 7A documentation set from the report (in Recommended Next Steps or an artifacts
    list): `spec.md`, the developer and user guides, `api-examples/` (when present), and the

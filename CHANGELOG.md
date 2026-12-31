@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **feature:** a finished task in `plan.md` names the model that did it, for example
+  `- [x] M1: Create Acme_OrderExport — claude-opus-5-6`. Models of agents that did part of the task are listed too. When
+  the model is not known, the line says `model unknown`. Plans that already exist keep working.
+
 ### Changed
 - **feature:** its SKILL.md is 16% smaller, so a run starts with less text. Steps that a phase reference also had are
   now only there, and the resume steps are read only on a resume. The gates and rules are the same.

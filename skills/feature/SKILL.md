@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 2.22.2
+version: 2.23.0
 description: >-
   Build, add, change or implement Magento 2 functionality end to end, from one change to a
   multi-module integration: blueprint, plan, code, review, tests, report. Also resumes a
@@ -125,14 +125,20 @@ an entry with what and why in `## Execution Order Changes` — per `references/p
 A task is **not done until its checkbox is flipped in `plan.md`.** Never defer this to Phase 6 or 7: an unchecked
 completed task breaks resume. Once a task's acceptance criteria are met, **before the next task**, in this order:
 
-1. In `.docs/{FeatureName}/plan.md`, change `- [ ] {ID}: …` to `- [x] {ID}: …` in `## Current State` (no such line:
-   add it), and `{ID}: …` to `✅ {ID}: …` in the node's label in `## Task Dependency Graph` (no such node: skip).
+1. In `.docs/{FeatureName}/plan.md`, change `- [ ] {ID}: …` to `- [x] {ID}: … — {model}` in `## Current State` (no such
+   line: add it; `{model}`: see below), and `{ID}: …` to `✅ {ID}: …` in the node's label in `## Task Dependency Graph`
+   (no such node: skip).
 2. Save both in one edit, then read them back to confirm they landed. A task before this one in the graph is still open:
    the real order differs, so correct the plan now (`references/plan-changes.md`).
 3. If per-task commits are on, make the commit now.
 4. Do **not** begin the next task until `plan.md` shows `[x]` for the task just finished.
 5. **Immediately begin the next unchecked task**, in the same turn, without a progress summary or check-in; after the
    last, Phase 6.
+
+**`{model}`** is the full model ID (not a tier alias) of the model that did the task: this session's own, from your
+environment information. If agents did part of it, put theirs first: `{agent's model} (reviewer), {session's model}`. An
+agent's model is in `subagents` of the task's run record in `.docs/{FeatureName}/runs/`, else the `model` of the `Agent`
+call. If you do not know it, write `model unknown`; the task record's advisory tier is not evidence.
 
 **"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task, not
 once per wave.

@@ -117,8 +117,8 @@ Effect. Format and steps: `references/plan-changes.md` of the feature skill. -->
 (Type, Target, Depends on, Included changes, Risks, Acceptance criteria) live ONLY in
 `tasks.md` (≤ 5 tasks) or `tasks/` (> 5 tasks), written alongside this plan for review before
 approval — never duplicated here. See `templates/task-record.md`.
-Mark each task [x], and its node in the graph above ✅, immediately after it completes, before starting the next task, per
-SKILL.md Phase 5 "Per-task completion protocol". This section drives resume — an unchecked
+Mark each task [x] with the model that did it (`- [x] M1: Create … — {model}`), and its node in the graph above ✅,
+immediately after it completes, before starting the next task, per SKILL.md Phase 5 "Per-task completion protocol". This section drives resume — an unchecked
 completed task makes a resumed run redo work. -->
 
 - [ ] M1: Create `{Vendor}_{ModuleA}`
