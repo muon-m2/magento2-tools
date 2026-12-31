@@ -202,7 +202,8 @@ None. {after approval: one entry per change, `references/plan-changes.md`}
 - [ ] {ID}: {Short Title}
 - [ ] ...
 
-(Mark each task [x] immediately after it completes. This section drives resume logic.)
+(Mark each task [x], with the model that did it, immediately after it completes: `- [x] {ID}: {Short Title} — {model}`.
+This section drives resume logic.)
 
 ---
 
@@ -218,7 +219,7 @@ At Count == 5 with unresolved Critical/High, halt and prompt the user per
 ```
 
 Update the `Status:` line to `In Progress` at the start of Phase 5 and to `Complete` at the end
-of Phase 7. After every completed task, mark it `[x]`, put ✅ in front of its
+of Phase 7. After every completed task, mark it `[x]` with its model, put ✅ in front of its
 ID in the Task Dependency Graph, and save `plan.md`. When the order of the tasks changes, update the
 graph and record what changed and why (`references/plan-changes.md`).
 
@@ -294,7 +295,7 @@ graph LR
 - Change only the label. The node ID before the bracket, the brackets, quotes and arrows stay as they are.
 - Mark each node once, where its label is defined. Nodes without a task (`FIX`, `HALT`) get no mark.
 - A graph without that node, such as a short `extend` plan, needs no change.
-- If a task is opened again (`[ ]`), remove its ✅ too.
+- If a task is opened again (`[ ]`), remove its ✅ and its model too.
 - `## Current State` decides what is done. When the marks differ, correct the graph to match it; resume picks the
   next task from the checklist, not from the graph.
 - A mark changes only the label. The arrows change when the order does (`references/plan-changes.md`).

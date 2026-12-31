@@ -111,8 +111,9 @@ for the active model (see the rule above and `fix/references/commit-format.md`).
 ## Plan.md Synchronization
 
 After each successful commit, update `plan.md`:
-- Mark the task's checkbox `[x]` and its graph node ✅.
-- Append the commit SHA in parentheses: `- [x] M1: Create OrderS3Export module (abc1234)`.
+- Mark the task's checkbox `[x]`, with its model, and its graph node ✅.
+- Put the commit SHA in parentheses between the title and the model:
+  `- [x] M1: Create OrderS3Export module (abc1234) — {model}`.
 
 This keeps the plan auditable as a one-to-one map between tasks and commits.
 

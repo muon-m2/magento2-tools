@@ -220,6 +220,7 @@ are filled only for a module whose `rest_routes` surface is non-empty.
 
 | Token | Meaning | Used in |
 |-------|---------|---------|
+| `{model}` | Full ID of the model that did a finished task, or `model unknown`; how to fill it: `feature/SKILL.md`, *Per-task completion protocol* | `feature` `templates/plan.md` |
 | `{skill_versions}` | One `- skill@version` line per contributing skill, one for the plugin, and the run id when `M2_RUN_ID` is set, printed by `context/scripts/skill-version.sh <skill>…` | report templates of the skills that save a report |
 
 ## Substitution rules
@@ -446,6 +447,7 @@ method
 method_lower
 methodUnderTest
 minimum
+model
 module
 module-kebab-case
 module-name-kebab

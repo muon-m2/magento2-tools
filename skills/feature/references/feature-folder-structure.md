@@ -53,9 +53,9 @@ session, a crash, an explicit stop by the user. It must always contain:
 - The module schema diagram (Mermaid `graph TD`)
 - The task dependency graph (Mermaid `graph LR`), kept equal to the order that is really followed
 - An **Execution Order Changes** section: what changed in that order after approval, and why (`references/plan-changes.md`)
-- A **Current State** section listing every task as a checkbox (`- [ ]` pending / `- [x]` done).
+- A **Current State** section listing every task as a checkbox (`- [ ]` pending / `- [x] … — {model}` done).
 
-After each task completes in Phase 5, mark its checkbox `[x]` and its graph node ✅ in `plan.md` and save immediately,
+After each task completes in Phase 5, mark its checkbox `[x]`, with the model that did it, and its graph node ✅ in `plan.md` and save immediately,
 then continue straight into the next task. `plan.md` exists so an **externally** interrupted run
 can be picked up — it is not a licence to interrupt the run yourself (Core Rules →
 **Continuous execution**).
