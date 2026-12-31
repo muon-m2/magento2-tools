@@ -204,5 +204,4 @@ blueprint (2), plan and task record (4), smoke files (6B), final report (7B).
 Invoke them with the `Skill` tool, never through an agent, which would lose the conversation. The skill of each task
 type is in `references/phase5-task-types.md`.
 
-Smoke findings (6B S9): `fix` by default, `debug` for error signals, `perf-audit` for slow or N+1, `security` for ACL and
-CSRF, `frontend` for storefront changes, `data-migration` for patches. Phase 7A: `docs`, per module.
+The skill of each smoke finding (6B S9): `references/smoke-test-guide.md` §"Fix Routing". Phase 7A: `docs`, per module.
