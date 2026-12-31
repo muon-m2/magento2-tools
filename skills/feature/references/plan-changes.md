@@ -47,6 +47,9 @@ Before the first task of the new order starts, in one edit of `plan.md`:
 4. **Task records.** Correct `Depends on:` and `Parallel:` of each affected task. In `tasks/`, rename the affected files
    so that `{NNN}` follows the new order. Write a record for a new task. Keep the record of a dropped one, with
    `Dropped: see C1 in plan.md` as its first line and without a new number.
+5. **Codes.** A new task takes its prefix from the table in `references/task-breakdown-guide.md`; one that is new to the
+   plan gets a line in `## Task Codes`. Then run `bash ${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh .docs/{FeatureName}`
+   and correct what it names. A plan without `## Task Codes` is older than this rule: skip the check, and keep its IDs.
 
 Read `plan.md` back, then start the task.
 
@@ -56,4 +59,4 @@ When a finished task has an open task before it in the graph, or the check at th
 do the same update at once. Draw what really happened, not what was planned, and add
 `- **Recorded:** after the fact` to the entry.
 
-A plan without a graph, such as a short `extend` plan, needs steps 2 to 4 only.
+A plan without a graph, such as a short `extend` plan, needs steps 2 to 5 only.

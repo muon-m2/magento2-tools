@@ -12,7 +12,7 @@ Pipeline:
 | 1 | Collect: target module + surface + intent |
 | 2 | Mini-blueprint: surface, files added, interactions |
 | 3 | **SKIPPED** |
-| 4 | Task list (minimal): one M*/X* task + R* + T* + V*, **written to `plan.md` with a `## Current State` checklist**. Phase 4 is **not** skipped in `extend` — only Phase 3 is. |
+| 4 | Task list (minimal): one task for the surface, typed by its work (`I` for an observer, `C` for configuration, else `X`) + R* + T* + V*, **written to `plan.md` with a `## Current State` checklist**. Phase 4 is **not** skipped in `extend` — only Phase 3 is. |
 | 5 | Execute via `module-create --augment` for the new files; mark each task `[x]` in `plan.md` `## Current State` on completion — SKILL.md Phase 5 *Per-task completion protocol*. |
 | 6 | Test: 6A unit tests; 6B reduced smoke — S1 + S8 + only the suites for the added surface. |
 | 7 | Documentation (7A) + Report (7B) |

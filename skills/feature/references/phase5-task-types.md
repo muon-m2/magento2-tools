@@ -59,10 +59,9 @@ Each task type below names the sub-skill it delegates to. Per the **Delegate by 
 Rule, attempt that invocation first and fall back to inline **only** when the `Skill` call actually
 fails. When a fallback is genuinely required:
 
-1. **Keep the task's type prefix.** A task is typed by the *work* — admin config = `C`, extension
-   point = `I`, CLI/cron = `L`, queue = `Q`, EAV = `E`, GraphQL = `G`, tests = `T`, validate = `V`,
-   deploy = `D` — not by which skill happened to run. Never relabel a `C`/`I`/`L`/`Q`/`E`/`G` task
-   to `X` because its generator was unavailable; that hides the work from type-based routing.
+1. **Keep the task's type prefix.** A task is typed by the *work* (the table in `references/task-breakdown-guide.md`
+   §"Task ID Format"), not by which skill happened to run. Never relabel a task to `X` because its generator was
+   unavailable; that hides the work from type-based routing.
 2. **Generate inline from the same `references/` the skill uses**, to the same quality bar — e.g.
    `system-config`'s field + config-reader patterns for a `C` task — not a thinner stub.
 3. **Record the concrete reason** on the task's `Skill:` line (e.g. "`system-config` —
@@ -70,7 +69,7 @@ fails. When a fallback is genuinely required:
    hedge.
 
 `T*`, `V*`, and `D*` restate their specific fallback below — and `D*` is the one type that never
-runs inline. `C*`/`I*`/`L*`/`Q*`/`E*`/`G*` have no separate inline generator: you author the same
+runs inline. The generator tasks have no separate inline generator: you author the same
 output the skill would have produced, keeping the type.
 
 ## New module tasks (M*)
@@ -150,7 +149,7 @@ Inline fallback (when the skill is absent):
 → run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled) —
 whether the T* task was delegated to `test-generate` or done inline.
 
-## Generator tasks (E*, G*, F*, I*, C*, L*, Q*)
+## Generator tasks (E*, G*, B*, F*, U*, I*, C*, L*, Q*, N*)
 
 One task per row that the blueprint declares. Delegate to the skill with
 `--module={Vendor}_{Module} --docs-root=.docs/{FeatureName}` plus the arguments below.
@@ -160,6 +159,10 @@ One task per row that the blueprint declares. Delegate to the skill with
 | `E*` | declares EAV attributes: one task per attribute | `eav-attribute` | `--entity=product --code={code} --label="{Label}" --type={input_type}` | `Setup/Patch/Data/Add{Code}Attribute.php`, companion models when needed, a brief report |
 | `G*` | declares a GraphQL surface with non-trivial design (batch loaders, auth, schema migration): one task per resolver group. Simple surfaces keep using `module-create`'s graphql templates | `graphql` | `--operation={query\|mutation} --auth={customer\|admin\|anonymous}` | schema, resolver, batch loader if applicable, DI, unit tests |
 | `F*` | has storefront work beyond a plain template: a theme, a JavaScript component, Tailwind setup of a module, a responsive image, a Hyva CMS component. One task per operation | `frontend` | the operation first, e.g. `alpine-component`; `--theme=` in place of `--module=` for a theme | the asset with its layout XML, a brief report. On Hyva it uses Hyva's own skills when they are installed |
+| `F*` | has a CMS widget, or storefront work on a Breeze store | `widget`; `breeze-theme`, `breeze-adapt` | as in the skill's Inputs | the widget; a Breeze child theme or companion module |
+| `B*` | adds REST endpoints to an existing entity. Those of a new module come with its `M*` task | `webapi` | `--entity={Entity} --auth={anonymous\|self\|acl}` | `webapi.xml`, `acl.xml`, service contract, API tests |
+| `U*` | adds an admin grid or form to an existing module: one task per screen. Those of a new module come with its `M*` task | `admin-listing`, `admin-form` | `--entity={Entity} --primary={id_field}` | UI component XML, DataProvider, controllers, layout, menu and ACL |
+| `N*` | seeds, imports or transforms data | `data-migration` | `--type={seed\|import\|transform}` | an idempotent data patch or importer |
 | `I*` | wires a plugin, observer or preference onto existing code | `extension-point` | `--mode={plugin\|observer\|preference}` | the interception class, `di.xml` wiring, a unit test |
 | `C*` | requires admin store configuration | `system-config` | — | `system.xml`, `config.xml`, `acl.xml`, a typed config reader class |
 | `L*` | adds a CLI command or cron job | `cli-command` | `--mode={command\|cron}` | the command class, `di.xml` registration, `crontab.xml` for cron |
@@ -168,6 +171,20 @@ One task per row that the blueprint declares. Delegate to the skill with
 After an `E*` task an `R*` review task runs on the affected module.
 
 → after each one, run the **Per-task completion protocol** (mark `[x]` in `plan.md`, save, commit if enabled).
+
+## Audit, package, documentation and wait tasks (A*, K*, H*, W*)
+
+- **`A*`** Invoke the skill of the audited dimension with `--docs-root=.docs/{FeatureName}`: `security`, `perf-audit`,
+  `a11y-audit`, `marketplace`, `breeze-compat`, or `audit` for all of them. It changes no code. Critical and High
+  findings are fixed in an `X*` task that depends on it, followed by its `R*`.
+- **`K*`** Build and try the packages by hand. Use `release` only when the user asked for a published version: it tags
+  and pushes, and keeps its own approval gate.
+- **`H*`** Documents the request asks for: `docs --module={Vendor}_{Module}` for the set of one module, by hand for a
+  guide across modules. The documentation every feature gets stays in Phase 7A, without an `H*` task.
+- **`W*`** Say what is needed and from whom, go on with the tasks that do not depend on it, and stop only when none is
+  left. Tick it when the person has answered. Never put a secret they give into `plan.md` or a record.
+
+→ after each one, run the **Per-task completion protocol**.
 
 ## Validate task (V*)
 

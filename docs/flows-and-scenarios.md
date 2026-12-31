@@ -142,7 +142,14 @@ Info).
 fixed before the next task), `T*` tests (→ `test-generate`), `E*` EAV
 attribute (→ `eav-attribute`), `G*` GraphQL (→ `graphql`),
 `V*` validate (PHPCS + PHPMD + PHPStan L8 + PHPUnit), `D*` deploy
-(→ `deploy`), `S*` smoke suites.
+(→ `deploy`), `S*` smoke suites, `B*` REST (→ `webapi`), `F*` frontend
+(→ `frontend`), `U*` admin UI (→ `admin-listing`, `admin-form`), `I*`
+extension point (→ `extension-point`), `C*` store configuration
+(→ `system-config`), `L*` CLI or cron (→ `cli-command`), `Q*` queue
+(→ `message-queue`), `N*` data (→ `data-migration`), `A*` audit
+(→ `security`, `perf-audit`, `a11y-audit` …), `K*` packages, `H*`
+documentation (→ `docs`), `W*` waiting for a person, `P*` report. The list
+is closed: a plan uses no other codes, and explains its own under "Task Codes".
 
 **Test-first (TDD mode, opt-in):** with `--tdd` (or `Feature implement: tdd = on` /
 `MAGENTO2_FI_TDD=1`; default off, `spike` exempt), Phase 5 implements behaviour-bearing

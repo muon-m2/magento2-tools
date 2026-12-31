@@ -6,6 +6,16 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **feature:** the codes of plan tasks (`M1`, `X2`, …) now come from one closed list, so a letter means the same in every
+  plan. New codes: `B` REST API, `U` admin UI, `N` data, `A` audit, `K` package, `H` documentation, `W` waiting for a
+  person. Every skill that a plan can delegate to has a code.
+- **feature:** `plan.md` has a section, Task Codes, that explains the codes it uses.
+- **feature:** `check-task-codes.sh` runs before the plan is shown and after a change to it. It refuses invented codes,
+  codes used with another meaning, and task records without `Type:` or `Skill:`. Existing plans keep their codes.
+
 ## [3.5.0] — 2026-12-29 — The plan shows the order the work really followed
 
 ### Added
