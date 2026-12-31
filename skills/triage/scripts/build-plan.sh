@@ -122,12 +122,10 @@ waivers_check_ignored "$WAIVERS_FILE"
 
 WAIVERS_JSON="${TMP_DIR}/waivers.json"
 _wargs=()
-if [ "${#WAIVER_VERDICT[@]}" -gt 0 ]; then
-    for _fp in "${!WAIVER_VERDICT[@]}"; do
-        _wargs+=("$_fp" "$(waivers_status "$_fp" "$RUN_DATE")" "${WAIVER_VERDICT[$_fp]}" \
-                 "${WAIVER_REASON[$_fp]}" "${WAIVER_AUTHOR[$_fp]}" "${WAIVER_EXPIRES[$_fp]}")
-    done
-fi
+for ((_i = 0; _i < WAIVER_COUNT; _i++)); do
+    _wargs+=("${WAIVER_FP[$_i]}" "$(waivers_status "${WAIVER_FP[$_i]}" "$RUN_DATE")" "${WAIVER_VERDICT[$_i]}" \
+             "${WAIVER_REASON[$_i]}" "${WAIVER_AUTHOR[$_i]}" "${WAIVER_EXPIRES[$_i]}")
+done
 # The (fp, status, verdict, reason, author, expires) 6-tuples travel via argv, not stdin —
 # the heredoc that carries the program already owns stdin.
 python3 -I - ${_wargs[@]+"${_wargs[@]}"} > "$WAIVERS_JSON" <<'PY'

@@ -169,4 +169,4 @@ Every Phase 6B run produces:
 
 `scenarios.md` is regenerated each iteration but preserves the documented scenario set; only the
 "Actual" and "Pass" columns change. `findings.md` is **append-only across iterations** — each
-finding gets an ID (`F1`, `F2`, …) at first sight and the same ID is reused if it recurs.
+finding gets an ID (`SF1`, `SF2`, …) at first sight and the same ID is reused if it recurs.

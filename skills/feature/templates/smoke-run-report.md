@@ -37,8 +37,8 @@ Total scenarios: {N} | Passed: {N} | Failed: {N}
 | # | Endpoint | Scenario | Expect | Actual | Severity | Finding ID |
 |---|----------|----------|--------|--------|----------|------------|
 | 1 | POST /V1/{vendor}/xyz | Happy path | 200 | 200 | — | — |
-| 2 | POST /V1/{vendor}/xyz | Missing auth | 401 | 200 | Critical | F1 |
-| 3 | GET /V1/{vendor}/xyz/:id | Not found | 404 | 500 | Critical | F2 |
+| 2 | POST /V1/{vendor}/xyz | Missing auth | 401 | 200 | Critical | SF1 |
+| 3 | GET /V1/{vendor}/xyz/:id | Not found | 404 | 500 | Critical | SF2 |
 
 Raw request/response: `smoke/raw/S2/*.txt`.
 Full scenarios: `smoke/scenarios.md`.
@@ -131,10 +131,10 @@ Coverage caveats (`degraded[]`): {list, or "none"}.
 
 | ID | Severity | Category | Source suite | Summary | Fix delegate |
 |----|----------|----------|--------------|---------|--------------|
-| F1 | Critical | rest_contract | S2 | POST /V1/xyz returns 200 for unauthenticated request | fix |
-| F2 | Critical | rest_contract | S2 | GET 404 case throws 500 stack trace | fix + debug |
-| F3 | High | frontend | S7 | New My Account tab fails to load | frontend |
-| F4 | Critical | php_exception | S8 | Controller class not found | debug → fix |
+| SF1 | Critical | rest_contract | S2 | POST /V1/xyz returns 200 for unauthenticated request | fix |
+| SF2 | Critical | rest_contract | S2 | GET 404 case throws 500 stack trace | fix + debug |
+| SF3 | High | frontend | S7 | New My Account tab fails to load | frontend |
+| SF4 | Critical | php_exception | S8 | Controller class not found | debug → fix |
 
 ### Recurring findings (same ID as prior iteration)
 

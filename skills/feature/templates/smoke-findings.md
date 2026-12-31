@@ -8,8 +8,9 @@ gain a `Resolved in` column entry.
 
 ## Finding ID format
 
-`F{N}` — assigned sequentially starting at F1 within a single feature run. IDs do not reset
+`SF{N}` — assigned sequentially starting at SF1 within a single feature run. IDs do not reset
 between iterations; they reset only between feature runs.
+`SF` is no task code (`F1` is a frontend task). A run that already has findings `F1`, `F2`, … keeps that form.
 
 ---
 
@@ -28,12 +29,12 @@ between iterations; they reset only between feature runs.
 
 | ID | Severity | Category | First seen (iter) | Last seen (iter) | Source suite | Summary | Fix delegate | Resolved in (iter) | Notes |
 |----|----------|----------|--------------------|-------------------|--------------|---------|--------------|---------------------|-------|
-| F1 | Critical | rest_contract | 1 | 2 | S2 | POST /V1/{vendor}/xyz returns 200 for unauthenticated request | fix | 3 | ACL declaration missing in webapi.xml |
-| F2 | Critical | php_exception | 1 | 1 | S8 | `Class Vendor\Xyz\Foo not found` in exception.log | debug → fix | 2 | Class name typo in di.xml |
-| F3 | High | frontend | 1 | 3 | S7 | New My Account tab "Vehicles" fails to load — uncaught reference error in vehicle.js | frontend | — | Still open; cap reached |
-| F4 | Medium | performance | 1 | 1 | S6 | New admin grid renders in 2.3s (target 2.0s) | perf-audit | n/a | Recorded; not loop-gating |
-| F5 | Critical | log_error | 1 | 1 | S8 | `Type Error occurred when creating object: Vendor\Xyz\Plugin\Foo` in system.log ×4 — never reached exception.log | debug → fix | 2 | Constructor arg missing from di.xml; signature `main.CRITICAL: Type Error occurred when creating object: Vendor\Xyz\Plugin\Foo, Too few arguments` |
-| F6 | High | report_file | 1 | 1 | S8 | New `var/report/api/N` after POST /V1/... — PHP fatal, no log entry at all | debug → fix | — | Decoded copy in `smoke/raw/S8/reports/` |
+| SF1 | Critical | rest_contract | 1 | 2 | S2 | POST /V1/{vendor}/xyz returns 200 for unauthenticated request | fix | 3 | ACL declaration missing in webapi.xml |
+| SF2 | Critical | php_exception | 1 | 1 | S8 | `Class Vendor\Xyz\Foo not found` in exception.log | debug → fix | 2 | Class name typo in di.xml |
+| SF3 | High | frontend | 1 | 3 | S7 | New My Account tab "Vehicles" fails to load — uncaught reference error in vehicle.js | frontend | — | Still open; cap reached |
+| SF4 | Medium | performance | 1 | 1 | S6 | New admin grid renders in 2.3s (target 2.0s) | perf-audit | n/a | Recorded; not loop-gating |
+| SF5 | Critical | log_error | 1 | 1 | S8 | `Type Error occurred when creating object: Vendor\Xyz\Plugin\Foo` in system.log ×4 — never reached exception.log | debug → fix | 2 | Constructor arg missing from di.xml; signature `main.CRITICAL: Type Error occurred when creating object: Vendor\Xyz\Plugin\Foo, Too few arguments` |
+| SF6 | High | report_file | 1 | 1 | S8 | New `var/report/api/N` after POST /V1/... — PHP fatal, no log entry at all | debug → fix | — | Decoded copy in `smoke/raw/S8/reports/` |
 
 ---
 
@@ -41,10 +42,10 @@ between iterations; they reset only between feature runs.
 
 | Iteration | Date/time | New findings | Resolved findings | Decision |
 |-----------|-----------|---------------|--------------------|----------|
-| 1 | 2026-05-28T10:14Z | F1, F2, F3, F4 | — | FAIL — re-enter Phase 6 |
-| 2 | 2026-05-28T10:42Z | — | F2 | FAIL — F1 + F3 open, re-enter Phase 6 |
-| 3 | 2026-05-28T11:05Z | — | F1 | FAIL — F3 open, re-enter Phase 6 |
-| 4 | 2026-05-28T11:31Z | — | — | FAIL — F3 still open, re-enter Phase 6 |
+| 1 | 2026-05-28T10:14Z | SF1, SF2, SF3, SF4 | — | FAIL — re-enter Phase 6 |
+| 2 | 2026-05-28T10:42Z | — | SF2 | FAIL — SF1 + SF3 open, re-enter Phase 6 |
+| 3 | 2026-05-28T11:05Z | — | SF1 | FAIL — SF3 open, re-enter Phase 6 |
+| 4 | 2026-05-28T11:31Z | — | — | FAIL — SF3 still open, re-enter Phase 6 |
 | 5 | 2026-05-28T11:58Z | — | — | HALT — iteration cap reached |
 
 ---
@@ -54,7 +55,7 @@ between iterations; they reset only between feature runs.
 - Unresolved Critical: {list of IDs or "none"}
 - Unresolved High: {list of IDs or "none"}
 - User prompt issued: see `run-{N}.md` "Halt" section.
-- User decision: {retry / accept-known-issues F3 / abort / pending}
+- User decision: {retry / accept-known-issues SF3 / abort / pending}
 
 ---
 

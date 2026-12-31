@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # cross-module-scan.sh — detect cross-module collisions and graph issues.
 #
-# Output: JSON array of finding objects.
+# Output: JSON array of finding objects. An XML file that cannot be read is named on stderr as NOT scanned; the
+# findings engine then lists this scanner in scanner_errors, so the result does not pass for a complete one.
 #
 # Usage: cross-module-scan.sh [<module-dir>]
 #   <module-dir>  default: {magento_root of the context}/app/code, else app/code or src/app/code.
 #
-# Exits: 0 ok, findings included; 2 the scan did not run: not a directory, or no python3.
+# Exits: 0 ok, findings and unreadable files included; 2 the scan did not run: not a directory, or no python3.
 
 set -uo pipefail
 
@@ -43,10 +44,22 @@ out = []
 fid = 1
 
 
+trees = {}        # path -> parsed file, or None when it cannot be read
+
+
+def parse(path):
+    if path not in trees:
+        try:
+            trees[path] = ET.parse(path)
+        except (OSError, ValueError, LookupError, ET.ParseError) as error:
+            trees[path] = None
+            print(f'WARN: cross-module-scan: {path} was NOT scanned: {error}', file=sys.stderr)
+    return trees[path]
+
+
 def walk_xml(path, tag, attr, register):
-    try:
-        tree = ET.parse(path)
-    except Exception:
+    tree = parse(path)
+    if tree is None:
         return
     for el in tree.iter(tag):
         val = el.get(attr)
@@ -86,17 +99,14 @@ for vendor in os.listdir(base):
         # Sequences
         mod_path = os.path.join(module_path, 'etc', 'module.xml')
         if os.path.exists(mod_path):
-            try:
-                tree = ET.parse(mod_path)
-                for el in tree.iter():
-                    tag = el.tag.split('}')[-1]
-                    if tag == 'sequence':
-                        for child in list(el):
-                            ctag = child.tag.split('}')[-1]
-                            if ctag == 'module':
-                                sequences.setdefault(vm, []).append(child.get('name'))
-            except Exception:
-                pass
+            tree = parse(mod_path)
+            for el in tree.iter() if tree is not None else ():
+                tag = el.tag.split('}')[-1]
+                if tag == 'sequence':
+                    for child in list(el):
+                        ctag = child.tag.split('}')[-1]
+                        if ctag == 'module':
+                            sequences.setdefault(vm, []).append(child.get('name'))
 
 
 # Emit findings

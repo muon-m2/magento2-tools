@@ -71,7 +71,7 @@ cat > "$WORK/f/plan.md" <<'MD'
 - [ ] S1: Smoke
 MD
 printf '# H1: Merchant guide\n\nType: Documentation\nSkill: manual\n' > "$WORK/f/tasks/001-H1-merchant-guide.md"
-printf '# G1: Old\n\nDropped: see C1 in plan.md\n' > "$WORK/f/tasks/001-G1-old.md"
+printf '# G1: Old\n\nDropped: see CH1 in plan.md\n' > "$WORK/f/tasks/001-G1-old.md"
 expect 1 'does not explain S' "$WORK/f" 'folder: legend gap'
 edit "$WORK/f/plan.md" '| `H` |' $'| `S` | Smoke | Suites |\n| `H` |'
 expect 0 'PASS: 2 tasks' "$WORK/f" 'folder of records, a dropped one, a suite without a record'
@@ -97,6 +97,11 @@ phase5 = open('skills/feature/references/phase5-task-types.md', encoding='utf-8'
 heads = ' '.join(re.findall(r'^## .*tasks? \((.*)\)$', phase5, re.M))
 for c in set(codes) - {'S', 'P'}:      # Phases 6 and 7
     if f'{c}*' not in heads: bad.append(f'phase5-task-types.md: no section for {c}*')
+# the numbers of smoke findings and of order changes must not look like a task
+for p in glob.glob('skills/feature/**/*.md', recursive=True):
+    text = open(p, encoding='utf-8').read()
+    clash = re.findall(r'^\| (?:F\d) \|.*|^ *### C\d .*|see C\d in plan\.md|`F\{N\}`', text, re.M)
+    if clash: bad.append(f'{p}: an ID that is also a task code: {clash[0][:60]}')
 for f, need in {'SKILL.md': 'check-task-codes.sh', 'references/phase1-4-design.md': 'scripts/check-task-codes.sh',
                 'references/plan-changes.md': 'scripts/check-task-codes.sh'}.items():
     if need not in open('skills/feature/' + f, encoding='utf-8').read(): bad.append(f'{f}: does not run {need}')

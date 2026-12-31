@@ -86,6 +86,22 @@ PATH="$STUB" bash "$ROOT/skills/security/scripts/secret-scan.sh" "$MODULE" > "$W
 grep -q 'stripe-live-secret' "$WORK/out" || fail "secret-scan: an unreadable gitleaks report read as clean"
 grep -q 'gitleaks' "$WORK/err" || fail "secret-scan: the unreadable gitleaks report is not on stderr"
 
+# cross-module-scan: a file it cannot parse is named once, and the findings of the other files stay.
+X="$WORK/x/app/code"
+for m in One Two Three; do
+    mkdir -p "$X/Acme/$m/etc"
+    printf '<config><preference for="Acme\\Api\\I" type="Acme\\%s\\I"/></config>' "$m" > "$X/Acme/$m/etc/di.xml"
+done
+echo '<config><preference' > "$X/Acme/Three/etc/di.xml"
+printf '<config><module name="Acme_One"><sequence>' > "$X/Acme/One/etc/module.xml"
+bash "$ROOT/skills/security/scripts/cross-module-scan.sh" "$X" > "$WORK/out" 2> "$WORK/err" \
+    || fail "cross-module-scan: an unreadable file ended the scan"
+grep -q 'preference-collision' "$WORK/out" || fail "cross-module-scan: the findings of the readable files are lost"
+for f in Three/etc/di.xml One/etc/module.xml; do
+    [ "$(grep -c "WARN: cross-module-scan: .*$f was NOT scanned" "$WORK/err")" -eq 1 ] \
+        || fail "cross-module-scan: $f is not named once as not scanned: $(cat "$WORK/err")"
+done
+
 # The engine records the scanner as not run, with the reason on its own line.
 cat > "$WORK/scan-without-python.sh" <<EOF
 PATH="$NOPY" exec bash "$ROOT/skills/breeze-compat/scripts/static-scan.sh" "$MODULE"

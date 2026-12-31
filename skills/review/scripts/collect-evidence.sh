@@ -28,8 +28,9 @@ RUNNER="${RUNNER:-}"
 m2_context_default RUNNER
 report_parse_error() { printf '%s: %s\n' "$1" "$2"; }
 if [ -n "$RUNNER" ] || command -v php >/dev/null 2>&1; then
-    mapfile -d '' -t php_files < <(find "${module_path%/}/" -type f -name '*.php' -print0)
-    m2_lint_php report_parse_error "$RUNNER" "${php_files[@]}" || true
+    php_files=()   # no mapfile: the bash of macOS (3.2) does not have it
+    while IFS= read -r -d '' file; do php_files+=("$file"); done < <(find "${module_path%/}/" -type f -name '*.php' -print0)
+    m2_lint_php report_parse_error "$RUNNER" ${php_files[@]+"${php_files[@]}"} || true
 else
     echo "SKIPPED php lint: php not found"
 fi

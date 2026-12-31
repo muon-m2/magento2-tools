@@ -59,9 +59,10 @@ S="$(waivers_status bbbb2222 2026-09-16)"
 S="$(waivers_status dddd4444 2026-09-16)"
 [ "$S" = "none" ] || { echo "FAIL: unknown fingerprint → '$S', expected 'none'"; FAIL=1; }
 
-[ "${WAIVER_REASON[aaaa1111]}" = "Validated by the parent Action; see ADR-14" ] \
+waivers_index aaaa1111 || { echo "FAIL: aaaa1111 was not loaded"; exit 1; }
+[ "${WAIVER_REASON[$WAIVER_INDEX]}" = "Validated by the parent Action; see ADR-14" ] \
     || { echo "FAIL: reason not carried through"; FAIL=1; }
-[ "${WAIVER_AUTHOR[aaaa1111]}" = "s.autushka" ] \
+[ "${WAIVER_AUTHOR[$WAIVER_INDEX]}" = "s.autushka" ] \
     || { echo "FAIL: author not carried through"; FAIL=1; }
 
 # cccc3333 is waived but matches no current finding → stale.
@@ -152,9 +153,19 @@ waivers:
 YAML
 gaps="$(bash -c 'source "$1"; waivers_load "$2"
     for fp in only-date no-reason words later open-end; do waivers_status "$fp" 2026-09-16; done
-    echo "${WAIVER_AUTHOR[no-reason]}|${WAIVER_REASON[no-reason]}"' _ "$LIB" "$work/gaps.yml" 2>"$work/gaps.err" | tr '\n' ' ')"
+    waivers_index no-reason; echo "${WAIVER_AUTHOR[$WAIVER_INDEX]}|${WAIVER_REASON[$WAIVER_INDEX]}"' _ "$LIB" "$work/gaps.yml" 2>"$work/gaps.err" | tr '\n' ' ')"
 [ "$gaps" = "expired expired expired active active a| " ] || { echo "FAIL: waivers with missing fields: got '$gaps'"; FAIL=1; }
 grep -q 'words' "$work/gaps.err" || { echo "FAIL: an expiry that is no date is not named"; FAIL=1; }
+
+# Two entries for one fingerprint: the last one counts, once. No waivers: nothing is unset.
+printf 'waivers:\n  - fingerprint: "x"\n    expires: 2099-01-01\n  - fingerprint: "y"\n  - fingerprint: "x"\n    expires: 2020-01-01\n' > "$work/twice.yml"
+twice="$(bash -uc 'source "$1"; waivers_load "$2"; echo "$WAIVER_COUNT $(waivers_status x 2026-09-16) $(waivers_stale y)"
+    waivers_load /nonexistent; echo "$WAIVER_COUNT $(waivers_status x 2026-09-16)$(waivers_stale)"' _ "$LIB" "$work/twice.yml" 2>&1 | tr '\n' ' ')"
+[ "$twice" = "2 expired x 0 none " ] || { echo "FAIL: repeated and missing waivers: got '$twice'"; FAIL=1; }
+
+# macOS has bash 3.2, without associative arrays and mapfile: a script that uses them fails there.
+OLD="$(git grep -nE '(declare|local|typeset) -[a-zA-Z]*A|^[^#]*\b(mapfile|readarray) -' -- 'skills/*.sh' 'hooks/*.sh' 'scripts/*.sh' skills/context/scripts/lib/doctor.py)"
+[ -z "$OLD" ] || { echo "FAIL: does not work in the bash of macOS: $OLD"; FAIL=1; }
 
 if [ "$FAIL" -eq 0 ]; then echo "PASS: waiver suppression, expiry, staleness, the ignore warning and the fallback file"; fi
 exit "$FAIL"

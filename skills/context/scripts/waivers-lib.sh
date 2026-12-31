@@ -6,8 +6,11 @@
 # `waived` bucket, with its reason and author) — it is never silently dropped and it
 # is never counted as closed.
 #
-# Sourced, not executed. Populates:
-#   WAIVER_VERDICT[fp] WAIVER_REASON[fp] WAIVER_AUTHOR[fp] WAIVER_EXPIRES[fp]
+# Sourced, not executed. waivers_load fills lists that share one index, 0 to WAIVER_COUNT - 1, in the order of
+# the file, one entry per fingerprint:
+#   WAIVER_FP[i] WAIVER_VERDICT[i] WAIVER_REASON[i] WAIVER_AUTHOR[i] WAIVER_EXPIRES[i]
+# Loop with `for ((i = 0; i < WAIVER_COUNT; i++))`. waivers_index finds the entry of a fingerprint.
+# Works in bash 3.2, the bash of macOS: no associative arrays, and no "${list[@]}" of an empty list.
 
 # shellcheck source=lib/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -15,10 +18,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 # Consumers (triage's build-plan.sh, the closure diff) read these by name after
 # sourcing this library, so shellcheck cannot see the use from here.
 # shellcheck disable=SC2034
-declare -gA WAIVER_VERDICT=()
-declare -gA WAIVER_REASON=()
-declare -gA WAIVER_AUTHOR=()
-declare -gA WAIVER_EXPIRES=()
+WAIVER_COUNT=0 WAIVER_INDEX="" WAIVER_FP=() WAIVER_VERDICT=() WAIVER_REASON=() WAIVER_AUTHOR=() WAIVER_EXPIRES=()
+
+# waivers_index <fingerprint> — set WAIVER_INDEX to its entry; returns 1, with WAIVER_INDEX empty, when there is none.
+waivers_index() {
+    local i
+    WAIVER_INDEX=""
+    for ((i = 0; i < WAIVER_COUNT; i++)); do
+        if [ "${WAIVER_FP[$i]}" = "$1" ]; then WAIVER_INDEX="$i"; return 0; fi
+    done
+    return 1
+}
 
 # waivers_default_file <docs-root> — the file to use when the caller named none:
 # {docs-root}/findings/waivers.yml, or the project's .claude/m2/waivers.yml when only that exists.
@@ -34,17 +44,21 @@ waivers_default_file() {
 # waivers_load <path> — no file is a normal state, not an error.
 waivers_load() {
     local path="$1"
-    WAIVER_VERDICT=(); WAIVER_REASON=(); WAIVER_AUTHOR=(); WAIVER_EXPIRES=()
+    # shellcheck disable=SC2034  # read by the consumers
+    WAIVER_COUNT=0 WAIVER_FP=() WAIVER_VERDICT=() WAIVER_REASON=() WAIVER_AUTHOR=() WAIVER_EXPIRES=()
     [ -f "$path" ] || return 0
 
-    local fp verdict reason author expires
+    local fp verdict reason author expires i
     # Not a tab: `read` joins neighbouring tabs, so an empty field would shift the ones after it.
     while IFS=$'\x1f' read -r fp verdict reason author expires; do
         [ -n "$fp" ] || continue
-        WAIVER_VERDICT["$fp"]="$verdict"
-        WAIVER_REASON["$fp"]="$reason"
-        WAIVER_AUTHOR["$fp"]="$author"
-        WAIVER_EXPIRES["$fp"]="$expires"
+        # The last entry of a fingerprint counts.
+        if waivers_index "$fp"; then i="$WAIVER_INDEX"; else i="$WAIVER_COUNT"; WAIVER_COUNT=$((WAIVER_COUNT + 1)); fi
+        WAIVER_FP[$i]="$fp"
+        WAIVER_VERDICT[$i]="$verdict"
+        WAIVER_REASON[$i]="$reason"
+        WAIVER_AUTHOR[$i]="$author"
+        WAIVER_EXPIRES[$i]="$expires"
     done < <(python3 -I - "$path" <<'PY'
 import sys
 # Deliberately a minimal line parser: the waivers file is a fixed, flat shape and
@@ -79,11 +93,11 @@ PY
 # waivers_status <fingerprint> <today YYYY-MM-DD> → active | expired | none
 waivers_status() {
     local fp="$1" today="$2"
-    if [ -z "${WAIVER_VERDICT[$fp]+set}" ]; then
+    if ! waivers_index "$fp"; then
         echo none
         return 0
     fi
-    local exp="${WAIVER_EXPIRES[$fp]}"
+    local exp="${WAIVER_EXPIRES[$WAIVER_INDEX]}"
     if [ -n "$exp" ] && [[ ! "$exp" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}([^0-9]|$) ]]; then
         m2_warn "waivers: 'expires' of $fp is not a date like 2026-12-31, so the waiver does not count"
         echo expired
@@ -100,8 +114,9 @@ waivers_status() {
 
 # waivers_stale <current-fingerprint…> — prints loaded fingerprints matching nothing.
 waivers_stale() {
-    local fp cur present
-    for fp in "${!WAIVER_VERDICT[@]}"; do
+    local i fp cur present
+    for ((i = 0; i < WAIVER_COUNT; i++)); do
+        fp="${WAIVER_FP[$i]}"
         present=0
         for cur in "$@"; do
             [ "$cur" = "$fp" ] && { present=1; break; }

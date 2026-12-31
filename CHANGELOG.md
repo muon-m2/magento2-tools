@@ -6,6 +6,17 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- **triage, audit, context:** waivers work with bash 3.2, the bash of macOS. Before, reading a
+  waivers file failed there with an error.
+- **review:** the script that collects evidence works with bash 3.2 too. Before, it stopped at the PHP parse check.
+- **security:** the cross-module scan names each XML file that it could not read. Before, it skipped the file and the
+  result looked complete.
+- **feature:** smoke findings are numbered `SF1`, `SF2`, … and changes of the task order `CH1`, `CH2`, …, so that they do
+  not look like the tasks `F1` and `C1`. A run that already has the old numbers keeps them.
+
 ## [3.6.0] — 2026-12-31 — Task codes mean the same in every plan
 
 ### Added
