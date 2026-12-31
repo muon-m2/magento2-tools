@@ -66,15 +66,8 @@ Only when the request names a feature folder. Never scan `.docs/` for one.
     1. Resume only a folder that has a `plan.md`. Without one, a path to an existing file that is not the folder's
        `blueprint.md` or task records is the request (Phase 1, `references/request-from-file.md`); anything else:
        say there is nothing to resume, name its `request.md` if it has one, and stop.
-    2. Verify `.docs/{FeatureName}/blueprint.md` exists and read its `Status:` line.
-        - `Status: Complete` — say the feature is done and ask whether to extend it (another mode).
-        - `Status: Awaiting Approval` — present the existing blueprint + plan and go to the Phase 4 approval prompt.
-        - `Status: Approved` or `Status: In Progress` — go on to step 3.
-    3. Announce the feature: name, mode, the done and pending tasks of the **Current State**
-       checklist in `plan.md`, and the next unchecked task.
-    4. Write on to the folder's open run manifest (`run-manifest.sh open feature`), else start one. Its absence
-       never blocks a resume.
-    5. Jump to **Phase 5 "Resuming a partial run"**. Do NOT re-elicit, re-plan or ask again for the two approvals.
+    2. Read `references/phase0-resume.md` and follow it: the `Status:` line decides where the run goes on. Do NOT
+       re-elicit, re-plan or ask again for an approval that was given.
 
 ### Phase 1 — Elicit and Analyze
 
