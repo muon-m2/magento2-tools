@@ -78,7 +78,8 @@ is **mandatory** in `feature` and `extend` modes, **reduced** in `hotfix` mode, 
 **Goal:** produce a complete implementation report.
 
 1. Load `references/final-report-format.md`.
-2. Use `templates/final-report.md` as the structural base.
+2. Use `templates/final-report.md` as the structural base. Fill `{skill_versions}` with the output of
+   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh feature module-create review context`.
 3. Fill in all 10 sections:
     - Executive Summary
     - Modules Implemented (table)

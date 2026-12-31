@@ -85,19 +85,11 @@ Pick the mode, resolve `{Vendor}` (`{ctx.vendor}`, never hardcoded), ask in one 
 
 ### Phase 2 — Feature Blueprint (APPROVAL GATE)
 
-**Read `references/phase1-4-design.md` before starting this phase** (steps 1–3).
+**Read `references/phase1-4-design.md` before starting this phase** — steps 1–6, with the blueprint sections of
+the chosen mode: the blueprint is on disk as
+`.docs/{FeatureName}/blueprint.md` with `Status: Awaiting Approval`, read back, and presented with its path and any
+blocking open question. Then:
 
-4. Create the feature folder `{ctx.docs_root}/{FeatureName}/` if it does not exist (anchored at the
-   project root per the **Artifact location** rule — never under `{ctx.magento_root}`). Read
-   `references/feature-folder-structure.md` first. Start the run manifest with `DOCS_ROOT=.docs/{FeatureName}`.
-   **Write** the blueprint to `.docs/{FeatureName}/blueprint.md` with `Status: Awaiting Approval`
-   as the first line. Fill `{skill_versions}`, here and in
-   `plan.md`, with the output of
-   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh feature context`.
-5. **Confirm the file is on disk** (read it back), then present the complete blueprint and cite its path:
-   *"Blueprint saved to `.docs/{FeatureName}/blueprint.md` — review there or below."*
-6. Before approval, scan section 12 (Open Questions): present a blocking, unresolved question with the blueprint
-   and wait for the answer, the one exception to "ask once".
 7. **Wait for explicit approval.** Do not start Phase 3 until the user approves the blueprint.
    If the user requests changes, revise, save again, and re-confirm on disk before presenting.
 
@@ -108,13 +100,10 @@ New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause**
 
 ### Phase 4 — Task Breakdown (APPROVAL GATE)
 
-**Read `references/phase1-4-design.md` before starting this phase** — steps 1–7 in full. Condensed:
+**Read `references/phase1-4-design.md` before starting this phase** — steps 1–7 in full: `plan.md`
+(`Status: Awaiting Approval`) and the task records are on disk, `${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh`
+exits 0, and the plan is read back and presented with its paths. Then:
 
-6. **Write `plan.md` (`Status: Awaiting Approval`) AND the detailed task records to disk before
-   presenting.** Records go to `tasks.md` (≤ 5) or `tasks/`, never into `plan.md`. Run
-   `${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh` until it exits 0.
-7. **Confirm `plan.md` and the task records are on disk** (read them back), then present the plan
-   inline, citing the paths.
 8. Print the approval block from `references/task-breakdown-guide.md` §"Approval Gate".
 9. **Wait for explicit approval.** Do not write any code until the user approves. If the
    user requests changes, revise **both** `plan.md` and the affected task records, keep them in
@@ -174,8 +163,7 @@ Refuse to run against production unless `CLAUDE.md` contains `Allow smoke on pro
 ### Phase 7 — Documentation and Final Report
 
 **7A** documentation is **required** — on disk and current before **7B**, the final report.
-**Read `references/phase7-docs-report.md` before starting this phase.** Fill
-`{skill_versions}` as in Phase 2, for `feature module-create review context`.
+**Read `references/phase7-docs-report.md` before starting this phase.**
 After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
 
 ## Inputs
