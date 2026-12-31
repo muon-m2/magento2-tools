@@ -6,7 +6,7 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.6.0] — 2026-12-31 — Task codes mean the same in every plan
 
 ### Added
 - **feature:** the codes of plan tasks (`M1`, `X2`, …) now come from one closed list, so a letter means the same in every
