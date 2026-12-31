@@ -6,7 +6,7 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.7.0] — 2026-12-31 — The plan names the model that did each task
 
 ### Added
 - **feature:** a finished task in `plan.md` names the model that did it, for example
