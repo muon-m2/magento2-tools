@@ -107,8 +107,18 @@ is **mandatory** in `feature` and `extend` modes, **reduced** in `hotfix` mode, 
 9. State explicitly: *"Feature implementation complete. See report above,
    `.docs/{FeatureName}/report.md`, and the documentation set under `.docs/{FeatureName}/`."*
 
-After 7B, if the request named more than one spec, or the feature folder has a `request.md`
-(units of the request file may remain: `references/request-from-file.md` §9), run the **Multi-spec requests** ask from `SKILL.md` (Phase 1) before ending.
+## After 7B — Multi-spec ask
+
+Only if the request named more than one spec, or the feature folder has a `request.md`
+(units of the request file may remain: `references/request-from-file.md` §9). Before ending (a `spike`: after its report), `AskUserQuestion`:
+"N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of
+context)" Fill in the number, the list and the command from the request. Options:
+
+- **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>`, with the text of those specs, to run after
+  `/clear`.
+- **Continue here** — the next spec in place.
+
+Never hard-stop; no queue file.
 
 ---
 

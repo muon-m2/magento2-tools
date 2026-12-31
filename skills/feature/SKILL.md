@@ -74,7 +74,7 @@ Only when the request names a feature folder. Never scan `.docs/` for one.
 Pick the mode, resolve `{Vendor}` (`{ctx.vendor}`, never hardcoded), ask in one batch, state your understanding.
 **Read `references/phase1-4-design.md` before starting this phase.**
 
-**Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). A request file: `references/request-from-file.md` §5 picks. After Phase 7B, `AskUserQuestion`: "N specs remain: `<list>`. Continue here, or `/clear` and start the next fresh? (each feature adds ~150–300k tokens of context)" Options: **`/clear` and start fresh (Recommended)** — print `/magento2-tools:feature <remaining specs>` to run after `/clear`; **Continue here** — the next spec in place. Never hard-stop; no queue file.
+**Multi-spec requests.** If the request names more than one spec or feature, run the first only (say which; list the rest). A request file: `references/request-from-file.md` §5 picks. The rest waits for the **Multi-spec ask** at the end of `references/phase7-docs-report.md`: read it after Phase 7B, or at the end of a `spike`. No queue file.
 
 ### Phase 2 — Feature Blueprint (APPROVAL GATE)
 
@@ -150,7 +150,7 @@ Refuse to run against production unless `CLAUDE.md` contains `Allow smoke on pro
 
 **7A** documentation is **required** — on disk and current before **7B**, the final report.
 **Read `references/phase7-docs-report.md` before starting this phase.**
-After 7B, if specs remain, run the **Multi-spec requests** ask (Phase 1).
+After 7B, if specs remain, run the **Multi-spec ask** at the end of that file. A `spike` report fills `{skill_versions}` as step 2 of Phase 7B there says.
 
 ## Inputs
 
