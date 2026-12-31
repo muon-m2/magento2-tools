@@ -171,26 +171,22 @@ category, e.g. `.docs/{FeatureName}/reviews/`.
 
 ## Reference Files
 
-Besides the files each phase names:
+The file a phase names starts with a `Files` table (Phases 1–7): what else to read in that phase, always or on a
+condition. Besides those:
 
+- `references/phase0-resume.md` — Phase 0, only for a folder with a `plan.md`.
 - `references/mode-hotfix.md`, `mode-extend.md`, `mode-spike.md` — only the chosen mode.
-- `references/feature-blueprint-format.md` — Phase 2; `references/module-schema-guide.md` — Phase 3.
-- `references/tdd-mode.md`, `references/per-task-commits.md` — only when that option is on.
-- `references/smoke-test-guide.md`, `smoke-runner.md` — Phase 6B; `smoke-browser-suites.md` if S3–S7 run,
-  `error-signal-baseline.md` if S8 exits non-zero.
-- `references/documentation-guide.md` — Phase 7A.
-- `references/final-report-format.md` — Phase 7B; `tradeoffs-catalog.md`, only the entries met.
 - `context/references/source-of-truth.md` — only when it is unclear whether a module may be read.
 
 ## Templates
 
-- `templates/feature-request.md` — Phase 1, from a file; `templates/feature-blueprint.md` — Phase 2; `templates/plan.md`, `templates/task-record.md` — Phase 4.
-- `templates/smoke-scenarios.md`, `smoke-findings.md`, `smoke-run-report.md` — Phase 6B; `templates/final-report.md` — 7B.
+`templates/feature-request.md` — Phase 1, from a file. The phase references name the others where they are filled in:
+blueprint (2), plan and task record (4), smoke files (6B), final report (7B).
 
 ## Scripts
 
-`${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1), `smoke-browser.mjs` (S3–S7) and
-`smoke-tail-since.sh` (S8) run in Phase 6B; `check-task-codes.sh` in Phase 4 and on a plan change. Smoke usage and exit codes: `references/smoke-runner.md`.
+`${CLAUDE_SKILL_DIR}/scripts/`: `check-task-codes.sh` in Phase 4 and on a plan change; `smoke-baseline.sh`,
+`smoke-browser.mjs` and `smoke-tail-since.sh` in Phase 6B, with usage and exit codes in `references/smoke-runner.md`.
 
 ## Acceptance Criteria
 
