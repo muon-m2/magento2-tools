@@ -114,13 +114,10 @@ exits 0, and the plan is read back and presented with its paths. Then:
 
 **At Phase 5 start:** set `Status: In Progress` in both `blueprint.md` and `plan.md`.
 
-**Resuming a partial run:** if `.docs/{FeatureName}/plan.md` exists with `Status: In Progress`,
-read it and the task records (`tasks.md` or `tasks/`), and resume from the first unchecked item in Current State. Never
-re-run a task marked `[x]`.
+**Resuming a partial run:** read `plan.md` and the task records (`tasks.md` or `tasks/`), and resume from the first
+unchecked item in Current State. Never re-run a task marked `[x]`.
 
-**Read `references/phase5-task-types.md` before starting this phase** (env context, fallback, task types in full).
-
-#### Environment context (resolve once, before Phase 5 tool steps)
+**Read `references/phase5-task-types.md` before starting this phase** (environment, fallback discipline, task types in full).
 
 Use the context document already in this conversation, else invoke `context` ("Reusing the context" in `context/SKILL.md`). Never hardcode a runner.
 
@@ -146,10 +143,6 @@ completed task breaks resume. Once a task's acceptance criteria are met, **befor
 
 **"→ run the Per-task completion protocol"** in the task types means these five steps. Parallel tasks: once per task, not
 once per wave.
-
-#### Fallback discipline (applies to every delegating task below)
-
-On an inline fallback keep the type prefix (never relabel to `X`), generate from the skill's own `references/`, and record the failure on the `Skill:` line. `D*` never runs inline.
 
 #### Task types (closed list: `references/task-breakdown-guide.md`)
 
