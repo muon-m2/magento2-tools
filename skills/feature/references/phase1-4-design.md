@@ -1,6 +1,6 @@
 # Phases 1–4 — Design Detail
 
-Part of the `feature` skill — read at the start of each of Phases 1–4 (gate steps stay in SKILL.md).
+Part of the `feature` skill — read at the start of each of Phases 1–4 (the approval steps stay in SKILL.md).
 
 ## Files
 
@@ -63,6 +63,18 @@ an edge case of a Core Rule.
 2. Use `templates/feature-blueprint.md` as the structural base.
 3. Fill in all 12 sections. Do not skip any — use "None" or "N/A" with a brief justification when
    a section genuinely does not apply.
+4. Create the feature folder `{ctx.docs_root}/{FeatureName}/` if it does not exist (anchored at the project root per
+   the **Artifact location** rule — never under `{ctx.magento_root}`). Read `references/feature-folder-structure.md`
+   first. Start the run manifest with `DOCS_ROOT=.docs/{FeatureName}`. **Write** the blueprint to
+   `.docs/{FeatureName}/blueprint.md` with `Status: Awaiting Approval` as the first line. Fill `{skill_versions}`,
+   here and in `plan.md`, with the output of
+   `bash ${CLAUDE_PLUGIN_ROOT}/skills/context/scripts/skill-version.sh feature context`.
+5. **Confirm the file is on disk** (read it back), then present the complete blueprint and cite its path:
+   *"Blueprint saved to `.docs/{FeatureName}/blueprint.md` — review there or below."*
+6. Before approval, scan section 12 (Open Questions): present a blocking, unresolved question with the blueprint
+   and wait for the answer, the one exception to "ask once".
+
+Step 7, the approval, is in SKILL.md.
 
 ---
 
@@ -101,7 +113,7 @@ an edge case of a Core Rule.
 6. **Write `plan.md` AND the detailed task records to disk for review — before presenting and
    before the approval gate.**
    First, save the execution plan to `.docs/{FeatureName}/plan.md` with a `Status: Awaiting Approval`
-   line in its header (see `templates/plan.md`). The plan must include, in this order:
+   line in its header (see `templates/plan.md`), and `{skill_versions}` filled as in Phase 2 step 4. The plan must include, in this order:
     - Implementation flow diagram (Mermaid `flowchart TD`)
     - Module schema diagram (Mermaid `graph TD` from Phase 3)
     - Task dependency graph (Mermaid `graph LR`)
@@ -148,6 +160,8 @@ an edge case of a Core Rule.
     - Summary table (task count, module counts, total estimate)
 
    The detailed records are reviewed in the file(s); reproduce them inline only if the user asks.
+
+Steps 8 and 9, the approval, are in SKILL.md.
 
 ---
 

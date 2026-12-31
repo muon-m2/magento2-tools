@@ -41,7 +41,7 @@ take the one whose skill does the work.
 
 **Type by work, not by tool availability.** The Skill column names each task's *default delegate*, not a
 precondition for the type. `manual` is allowed in every row. Admin config is always `C`, an extension point always `I`,
-even when the skill is absent and the work is generated inline (SKILL.md Phase 5 **Fallback discipline**). Never
+even when the skill is absent and the work is generated inline (`references/phase5-task-types.md` §"Fallback discipline"). Never
 downgrade such a task to `X` because its generator did not run: that loses the routing the prefix exists for.
 
 `scripts/check-task-codes.sh` reads this table, so a new prefix is added here and nowhere else.

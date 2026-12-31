@@ -6,6 +6,16 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **feature:** its SKILL.md is 16% smaller, so a run starts with less text. Steps that a phase reference also had are
+  now only there, and the resume steps are read only on a resume. The gates and rules are the same.
+
+### Fixed
+- **feature:** a resumed run looks for its run record in the feature's folder, and a `spike` that names several specs
+  also asks how to go on with the rest.
+
 ## [3.6.1] — 2026-12-31 — Scans say what they skipped, and scripts run on macOS bash
 
 ### Fixed

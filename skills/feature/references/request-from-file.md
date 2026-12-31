@@ -85,7 +85,7 @@ now; Phase 2 finds it there. The path in `Source:` is relative to the project ro
 
 The `Requested by:` line of the blueprint cites `request.md` and its `Source:`.
 
-After 7B, when units of the file are not started or only requested, the multi-spec ask (SKILL.md, Phase 1) names
+After 7B, when units of the file are not started or only requested, the multi-spec ask (end of `references/phase7-docs-report.md`) names
 them and prints `/magento2-tools:feature <path>` as the next command. The list of units is not in the conversation
 any more (a resumed run, a compaction): read the file named in `Source:` again and repeat sections 3 and 4. A named
 step never makes the run take a second unit: the rest waits for that ask.
