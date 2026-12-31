@@ -6,7 +6,7 @@ individual skill versions are tracked in each SKILL.md frontmatter and the gener
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.6.1] — 2026-12-31 — Scans say what they skipped, and scripts run on macOS bash
 
 ### Fixed
 - **triage, audit, context:** waivers work with bash 3.2, the bash of macOS. Before, reading a
