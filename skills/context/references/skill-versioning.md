@@ -31,7 +31,7 @@ the rules for bumping.
 | docs            | 1.5.0   |
 | eav-attribute   | 1.4.1   |
 | extension-point | 1.2.1   |
-| feature         | 2.21.0  |
+| feature         | 2.22.0  |
 | fix             | 1.6.0   |
 | frontend        | 1.2.0   |
 | graphql         | 1.1.0   |

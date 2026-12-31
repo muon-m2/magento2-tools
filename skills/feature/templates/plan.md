@@ -84,6 +84,24 @@ When the order of the work changes, redraw the arrows and add an entry below. --
 
 ---
 
+## Task Codes
+
+<!-- One line per prefix used in this plan, no others. Type and meaning come from the closed table in
+`references/task-breakdown-guide.md` §"Task ID Format". Checked by `scripts/check-task-codes.sh`. -->
+
+| Code | Type | Meaning |
+|------|------|---------|
+| `M` | Create Module | A new module |
+| `X` | Modify Module | A change to an existing module |
+| `R` | Review | Review of a created or modified module |
+| `T` | Test | Writing tests |
+| `V` | Validate | Quality gate |
+| `D` | Deploy | Deployment |
+| `S` | Smoke | Smoke test suite; the number is the suite |
+| `P` | Report | Documentation and final report |
+
+---
+
 ## Execution Order Changes
 
 None.

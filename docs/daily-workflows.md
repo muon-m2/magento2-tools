@@ -99,8 +99,8 @@ full picture):
    `.docs/{FeatureName}/blueprint.md`. Nothing is built until you approve it.
 3. **Module schema** — which modules own which parts (new vs. modify decision matrix).
 4. **Task plan — approval gate #2.** Tasks with IDs (`M*` create, `X*` modify,
-   `R*` review, `T*` test, `E*` EAV, `G*` GraphQL, `V*` validate, `D*` deploy,
-   `S*` smoke), dependency diagrams, estimates. Reply **"proceed"** to start.
+   `R*` review, `T*` test, `V*` validate, `D*` deploy, `S*` smoke and others from one
+   closed list; the plan explains the ones it uses under "Task Codes"), dependency diagrams, estimates. Reply **"proceed"** to start.
 5. **Execute** — tasks run in dependency order; every module is reviewed after creation
    or modification and Critical/High findings are fixed before moving on.
 6. **Test** — 6A: unit tests + coverage (≥ 80% target for `Api/`/`Service/`/`Model/`);

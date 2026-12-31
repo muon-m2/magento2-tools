@@ -18,8 +18,9 @@ itself — no duplication.
 
 **Format:** the canonical record format lives in `references/task-breakdown-guide.md`
 §"Task Record Format". Copy one block per task and fill it in. The filled examples below
-cover the common task types (M/R/X/T/V/D/S/P); the remaining prefixes (E/G/F/I/C/L/Q — see the
+cover the common task types (M/R/X/T/V/D/S/P); the remaining prefixes (see the closed
 type table in `references/task-breakdown-guide.md`) use the same record format.
+`Type:` is the Type of the prefix in that table, and both `Type:` and `Skill:` are required.
 
 **`Skill:` field.** Name the sub-skill this task delegates to (per the type table in
 `references/task-breakdown-guide.md`), or `manual` for genuinely hand-authored work with no
@@ -146,7 +147,7 @@ Acceptance criteria:
 Type: Test
 Target: `{ctx.magento_root}/app/code/{Vendor}/{ModuleA}/Test/Unit/`
 Depends on: R1
-Skill: manual
+Skill: `test-generate`
 Model tier (advisory): sonnet
 Estimate: M
 
@@ -165,7 +166,7 @@ Acceptance criteria:
 Type: Test
 Target: `{ctx.magento_root}/app/code/{Vendor}/{ModuleB}/Test/Unit/`
 Depends on: R2
-Skill: manual
+Skill: `test-generate`
 Model tier (advisory): sonnet
 Estimate: S
 
@@ -182,7 +183,7 @@ Acceptance criteria:
 Type: Validate
 Target: all {Vendor} modules
 Depends on: T1, T2
-Skill: `review`
+Skill: `lint`
 Model tier (advisory): haiku
 Estimate: S
 

@@ -1,6 +1,6 @@
 ---
 name: feature
-version: 2.21.0
+version: 2.22.0
 description: >-
   Build, add, change or implement Magento 2 functionality end to end, from one change to a
   multi-module integration: blueprint, plan, code, review, tests, report. Also resumes a
@@ -111,7 +111,8 @@ New-vs-modify matrix, surfaces, Mermaid `graph TD` schema. **No approval pause**
 **Read `references/phase1-4-design.md` before starting this phase** — steps 1–7 in full. Condensed:
 
 6. **Write `plan.md` (`Status: Awaiting Approval`) AND the detailed task records to disk before
-   presenting.** Records go to `tasks.md` (≤ 5) or `tasks/`, never into `plan.md`.
+   presenting.** Records go to `tasks.md` (≤ 5) or `tasks/`, never into `plan.md`. Run
+   `${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh` until it exits 0.
 7. **Confirm `plan.md` and the task records are on disk** (read them back), then present the plan
    inline, citing the paths.
 8. Print the approval block from `references/task-breakdown-guide.md` §"Approval Gate".
@@ -161,7 +162,7 @@ once per wave.
 
 On an inline fallback keep the type prefix (never relabel to `X`), generate from the skill's own `references/`, and record the failure on the `Skill:` line. `D*` never runs inline.
 
-#### Task types (M*, X*, R*, T*, E*, G*, I*, C*, L*, Q*, V*, D*)
+#### Task types (closed list: `references/task-breakdown-guide.md`)
 
 Each delegates with `--docs-root=.docs/{FeatureName}`, and `--parent=<run id>` where the skill's Inputs list it.
 
@@ -215,7 +216,7 @@ Besides the files each phase names:
 ## Scripts
 
 `${CLAUDE_SKILL_DIR}/scripts/smoke-baseline.sh` (S1), `smoke-browser.mjs` (S3–S7) and
-`smoke-tail-since.sh` (S8) run in Phase 6B. Usage and exit codes: `references/smoke-runner.md`.
+`smoke-tail-since.sh` (S8) run in Phase 6B; `check-task-codes.sh` in Phase 4 and on a plan change. Smoke usage and exit codes: `references/smoke-runner.md`.
 
 ## Acceptance Criteria
 

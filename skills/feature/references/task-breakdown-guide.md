@@ -9,32 +9,42 @@ and produce diagrams the user can review before approving implementation.
 
 Tasks use a two-part ID: `{TypePrefix}{Number}`
 
-| Prefix | Type                                                                                   |
-|--------|---------------------------------------------------------------------------------------|
-| `M`    | Create new module (maps 1:1 to a `module-create` invocation)                 |
-| `X`    | Modify existing module (before an `X` task, the orchestrator may dispatch `explorer` to map the target module's execution paths and extension points first) |
-| `E`    | EAV attribute (maps 1:1 to a `eav-attribute` invocation)                     |
-| `G`    | GraphQL surface design (maps 1:1 to a `graphql` invocation)           |
-| `F`    | Frontend asset (maps 1:1 to a `frontend` invocation, when present)    |
-| `I`    | Wire an extension point onto existing code (maps 1:1 to a `extension-point` invocation — plugin/observer/preference) |
-| `C`    | Add admin store configuration (maps 1:1 to a `system-config` invocation)     |
-| `L`    | Add a CLI command or cron job (maps 1:1 to a `cli-command` invocation)       |
-| `Q`    | Add an async message-queue surface (maps 1:1 to a `message-queue` invocation) |
-| `T`    | Write or expand tests (delegates to `test-generate` when present)            |
-| `R`    | Review (maps 1:1 to a `review` invocation, `--diff` mode)             |
-| `V`    | Validate (quality gate; may delegate to `lint` when present)      |
-| `D`    | Deploy (maps 1:1 to a `deploy` invocation)                                   |
-| `S`    | Smoke suite (Phase 6B — emitted by the skill, not user-authored)                       |
-| `P`    | Report (final implementation report)                                                  |
+| Prefix | Type | Work | Skill |
+|--------|------|------|-------|
+| `M` | Create Module | A new module | `module-create` |
+| `X` | Modify Module | A change to an existing module that no other row covers, including fixes of findings. `explorer` may map the module first | `manual`, `module-create` (augment), `indexer`, `i18n`, `fix`, `upgrade` |
+| `E` | EAV Attribute | A product, customer, address or category attribute | `eav-attribute` |
+| `G` | GraphQL | A query, mutation, type or batch loader | `graphql` |
+| `B` | REST API | REST endpoints for an entity | `webapi` |
+| `F` | Frontend | A storefront asset, theme, component or CMS widget | `frontend`, `widget`, `breeze-theme`, `breeze-adapt` |
+| `U` | Admin UI | An admin grid, form or other admin screen | `admin-listing`, `admin-form` |
+| `I` | Extension Point | A plugin, observer or preference on existing code | `extension-point` |
+| `C` | Store Configuration | Fields in Stores > Configuration | `system-config` |
+| `L` | CLI or Cron | A console command or a cron job | `cli-command` |
+| `Q` | Message Queue | An asynchronous queue | `message-queue` |
+| `N` | Data | A data patch, an import or a data transformation | `data-migration` |
+| `T` | Test | Writing or expanding tests, or running a named suite | `test-generate` |
+| `R` | Review | The review of one created or modified module | `review` |
+| `A` | Audit | A read-only check beyond that review: security, performance, accessibility, Marketplace | `audit`, `security`, `perf-audit`, `a11y-audit`, `marketplace`, `breeze-compat` |
+| `V` | Validate | The quality gate | `lint` |
+| `K` | Package | Composer packages, archives, install checks. Publishing only when the user asked for it | `manual`, `release` |
+| `H` | Documentation | Guides and documents that the request itself asks for, and following a guide to test it | `docs` |
+| `D` | Deploy | A deployment | `deploy` |
+| `W` | Wait | An input that only a person can give: an account, a key, a decision | `manual` |
+| `S` | Smoke | A suite of Phase 6B, emitted by the skill, not planned by hand | `feature` |
+| `P` | Report | The final report, with the documentation of Phase 7A | `manual` |
 
-Example task IDs: `M1`, `M2`, `X1`, `E1`, `G1`, `I1`, `C1`, `L1`, `Q1`, `T1`, `R1`, `V1`, `D1`, `S1`, `S2`, `S8`, `P1`.
+**The list is closed.** Use only these prefixes, each only with the meaning in its row: a guide is `H`, never `G`, and
+fixing findings is `X`, never `F`. Never invent a prefix. Work that seems to fit no row is `X` when it changes a
+module; otherwise take the nearest row and say in the task's description what is special about it. When two rows fit,
+take the one whose skill does the work.
 
-**Type by work, not by tool availability.** The `1:1` mappings above name each task's *default
-delegate*, not a precondition for using the type. A task is typed by the work it does — admin
-config is always `C`, an extension point always `I`, and so on — even when the matching
-delegated skill is absent and the work is generated inline (SKILL.md Phase 5 **Fallback
-discipline**). Never downgrade a `C`/`I`/`L`/`Q`/`E`/`G` task to `X` just because its generator did
-not run — that loses the type-based routing the prefix exists to provide.
+**Type by work, not by tool availability.** The Skill column names each task's *default delegate*, not a
+precondition for the type. `manual` is allowed in every row. Admin config is always `C`, an extension point always `I`,
+even when the skill is absent and the work is generated inline (SKILL.md Phase 5 **Fallback discipline**). Never
+downgrade such a task to `X` because its generator did not run: that loses the routing the prefix exists for.
+
+`scripts/check-task-codes.sh` reads this table, so a new prefix is added here and nowhere else.
 
 ### `S*` smoke tasks
 
@@ -55,10 +65,10 @@ Each task must contain:
 ```
 ### {ID}: {Short Title}
 
-Type: Create Module | Modify Module | Test | Review | Validate | Deploy | Report
+Type: {the Type of the prefix, from the table above}
 Target: {module name or file path}
 Depends on: {comma-separated IDs, or "none"}
-Skill: {skill invoked, or "manual"}
+Skill: {a skill of that row, or "manual"}
 Model tier (advisory): {opus | sonnet | haiku}
 Estimate: {S = <30 min | M = 30–90 min | L = >90 min}
 
@@ -94,14 +104,14 @@ Default tier by task type:
 
 | Tier | Task types | Why |
 |------|-----------|-----|
-| `opus` | `X`, `R`, `S9` triage | edits to unfamiliar code, review judgment, and security/perf triage — a weaker model here misses findings or mis-wires DI |
-| `sonnet` | `M`, `T`, `I`, `G`, `F`, `S2`/`S4`/`S6`/`S7`, `P` | scaffolding, tests, extension points, scenario-bearing smoke, and report synthesis — correctness matters but the shape is known |
+| `opus` | `X`, `R`, `A`, `S9` triage | edits to unfamiliar code, review judgment, and security/perf triage — a weaker model here misses findings or mis-wires DI |
+| `sonnet` | `M`, `T`, `I`, `G`, `B`, `F`, `U`, `N`, `H`, `K`, `S2`/`S4`/`S6`/`S7`, `P` | scaffolding, tests, extension points, scenario-bearing smoke, and report synthesis — correctness matters but the shape is known |
 | `haiku` | `C`, `L`, `Q`, `E`, `V`, `D`, `S1`/`S3`/`S5`/`S8` | mechanical admin config, tool-running, and script-driven smoke |
 
 The planner may raise a specific task above its default, recording a one-line reason on the task's
 `Model tier (advisory)` line: a `G` surface with batch loaders / auth / schema migration → `opus`;
 an architecturally novel `M` module → `opus`. Never downgrade `R` reviews or `S9` triage below
-`opus`.
+`opus`. A `W` task runs on no model: write `none`.
 
 ---
 
@@ -171,6 +181,12 @@ Blueprint: .docs/{FeatureName}/blueprint.md
 ## Task Dependency Graph
 
 {Mermaid graph LR diagram — task-level dependency graph}
+
+---
+
+## Task Codes
+
+{table: each prefix this plan uses, once, with its Type and one short phrase}
 
 ---
 
@@ -265,7 +281,7 @@ Rules:
 - Every task appears as a node with both ID and short title in the label.
 - Arrows show blocking direction (A → B means B cannot start until A is done).
 - Parallel tasks have no arrow between them.
-- Do not include the legend — the ID prefixes are self-explanatory.
+- No legend inside the graph. The prefixes are explained in `## Task Codes` of `plan.md`.
 
 **Marking a finished task.** When a task's checkbox becomes `[x]`, put ✅ in front of the ID in that
 node's label, in the same edit:

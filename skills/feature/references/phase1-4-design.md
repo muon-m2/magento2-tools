@@ -88,7 +88,8 @@ an edge case of a Core Rule.
 2. Use `templates/plan.md` as the structural base for `plan.md`. The **detailed task records**
    are written separately, from `templates/task-record.md` (step 6, before the approval gate) —
    they are never embedded in `plan.md`.
-3. Assign task IDs using the `{TypePrefix}{Number}` format from the guide.
+3. Assign task IDs using the `{TypePrefix}{Number}` format from the guide. Its table of prefixes is closed: never
+   invent one or use one with another meaning.
 4. For each task, fill in: type, target, depends on, skill invoked, recommended model tier
    (advisory), estimate, description, and acceptance criteria. Assign the tier from the
    default-by-type table in `references/task-breakdown-guide.md` §"Model tier (advisory)".
@@ -104,6 +105,7 @@ an edge case of a Core Rule.
     - Implementation flow diagram (Mermaid `flowchart TD`)
     - Module schema diagram (Mermaid `graph TD` from Phase 3)
     - Task dependency graph (Mermaid `graph LR`)
+    - **Task Codes** — a legend: each prefix this plan uses, with its Type and meaning
     - **Execution Order Changes** — "None." until the order changes in Phase 5
     - **Current State** checklist — every task as an unchecked checkbox: `- [ ] {ID}: {Title}`.
     - The summary table (task count, module counts, total estimate)
@@ -126,6 +128,14 @@ an edge case of a Core Rule.
    Each task record must contain: what is included, which files will change and why, execution
    estimate, dependencies, and possible risks. Per the **Save before present** rule, `plan.md`
    and the task records MUST all exist on disk before step 7.
+   **Check the codes**, now and after every revision of the plan:
+
+   ```bash
+   bash ${CLAUDE_SKILL_DIR}/scripts/check-task-codes.sh {ctx.docs_root}/{FeatureName}
+   ```
+
+   Exit 0: go on. Exit 1: each `FAIL` line names a task and what is wrong; correct the plan or the record and run it
+   again before you present. Exit 2: the folder has no readable `plan.md`.
 7. **Confirm `plan.md` and the task records are on disk** (read them back), then present the plan
    to the user, citing the paths so they can review the full detail in the files: *"Plan saved to
    `.docs/{FeatureName}/plan.md`; detailed task records in `.docs/{FeatureName}/tasks.md` (or
@@ -133,6 +143,7 @@ an edge case of a Core Rule.
     - Implementation flow diagram
     - Module schema (from Phase 3)
     - Task dependency graph
+    - Task Codes legend
     - Current State checklist (every task ID + title)
     - Summary table (task count, module counts, total estimate)
 

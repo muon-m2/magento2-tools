@@ -70,6 +70,9 @@ Files: Controller/Order/Save.php, etc/di.xml
 | X*        | The specific files modified in that task                |
 | R*        | The fix files (after Critical/High remediation)         |
 | T*        | The Test/Unit/* files added in that task                |
+| E* G* B* F* U* I* C* L* Q* N* | The files that task created or changed |
+| K* H*     | Their files inside the repository, if any               |
+| A* W*     | No commit (no code changes)                             |
 | V*        | No commit (V* runs static checks; no files change)      |
 | D*        | No commit (D* runs deploy; no files change)             |
 
